@@ -32,7 +32,44 @@
     .pill-trial { background: #fffbeb; color: #92400e; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9px; text-transform: uppercase; }
     .pill-verified { background: #fff; color: #2e7d32; border: 1px solid #e2e8f0; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 10px; display: inline-flex; align-items: center; gap: 5px; }
 
-    /* GRID UTILITY */
+    /* Fleet rows keep actions on one line; narrow screens scroll the table. */
+    .gb-main .gb-fleet-table th, .gb-main .gb-fleet-table td { padding: 12px 14px; }
+    .gb-main .gb-fleet-table tbody tr:nth-child(even) { background: #fafcfb; }
+    .gb-main .gb-fleet-table tbody tr:hover { background: #f0f7f1; }
+    .gb-main .gb-fleet-table td { line-height: 1.5; white-space: nowrap; }
+    .gb-main .gb-fleet-table td:nth-child(3) { min-width: 125px; }
+    .gb-main .gb-fleet-table td:nth-child(4),
+    .gb-main .gb-fleet-table td:nth-child(5),
+    .gb-main .gb-fleet-table td:nth-child(6) { white-space: nowrap; }
+    .gb-main .gb-fleet-table .pill-active, .gb-main .gb-fleet-table .pill-trial { font-size: 10px; }
+    .gb-main .gb-fleet-table td:nth-child(7) { min-width: 115px; }
+    .gb-fleet-detail { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: help; text-align: left; }
+    .gb-fleet-detail:focus-visible { outline: 2px solid #2e7d32; outline-offset: 4px; }
+    .gb-fleet-tooltip { position: fixed; z-index: 1000; max-width: 300px; padding: 10px 14px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px #0002; pointer-events: none; }
+    .gb-main .gb-fleet-table td:last-child { width: 180px; min-width: 180px; }
+    .gb-main .gb-fleet-table td:last-child > .gb-fleet-actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+    .gb-main .gb-fleet-table .gb-fleet-actions a { flex: 0 0 auto; white-space: nowrap; }
+
+    /* Keep profile fields roomy and verification controls together. */
+    .gb-profile-editor { container-type: inline-size; }
+    .gb-profile-editor .gb-os-grid { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
+    .gb-profile-editor .gb-os-main, .gb-profile-editor .gb-os-sidebar { min-width: 0; }
+    .gb-profile-editor .gb-os-input { box-sizing: border-box; max-width: 100%; }
+    .gb-profile-editor .gb-os-body { overflow-wrap: anywhere; }
+    .gb-profile-editor .gb-avatar-large { flex-shrink: 0; }
+    .gb-profile-editor .gb-identity-block > div:last-child { min-width: 0; }
+    .gb-profile-editor .gb-edit-header { gap: 20px; flex-wrap: wrap; }
+    .gb-profile-editor .gb-edit-header > div:last-child { flex-wrap: wrap; }
+    .gb-profile-editor .gb-avail-editor { overflow-x: auto; }
+    .gb-profile-editor .gb-avail-table { min-width: 380px; }
+    .gb-profile-editor .gb-avail-table th { white-space: nowrap; }
+    @container (max-width: 900px) {
+        .gb-profile-editor .gb-os-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 560px) {
+        .gb-profile-editor .gb-identity-block { align-items: flex-start; gap: 12px; padding: 16px; }
+        .gb-profile-editor .gb-avatar-large { width: 56px; height: 56px; }
+    }
 </style>
 
 <?php if ($action == 'edit') {
@@ -81,7 +118,7 @@
     $connect_status_label = isset($connect_status_labels[$stripe_connect_status]) ? $connect_status_labels[$stripe_connect_status] : ucwords(str_replace('_', ' ', $stripe_connect_status));
     $verification_docs = function_exists('gb_get_cleaner_verification_documents') ? gb_get_cleaner_verification_documents($pid) : [];
 ?>
-    <form method="post">
+    <form method="post" class="gb-profile-editor">
         <input type="hidden" name="post_id" value="<?php echo $pid; ?>">
         <input type="hidden" name="gb_save_action" value="save_cleaner">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
@@ -153,15 +190,77 @@
                 </div>
 
                 <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-list-view"></span> Billing Record</div></div></div>
-                    <div style="padding:0;">
-                        <table class="gb-table-os">
-                            <thead><tr><th>Date</th><th>Type</th><th>Total</th><th style="text-align:right;">Status</th></tr></thead>
-                            <tbody>
-                                <tr><td>Dec 20, 2025</td><td style="color:#64748b;">Monthly Professional Fee</td><td>£25.00</td><td style="text-align:right;"><span class="pill-active">Paid</span></td></tr>
-                                <tr><td>Nov 20, 2025</td><td style="color:#64748b;">Monthly Professional Fee</td><td>£25.00</td><td style="text-align:right;"><span class="pill-active">Paid</span></td></tr>
-                            </tbody>
-                        </table>
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
+                    <div class="gb-os-body">
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Hourly Rate (£)</label>
+                            <input type="number" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
+                        </div>
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Location</label>
+                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
+                        </div>
+                        <label class="gb-os-label">Experience</label>
+                        <input type="text" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
+                    </div>
+                </div>
+
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
+                    <div class="gb-os-body">
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Availability Status</label>
+                            <select name="_gb_availability" class="gb-os-input">
+                                <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
+                                <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully Booked</option>
+                            </select>
+                        </div>
+                        <?php
+                        /*
+                         * Rating and review count were typed in here. They fed
+                         * the cleaner's own dashboard and the manager overview
+                         * average, while the public profile used the real
+                         * figure computed from approved reviews - so the two
+                         * could say different things about the same cleaner.
+                         *
+                         * Both readers now use the computed figure, and the
+                         * boxes are gone: there is nothing to type, and a
+                         * rating nobody left is not a rating.
+                         */
+                        $gb_real_rating = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
+                        ?>
+                        <div style="margin-top:15px;">
+                            <label class="gb-os-label">Rating</label>
+                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                                <?php if ((int) $gb_real_rating['rated'] > 0): ?>
+                                    <?php echo esc_html(number_format((float) $gb_real_rating['average'], 1)); ?> from <?php echo (int) $gb_real_rating['rated']; ?> rated <?php echo esc_html(_n('review', 'reviews', (int) $gb_real_rating['rated'], 'thegreenbroom')); ?>. Counted from approved reviews &mdash; not editable.
+                                <?php else: ?>
+                                    No rated reviews yet. This is counted from approved reviews and cannot be typed in.
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <?php if (function_exists('gb_render_availability_editor')): ?>
+                            <div style="margin-top:20px;">
+                                <label class="gb-os-label">Usual availability</label>
+                                <?php gb_render_availability_editor($pid); ?>
+                            </div>
+                        <?php endif; ?>
+                        <?php
+                        /*
+                         * Track record, for information only. These are counted
+                         * from confirmed bookings whose date has passed, so
+                         * there is nothing to type in and nothing to correct -
+                         * and they stay off the public profile until they are
+                         * above zero.
+                         */
+                        $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
+                        ?>
+                        <div style="margin-top:20px;">
+                            <label class="gb-os-label">Track record</label>
+                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                                <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from confirmed bookings whose date has passed &mdash; not editable, and hidden on the public profile while they are zero.
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -476,80 +575,6 @@
                     </div>
                 </div>
 
-                <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
-                    <div class="gb-os-body">
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Hourly Rate (£)</label>
-                            <input type="number" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
-                        </div>
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Location</label>
-                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
-                        </div>
-                        <label class="gb-os-label">Experience</label>
-                        <input type="text" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
-                    </div>
-                </div>
-
-                <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
-                    <div class="gb-os-body">
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Availability Status</label>
-                            <select name="_gb_availability" class="gb-os-input">
-                                <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
-                                <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully Booked</option>
-                            </select>
-                        </div>
-                        <?php
-                        /*
-                         * Rating and review count were typed in here. They fed
-                         * the cleaner's own dashboard and the manager overview
-                         * average, while the public profile used the real
-                         * figure computed from approved reviews - so the two
-                         * could say different things about the same cleaner.
-                         *
-                         * Both readers now use the computed figure, and the
-                         * boxes are gone: there is nothing to type, and a
-                         * rating nobody left is not a rating.
-                         */
-                        $gb_real_rating = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
-                        ?>
-                        <div style="margin-top:15px;">
-                            <label class="gb-os-label">Rating</label>
-                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
-                                <?php if ((int) $gb_real_rating['rated'] > 0): ?>
-                                    <?php echo esc_html(number_format((float) $gb_real_rating['average'], 1)); ?> from <?php echo (int) $gb_real_rating['rated']; ?> rated <?php echo esc_html(_n('review', 'reviews', (int) $gb_real_rating['rated'], 'thegreenbroom')); ?>. Counted from approved reviews &mdash; not editable.
-                                <?php else: ?>
-                                    No rated reviews yet. This is counted from approved reviews and cannot be typed in.
-                                <?php endif; ?>
-                            </p>
-                        </div>
-                        <?php if (function_exists('gb_render_availability_editor')): ?>
-                            <div style="margin-top:20px;">
-                                <label class="gb-os-label">Usual availability</label>
-                                <?php gb_render_availability_editor($pid); ?>
-                            </div>
-                        <?php endif; ?>
-                        <?php
-                        /*
-                         * Track record, for information only. These are counted
-                         * from confirmed bookings whose date has passed, so
-                         * there is nothing to type in and nothing to correct -
-                         * and they stay off the public profile until they are
-                         * above zero.
-                         */
-                        $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
-                        ?>
-                        <div style="margin-top:20px;">
-                            <label class="gb-os-label">Track record</label>
-                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
-                                <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from confirmed bookings whose date has passed &mdash; not editable, and hidden on the public profile while they are zero.
-                            </p>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </form>
@@ -567,15 +592,15 @@
 
     <div class="gb-os-card" style="padding:0; overflow:hidden;">
         <div class="gb-table-scroll">
-        <table class="gb-table-os">
+        <table class="gb-table-os gb-fleet-table">
             <thead>
                 <tr>
                     <th style="width:60px;"></th>
-                    <th>Name / Location</th>
+                    <th>Professional</th>
                     <th>Subscription</th>
                     <th>Rate</th>
                     <th>Payments</th>
-                    <th>Verification</th>
+                    <th>Listing approval</th>
                     <th>Vetting</th>
                     <th style="text-align:right;">Actions</th>
                 </tr>
@@ -607,12 +632,15 @@
                         <?php if($thumb): ?><img src="<?php echo esc_url($thumb); ?>" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #e2e8f0;"><?php else: ?><div style="width:36px; height:36px; border-radius:50%; background:#f1f5f9; display:flex; align-items:center; justify-content:center; border:1px solid #e2e8f0;"><span class="dashicons dashicons-admin-users" style="color:#cbd5e1; font-size:18px;"></span></div><?php endif; ?>
                     </td>
                     <td>
-                        <strong style="color: #1b5e20; font-size: 14px;"><?php the_title(); ?></strong>
-                        <div style="font-size:11px; color:#94a3b8;"><?php echo esc_html($loc); ?></div>
-                        <?php if (!$thumb): ?>
-                            <div style="font-size:10.5px; color:#b45309; margin-top:2px;">No profile photo</div>
-                        <?php endif; ?>
-                        <?php if (function_exists('gb_identity_render_list_badges')) { gb_identity_render_list_badges($cid); } ?>
+                        <?php
+                        ob_start();
+                        if (function_exists('gb_identity_render_list_badges')) { gb_identity_render_list_badges($cid); }
+                        $gb_identity_detail = trim(wp_strip_all_tags(ob_get_clean()));
+                        $gb_profile_detail = $loc . (!$thumb ? ' · No profile photo' : '') . ($gb_identity_detail !== '' ? ' · ' . $gb_identity_detail : '');
+                        ?>
+                        <button type="button" class="gb-fleet-detail" data-fleet-detail="<?php echo esc_attr($gb_profile_detail); ?>" aria-label="<?php echo esc_attr(get_the_title() . ': ' . $gb_profile_detail); ?>">
+                            <strong style="color:#1b5e20; font-size:14px;"><?php the_title(); ?></strong><?php if ($gb_identity_detail !== ''): ?> <span style="color:#b45309;">ⓘ</span><?php endif; ?>
+                        </button>
                     </td>
                     <td>
                         <?php
@@ -635,7 +663,7 @@
                             <span class="pill-trial"><?php echo esc_html(ucwords(str_replace('_', ' ', $connect_status))); ?></span>
                         <?php endif; ?>
                         <?php if ($charges_enabled && !$payouts_enabled): ?>
-                            <div style="font-size:10px; color:#b45309; margin-top:4px;">Payouts pending</div>
+                            <span title="Payouts pending" aria-label="Payouts pending" style="color:#b45309;">ⓘ</span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -661,27 +689,11 @@
                         <?php if (empty($vetting_gaps)): ?>
                             <span class="pill-active">Complete</span>
                         <?php else: ?>
-                            <?php
-                            // Seven chips stacked one per line made the row three
-                            // times taller than it needed to be. Show a count and
-                            // the first few; the rest are in the tooltip.
-                            $gb_gap_total = count($vetting_gaps);
-                            $gb_gap_shown = array_slice($vetting_gaps, 0, 3);
-                            $gb_gap_rest  = $gb_gap_total - count($gb_gap_shown);
-                            ?>
-                            <div class="gb-vetting-cell" title="Outstanding: <?php echo esc_attr(implode(', ', $vetting_gaps)); ?>">
-                                <span class="gb-vetting-count"><?php echo (int) $gb_gap_total; ?> outstanding</span>
-                                <?php foreach ($gb_gap_shown as $gap): ?>
-                                    <span class="gb-vetting-chip"><?php echo esc_html($gap); ?></span>
-                                <?php endforeach; ?>
-                                <?php if ($gb_gap_rest > 0): ?>
-                                    <span class="gb-vetting-chip gb-vetting-more">+<?php echo (int) $gb_gap_rest; ?></span>
-                                <?php endif; ?>
-                            </div>
+                            <button type="button" class="gb-fleet-detail gb-vetting-count" data-fleet-detail="<?php echo esc_attr('Outstanding: ' . implode(', ', $vetting_gaps)); ?>" aria-label="<?php echo esc_attr('Outstanding: ' . implode(', ', $vetting_gaps)); ?>"><?php echo count($vetting_gaps); ?> outstanding ⓘ</button>
                         <?php endif; ?>
                     </td>
                     <td style="text-align:right;">
-                        <div style="display:flex; justify-content:flex-end; gap:8px;">
+                        <div class="gb-fleet-actions" style="display:flex; justify-content:flex-end; gap:8px;">
                             <a class="gb-row-btn" href="?tab=cleaners&action=edit&id=<?php echo $cid; ?>">Edit Profile</a>
                             <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $cid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $cid)); ?>" class="gb-row-btn gb-row-btn-danger" onclick="return confirm('Delete this cleaner profile? It will be moved to trash.');">Delete</a>
                         </div>
@@ -702,3 +714,39 @@
         </div>
     </div>
 <?php } ?>
+
+<script>
+(function () {
+    var items = document.querySelectorAll('[data-fleet-detail]');
+    if (!items.length) return;
+    var tip = document.createElement('div');
+    tip.className = 'gb-fleet-tooltip'; tip.id = 'gb-fleet-tooltip';
+    tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+    document.body.appendChild(tip);
+    var active;
+    function hide() {
+        tip.hidden = true;
+        if (active) active.removeAttribute('aria-describedby');
+        active = null;
+    }
+    function show(item) {
+        hide(); active = item;
+        tip.textContent = item.getAttribute('data-fleet-detail');
+        tip.hidden = false; item.setAttribute('aria-describedby', tip.id);
+        var rect = item.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+        tip.style.top = (rect.bottom + tip.offsetHeight + 16 > window.innerHeight ? Math.max(8, rect.top - tip.offsetHeight - 8) : rect.bottom + 8) + 'px';
+    }
+    items.forEach(function (item) {
+        item.addEventListener('mouseenter', function () { show(item); });
+        item.addEventListener('mouseleave', hide);
+        item.addEventListener('focus', function () { show(item); });
+        item.addEventListener('blur', hide);
+        item.addEventListener('click', function () { show(item); });
+    });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') hide(); });
+    document.addEventListener('click', function (event) { if (active && !active.contains(event.target)) hide(); });
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+})();
+</script>

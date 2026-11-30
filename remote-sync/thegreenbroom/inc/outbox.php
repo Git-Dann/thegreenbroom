@@ -1367,19 +1367,26 @@ function gb_outbox_counts( $hours = 24 ) {
     return $counts;
 }
 
-function gb_outbox_recent( $limit = 25 ) {
+function gb_outbox_recent( $limit = 25, $recipient = '', $offset = 0 ) {
     if ( ! gb_outbox_ready() ) {
         return array();
     }
 
     global $wpdb;
 
+    $where = '';
+    $args = array();
+    if ( $recipient !== '' ) {
+        $where = ' WHERE to_email LIKE %s';
+        $args[] = '%' . $wpdb->esc_like( $recipient ) . '%';
+    }
+    $args[] = min( 100, max( 1, (int) $limit ) );
+    $args[] = max( 0, (int) $offset );
+
     return (array) $wpdb->get_results( $wpdb->prepare(
-        // Every column, so a log not yet upgraded to the newest columns
-        // still lists; the screen treats a missing one as empty.
         'SELECT *, (payload IS NOT NULL) AS resendable
-           FROM ' . gb_outbox_table() . ' ORDER BY id DESC LIMIT %d',
-        max( 1, (int) $limit )
+           FROM ' . gb_outbox_table() . $where . ' ORDER BY id DESC LIMIT %d OFFSET %d',
+        $args
     ) );
 }
 
