@@ -49,7 +49,12 @@ if ( isset( $_GET['uid'], $_GET['token'] ) ) {
         $verification_email = $token_user->user_email;
     }
 
-    if ( is_wp_error( $verify_result ) ) {
+    // Old successful links had their token removed. An authenticated owner
+    // can still continue; never infer another person's account from a URL.
+    if ( is_wp_error( $verify_result ) && $current_user instanceof WP_User && $current_user->ID === $user_id && get_user_meta( $user_id, 'gb_email_verified', true ) === '1' ) {
+        $email_status = 'already-verified';
+        $continue_url = gb_get_user_dashboard_url( $current_user );
+    } elseif ( is_wp_error( $verify_result ) ) {
         $email_status = $verify_result->get_error_code() === 'gb_expired_verification' ? 'expired' : 'invalid';
         $status_tone = 'error';
         $status_message = $verify_result->get_error_message();
