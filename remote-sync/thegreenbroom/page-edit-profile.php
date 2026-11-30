@@ -78,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
             }
         }
 
+        gb_onboarding_record($current_user->ID, 'profile_saved');
         if ($gb_photo_error !== '') {
             $msg = '<div style="background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-bottom:20px;">Your other changes are saved, but your photo was not: ' . esc_html($gb_photo_error) . '</div>';
         } else {

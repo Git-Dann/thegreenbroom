@@ -1331,7 +1331,8 @@ function gb_get_email_verification_success_redirect( $user = null ) {
 
     $stored_redirect = (string) get_user_meta( $user->ID, 'gb_email_verification_redirect', true );
 
-    return gb_normalize_internal_redirect_url( $stored_redirect, gb_get_user_dashboard_url( $user ) );
+    $fallback = in_array( 'gb_cleaner', (array) $user->roles, true ) ? home_url( '/verify-profile' ) : gb_get_user_dashboard_url( $user );
+    return gb_normalize_internal_redirect_url( $stored_redirect, $fallback );
 }
 
 function gb_consume_email_verification_success_redirect( $user = null ) {
@@ -1355,6 +1356,8 @@ function gb_mark_user_email_unverified( $user_id ) {
         return;
     }
 
+    delete_user_meta( $user_id, 'gb_email_verification_completed_hash' );
+    delete_user_meta( $user_id, 'gb_email_verification_completed_expires' );
     update_user_meta( $user_id, 'gb_email_verified', '0' );
     delete_user_meta( $user_id, 'gb_email_verified_at' );
     delete_user_meta( $user_id, 'gb_email_verification_last_error' );
@@ -1481,6 +1484,15 @@ function gb_verify_user_email_token( $user_id, $raw_token ) {
         return new WP_Error( 'gb_invalid_verification', 'That verification link is invalid.' );
     }
 
+    // A successful click must remain successful when reopened within the
+    // original expiry window. This proves possession of the same token; it
+    // never authenticates a session or accepts an arbitrary token by user ID.
+    $completed_hash = (string) get_user_meta( $user_id, 'gb_email_verification_completed_hash', true );
+    $completed_expires = (int) get_user_meta( $user_id, 'gb_email_verification_completed_expires', true );
+    if ( get_user_meta( $user_id, 'gb_email_verified', true ) === '1' && $completed_hash !== '' && $completed_expires >= time() && hash_equals( $completed_hash, wp_hash( $raw_token ) ) ) {
+        return true;
+    }
+
     $stored_hash = (string) get_user_meta( $user_id, 'gb_email_verification_token_hash', true );
     $expires_at = (int) get_user_meta( $user_id, 'gb_email_verification_expires', true );
     if ( $stored_hash === '' || $expires_at < time() ) {
@@ -1492,6 +1504,8 @@ function gb_verify_user_email_token( $user_id, $raw_token ) {
     }
 
     gb_mark_user_email_verified( $user_id );
+    update_user_meta( $user_id, 'gb_email_verification_completed_hash', $stored_hash );
+    update_user_meta( $user_id, 'gb_email_verification_completed_expires', $expires_at );
 
     return true;
 }

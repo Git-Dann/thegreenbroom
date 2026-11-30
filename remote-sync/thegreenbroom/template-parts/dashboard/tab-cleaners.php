@@ -176,6 +176,7 @@
         <div class="gb-os-grid">
             
             <div class="gb-os-main">
+                <?php if ($pid) { include get_template_directory() . '/template-parts/dashboard/cleaner-onboarding.php'; } ?>
                 <div class="gb-identity-block">
                     <?php if($image_url): ?><img src="<?php echo esc_url($image_url); ?>" class="gb-avatar-large"><?php else: ?><div class="gb-avatar-large" style="display:flex; align-items:center; justify-content:center;"><span class="dashicons dashicons-camera" style="font-size:28px; color:#cbd5e1;"></span></div><?php endif; ?>
                     <div style="flex-grow:1;">
@@ -197,114 +198,6 @@
                         <?php wp_editor($post->post_content, 'post_content', ['textarea_rows' => 8, 'media_buttons' => false]); ?>
                     </div>
                 </div>
-
-                <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
-                    <div class="gb-os-body">
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Hourly Rate (£)</label>
-                            <input type="number" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
-                        </div>
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Location</label>
-                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
-                        </div>
-                        <label class="gb-os-label">Experience</label>
-                        <input type="text" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
-                    </div>
-                </div>
-
-                <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
-                    <div class="gb-os-body">
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Availability Status</label>
-                            <select name="_gb_availability" class="gb-os-input">
-                                <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
-                                <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully Booked</option>
-                            </select>
-                        </div>
-                        <?php
-                        /*
-                         * Rating and review count were typed in here. They fed
-                         * the cleaner's own dashboard and the manager overview
-                         * average, while the public profile used the real
-                         * figure computed from approved reviews - so the two
-                         * could say different things about the same cleaner.
-                         *
-                         * Both readers now use the computed figure, and the
-                         * boxes are gone: there is nothing to type, and a
-                         * rating nobody left is not a rating.
-                         */
-                        $gb_real_rating = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
-                        ?>
-                        <div style="margin-top:15px;">
-                            <label class="gb-os-label">Rating</label>
-                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
-                                <?php if ((int) $gb_real_rating['rated'] > 0): ?>
-                                    <?php echo esc_html(number_format((float) $gb_real_rating['average'], 1)); ?> from <?php echo (int) $gb_real_rating['rated']; ?> rated <?php echo esc_html(_n('review', 'reviews', (int) $gb_real_rating['rated'], 'thegreenbroom')); ?>. Counted from approved reviews &mdash; not editable.
-                                <?php else: ?>
-                                    No rated reviews yet. This is counted from approved reviews and cannot be typed in.
-                                <?php endif; ?>
-                            </p>
-                        </div>
-                        <?php if (function_exists('gb_render_availability_editor')): ?>
-                            <div style="margin-top:20px;">
-                                <label class="gb-os-label">Usual availability</label>
-                                <?php gb_render_availability_editor($pid); ?>
-                            </div>
-                        <?php endif; ?>
-                        <?php
-                        /*
-                         * Track record, for information only. These are counted
-                         * from confirmed bookings whose date has passed, so
-                         * there is nothing to type in and nothing to correct -
-                         * and they stay off the public profile until they are
-                         * above zero.
-                         */
-                        $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
-                        ?>
-                        <div style="margin-top:20px;">
-                            <label class="gb-os-label">Track record</label>
-                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
-                                <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from confirmed bookings whose date has passed &mdash; not editable, and hidden on the public profile while they are zero.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="gb-os-sidebar">
-                <div class="gb-os-card" style="border-top: 3px solid #10b981;">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Subscription</div></div></div>
-                    <div class="gb-os-body">
-                        <div style="margin-bottom:15px;">
-                            <label class="gb-os-label">Account Type</label>
-                            <select name="_gb_subscription_status" class="gb-os-input">
-                                <option value="trial" <?php selected($sub_st, 'trial'); ?>>Free Trial</option>
-                                <option value="active" <?php selected($sub_st, 'active'); ?>>Active Member</option>
-                                <?php // Stripe can now set this, and without the option a cancelled
-                                      // cleaner would silently revert to Free Trial on the next save. ?>
-                                <option value="cancelled" <?php selected($sub_st, 'cancelled'); ?>>Cancelled</option>
-                            </select>
-                        </div>
-                        <label class="gb-os-label">Next Renewal</label>
-                        <input type="date" name="_gb_sub_renewal" class="gb-os-input" value="<?php echo esc_attr(get_post_meta($pid, '_gb_sub_renewal', true)); ?>">
-                    </div>
-                </div>
-
-                <?php
-                /*
-                 * What Stripe says about this cleaner's listing in the mode the
-                 * site is in now (the Account Type above is not tied to a mode,
-                 * so a test-mode "active" would still read as active once live),
-                 * whether they have had the free months, and any sign that this
-                 * is the same person as another cleaner account.
-                 */
-                if ($pid && function_exists('gb_identity_render_manager_panel')) {
-                    gb_identity_render_manager_panel($pid);
-                }
-                ?>
 
                 <?php
                 /*
@@ -538,6 +431,114 @@
                 </div>
 
                 <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
+                    <div class="gb-os-body">
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Hourly Rate (£)</label>
+                            <input type="number" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
+                        </div>
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Location</label>
+                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
+                        </div>
+                        <label class="gb-os-label">Experience</label>
+                        <input type="text" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
+                    </div>
+                </div>
+
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
+                    <div class="gb-os-body">
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Availability Status</label>
+                            <select name="_gb_availability" class="gb-os-input">
+                                <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
+                                <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully Booked</option>
+                            </select>
+                        </div>
+                        <?php
+                        /*
+                         * Rating and review count were typed in here. They fed
+                         * the cleaner's own dashboard and the manager overview
+                         * average, while the public profile used the real
+                         * figure computed from approved reviews - so the two
+                         * could say different things about the same cleaner.
+                         *
+                         * Both readers now use the computed figure, and the
+                         * boxes are gone: there is nothing to type, and a
+                         * rating nobody left is not a rating.
+                         */
+                        $gb_real_rating = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
+                        ?>
+                        <div style="margin-top:15px;">
+                            <label class="gb-os-label">Rating</label>
+                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                                <?php if ((int) $gb_real_rating['rated'] > 0): ?>
+                                    <?php echo esc_html(number_format((float) $gb_real_rating['average'], 1)); ?> from <?php echo (int) $gb_real_rating['rated']; ?> rated <?php echo esc_html(_n('review', 'reviews', (int) $gb_real_rating['rated'], 'thegreenbroom')); ?>. Counted from approved reviews &mdash; not editable.
+                                <?php else: ?>
+                                    No rated reviews yet. This is counted from approved reviews and cannot be typed in.
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <?php if (function_exists('gb_render_availability_editor')): ?>
+                            <div style="margin-top:20px;">
+                                <label class="gb-os-label">Usual availability</label>
+                                <?php gb_render_availability_editor($pid); ?>
+                            </div>
+                        <?php endif; ?>
+                        <?php
+                        /*
+                         * Track record, for information only. These are counted
+                         * from confirmed bookings whose date has passed, so
+                         * there is nothing to type in and nothing to correct -
+                         * and they stay off the public profile until they are
+                         * above zero.
+                         */
+                        $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
+                        ?>
+                        <div style="margin-top:20px;">
+                            <label class="gb-os-label">Track record</label>
+                            <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                                <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from confirmed bookings whose date has passed &mdash; not editable, and hidden on the public profile while they are zero.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="gb-os-sidebar">
+                <div class="gb-os-card" style="border-top: 3px solid #10b981;">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Subscription</div></div></div>
+                    <div class="gb-os-body">
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label">Account Type</label>
+                            <select name="_gb_subscription_status" class="gb-os-input">
+                                <option value="trial" <?php selected($sub_st, 'trial'); ?>>Free Trial</option>
+                                <option value="active" <?php selected($sub_st, 'active'); ?>>Active Member</option>
+                                <?php // Stripe can now set this, and without the option a cancelled
+                                      // cleaner would silently revert to Free Trial on the next save. ?>
+                                <option value="cancelled" <?php selected($sub_st, 'cancelled'); ?>>Cancelled</option>
+                            </select>
+                        </div>
+                        <label class="gb-os-label">Next Renewal</label>
+                        <input type="date" name="_gb_sub_renewal" class="gb-os-input" value="<?php echo esc_attr(get_post_meta($pid, '_gb_sub_renewal', true)); ?>">
+                    </div>
+                </div>
+
+                <?php
+                /*
+                 * What Stripe says about this cleaner's listing in the mode the
+                 * site is in now (the Account Type above is not tied to a mode,
+                 * so a test-mode "active" would still read as active once live),
+                 * whether they have had the free months, and any sign that this
+                 * is the same person as another cleaner account.
+                 */
+                if ($pid && function_exists('gb_identity_render_manager_panel')) {
+                    gb_identity_render_manager_panel($pid);
+                }
+                ?>
+
+                <div class="gb-os-card">
                     <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Stripe Connect</div></div></div>
                     <div class="gb-os-body">
                         <div style="margin-bottom:12px;">
@@ -609,7 +610,7 @@
                     <th>Subscription</th>
                     <th>Rate</th>
                     <th>Payments</th>
-                    <th>Listing approval</th>
+                    <th>Setup stage</th>
                     <th>Vetting</th>
                     <th style="text-align:right;">Actions</th>
                 </tr>
@@ -676,23 +677,8 @@
                         <?php endif; ?>
                     </td>
                     <td>
-                        <?php
-                        /*
-                         * Use the same rule as the public badge. Reading post
-                         * status alone showed cleaners as "Verified" here while
-                         * the badge was correctly withheld on their profile -
-                         * and while the Vetting column in this very row listed
-                         * the missing checks. One rule, one answer.
-                         */
-                        $gb_row_verified = function_exists('gb_cleaner_is_fully_verified') && gb_cleaner_is_fully_verified($cid);
-                        ?>
-                        <?php if ($gb_row_verified): ?>
-                            <span class="pill-verified"><img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-icon-logo.png" style="height:11px;"> Verified</span>
-                        <?php elseif ($st == 'publish'): ?>
-                            <span class="pill-trial" style="background:#fffbeb; color:#92400e; border:1px solid #fde68a;" title="Live, but at least one Green Broom Verified check is outstanding, so the public badge is hidden.">Live &mdash; checks due</span>
-                        <?php else: ?>
-                            <span class="pill-trial" style="background:#f1f5f9; color:#64748b;"><?php echo strtoupper($st); ?></span>
-                        <?php endif; ?>
+                        <?php $gb_stage = gb_onboarding_stage($cid); ?>
+                        <button type="button" class="gb-fleet-detail pill-<?php echo esc_attr($gb_stage['tone']); ?>" data-fleet-detail="<?php echo esc_attr($gb_stage['detail']); ?>" aria-label="<?php echo esc_attr($gb_stage['label'] . '. ' . $gb_stage['detail']); ?>"><?php echo esc_html($gb_stage['label']); ?></button>
                     </td>
                     <td>
                         <?php if (empty($vetting_gaps)): ?>

@@ -30,9 +30,16 @@ $gb_doc_present = function($field) use ($cleaner_id) {
 };
 
 // --- HANDLE SUBMISSION ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && (empty($_POST['verify_nonce']) || !wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action'))) {
+    gb_onboarding_record($current_user->ID, 'security_error');
+    $msg = '<div class="gb-alert error">Security check failed. Refresh the page and try again.</div>';
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
+    $gb_save_progress = isset($_POST['gb_save_progress']);
+    $gb_upload_failed = false;
     $rate_state = gb_rate_limit_check('cleaner_verification_upload', 5, HOUR_IN_SECONDS, (string) $cleaner_id);
     if ($rate_state['blocked']) {
+        gb_onboarding_record($current_user->ID, 'rate_limited');
         $msg .= '<div class="gb-alert error">' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
     } else {
         gb_record_rate_limit_hit('cleaner_verification_upload', HOUR_IN_SECONDS, (string) $cleaner_id);
@@ -71,11 +78,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
                 if (!empty($_FILES[$field]['name'])) {
                     $upload_result = GB_Uploads::store_cleaner_verification_document($cleaner_id, $field, $_FILES[$field]);
                     if (is_wp_error($upload_result)) {
+                        $gb_upload_failed = true;
+                        gb_onboarding_record($current_user->ID, 'upload_error', sanitize_key($upload_result->get_error_code()));
                         $msg .= '<div class="gb-alert error">Error uploading document: ' . esc_html($upload_result->get_error_message()) . '</div>';
                     }
                 }
             }
         } else {
+            $gb_upload_failed = true;
+            gb_onboarding_record($current_user->ID, 'upload_error', 'upload_service_unavailable');
             $msg .= '<div class="gb-alert error">Secure upload handling is unavailable right now. Please contact support.</div>';
         }
 
@@ -100,12 +111,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
             ? gb_cleaner_verification_missing($cleaner_id, 'submission')
             : [];
 
-        if (empty($missing)) {
+        if ($gb_save_progress) {
+            gb_onboarding_record($current_user->ID, 'progress_saved', implode(', ', $missing));
+            $msg .= '<div class="gb-alert success">Your progress is saved. You can return to finish later. Submit for verification when you are ready.</div>';
+        } elseif (empty($missing) && !$gb_upload_failed) {
+            gb_onboarding_record($current_user->ID, 'submission');
             wp_update_post(['ID' => $cleaner_id, 'post_status' => 'pending']);
             gb_sync_cleaner_verification_state($cleaner_id, 'pending');
             $status = 'pending';
             $msg = '<div class="gb-alert success">✅ Everything received. Your profile is now under review.</div>';
         } else {
+            gb_onboarding_record($current_user->ID, 'incomplete', implode(', ', $missing));
             $msg .= '<div class="gb-alert error"><strong>Your progress is saved, but you cannot be verified yet.</strong><br>Still required: ' . esc_html(implode(', ', $missing)) . '</div>';
         }
     }
@@ -172,7 +188,7 @@ get_header();
             <a href="/cleaner-dashboard" class="gb-back-link">← Back to Dashboard</a>
         </div>
         <h1>Get Verified</h1>
-        <p>All items below are required before you can go live and accept jobs.</p>
+        <p>All items below are required before you can go live and accept jobs. You can save your progress and finish later.</p>
     </div>
 
     <div class="gb-container">
@@ -310,6 +326,7 @@ get_header();
                         <span>I confirm I have read and agree to the Terms of Association above, and that typing my name constitutes my legal signature.</span>
                     </label>
 
+                    <button type="submit" name="gb_save_progress" value="1" formnovalidate style="width:100%; background:#fff; color:#166534; border:1px solid #166534; padding:15px; border-radius:8px; font-weight:700; cursor:pointer; margin-top:16px;">Save progress &amp; finish later</button>
                     <button type="submit" style="width:100%; background:#10b981; color:white; border:none; padding:15px; border-radius:8px; font-weight:700; font-size:16px; cursor:pointer; margin-top:16px;">Submit for Verification</button>
                     <p style="text-align:center; font-size:12px; color:#64748b; margin:14px 0 0;">You will not go live until all documents and references are provided and approved.</p>
                 </form>
@@ -317,4 +334,21 @@ get_header();
         </div>
     </div>
 </div>
+<script>
+(function () {
+    var marker = document.querySelector('input[name="gb_upload_docs"]');
+    if (!marker) return;
+    var form = marker.form, timer;
+    form.addEventListener('invalid', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            var data = new FormData();
+            data.append('action', 'gb_onboarding_validation');
+            data.append('nonce', form.querySelector('[name="verify_nonce"]').value);
+            form.querySelectorAll(':invalid').forEach(function (input) { if (input.name) data.append('fields[]', input.name); });
+            fetch(<?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, {method:'POST', body:data, credentials:'same-origin', keepalive:true}).catch(function () {});
+        }, 100);
+    }, true);
+})();
+</script>
 <?php get_footer(); ?>
