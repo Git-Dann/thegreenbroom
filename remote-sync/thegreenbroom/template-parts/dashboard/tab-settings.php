@@ -65,6 +65,7 @@ $gb_settings_groups = [
         ['cookies',      '🍪', 'Cookies & consent',  'Banner wording'],
         ['documents',    '▦',  'Documents',          'Downloadable PDFs'],
         ['email',        '✉',  'Email & delivery',   'Brevo and sender'],
+        ['email-log',    '▤',  'Email log',          'Recipients, delivery and failures'],
     ],
     'Data & account' => [
         ['retention',    '🗄', 'Data retention',     'How long records are kept'],
@@ -538,12 +539,39 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         </p>
                     </div>
 
-                    <?php $gb_log_rows = function_exists('gb_outbox_recent') ? gb_outbox_recent(30) : []; ?>
-                    <p class="gb-mail-sub">Recent emails
-                        <small>The last 30 emails the site sent, which route delivered each one, and why any failed. Anything that could not be delivered can be sent again from here. Kept for 30 days.</small>
+                    <a class="gb-btn-small-os" href="?tab=settings&amp;section=email-log">View email log →</a>
+                </div>
+            </div>
+
+            <div id="email-log" class="gb-editor-section gb-settings-panel">
+                <div class="gb-editor-header"><span class="dashicons dashicons-email"></span> Email log</div>
+                <div class="gb-editor-body">
+                    <?php if ($brevo_notice !== '' && $brevo_msg !== ''): ?>
+                        <p role="status"><?php echo esc_html($brevo_msg); ?></p>
+                    <?php endif; ?>
+                    <?php
+                    $gb_log_recipient = isset($_GET['mail_recipient']) && is_string($_GET['mail_recipient']) ? substr(sanitize_text_field(wp_unslash($_GET['mail_recipient'])), 0, 254) : '';
+                    $gb_log_page = isset($_GET['mail_page']) ? min(100000, max(1, absint($_GET['mail_page']))) : 1;
+                    $gb_log_rows = function_exists('gb_outbox_recent') ? gb_outbox_recent(51, $gb_log_recipient, ($gb_log_page - 1) * 50) : [];
+                    $gb_log_more = count($gb_log_rows) > 50;
+                    $gb_log_rows = array_slice($gb_log_rows, 0, 50);
+                    $gb_log_url = function($page) use ($gb_log_recipient) {
+                        return add_query_arg(['tab' => 'settings', 'section' => 'email-log', 'mail_recipient' => $gb_log_recipient, 'mail_page' => $page], home_url('/manager-dashboard/'));
+                    };
+                    ?>
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin-bottom:20px;">
+                        <div style="flex:1; min-width:180px;">
+                            <label for="gb-log-recipient" class="gb-label">Recipient email</label>
+                            <input id="gb-log-recipient" type="search" name="mail_recipient" form="gb-email-search-form" class="gb-input" value="<?php echo esc_attr($gb_log_recipient); ?>" placeholder="Search all or part of an email address">
+                        </div>
+                        <button type="submit" form="gb-email-search-form" class="gb-btn-small-os">Search</button>
+                        <a class="gb-btn-small-os" href="?tab=settings&amp;section=email-log">Reset</a>
+                    </div>
+                    <p class="gb-mail-sub">Platform email history
+                        <small>All recorded send attempts, newest first, 50 per page. Kept for 30 days. “Sent” means accepted by the sending service; only “Confirmed delivered” confirms delivery. Emails sent through backup SMTP or the web server will not appear in Brevo.</small>
                     </p>
                     <?php if (empty($gb_log_rows)): ?>
-                        <p style="margin:0; color:#64748b; font-size:13px;">Nothing logged yet. Emails appear here from the moment they are sent.</p>
+                        <p style="margin:0; color:#64748b; font-size:13px;">No recorded emails match this view. Try another recipient or reset the search. Records older than 30 days are removed automatically.</p>
                     <?php else: ?>
                         <div class="gb-mail-log-wrap">
                             <table class="gb-mail-log">
@@ -593,6 +621,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                                         <td>
                                             <div class="gb-mail-log__subject"><?php echo esc_html($gb_row->subject !== '' ? $gb_row->subject : '(no subject)'); ?></div>
                                             <div style="color:#64748b;"><?php echo esc_html($gb_row->to_email); ?></div>
+                                            <small><?php echo esc_html(ucwords(str_replace('_', ' ', (string) $gb_row->kind))); ?></small>
                                             <?php if (trim((string) $gb_row->last_error) !== '' && $gb_state !== 'superseded'): ?>
                                                 <?php $gb_resolved = $gb_state === 'sent' && $gb_pill[0] !== 'bad'; ?>
                                                 <div class="gb-mail-log__why<?php echo $gb_resolved ? ' is-resolved' : ''; ?>"><?php echo $gb_resolved ? 'Got through after: ' : ''; ?><?php echo esc_html((string) $gb_row->last_error); ?></div>
@@ -635,6 +664,11 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                             </table>
                         </div>
                     <?php endif; ?>
+                    <nav aria-label="Email log pages" style="display:flex; gap:16px; align-items:center; margin-top:16px;">
+                        <?php if ($gb_log_page > 1): ?><a href="<?php echo esc_url($gb_log_url($gb_log_page - 1)); ?>">Newer emails</a><?php endif; ?>
+                        <span>Page <?php echo (int) $gb_log_page; ?></span>
+                        <?php if ($gb_log_more): ?><a href="<?php echo esc_url($gb_log_url($gb_log_page + 1)); ?>">Older emails</a><?php endif; ?>
+                    </nav>
                 </div>
             </div>
 
@@ -1184,6 +1218,10 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
          * their form attribute instead.
          */
         ?>
+        <form method="get" id="gb-email-search-form" action="<?php echo esc_url(home_url('/manager-dashboard/')); ?>" hidden>
+            <input type="hidden" name="tab" value="settings">
+            <input type="hidden" name="section" value="email-log">
+        </form>
         <form method="post" id="gb-email-resend-form" action="<?php echo esc_url(home_url('/manager-dashboard/')); ?>" hidden>
             <input type="hidden" name="gb_save_action" value="resend_email">
             <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce', true, true); ?>

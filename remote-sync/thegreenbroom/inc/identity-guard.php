@@ -1574,9 +1574,6 @@ function gb_identity_render_listing_pill( $cleaner_id ) {
     $style = $state['tone'] === 'none' ? 'background:#f1f5f9; color:#64748b;' : ( $state['tone'] === 'bad' ? 'background:#fef2f2; color:#991b1b;' : '' );
     ?>
     <span class="<?php echo esc_attr( $class ); ?>" style="<?php echo esc_attr( $style ); ?>" title="<?php echo esc_attr( $state['detail'] ); ?>"><?php echo esc_html( $state['label'] ); ?></span>
-    <?php if ( gb_listing_gate_enabled() && ! $state['paid'] ) : ?>
-        <div style="font-size:10px; color:#b91c1c; margin-top:4px;">Hidden from customers</div>
-    <?php endif; ?>
     <?php
 }
 

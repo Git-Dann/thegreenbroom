@@ -362,7 +362,7 @@ if (isset($_POST['gb_save_action'])) {
                 }
             }
             wp_safe_redirect(gb_get_manager_settings_url([
-                'section'      => 'email',
+                'section'      => 'email-log',
                 'brevo_notice' => $gb_notice[0],
                 'brevo_msg'    => $gb_notice[1],
             ]));
