@@ -46,8 +46,17 @@
     .gb-fleet-detail { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: help; text-align: left; }
     .gb-fleet-detail:focus-visible { outline: 2px solid #2e7d32; outline-offset: 4px; }
     .gb-fleet-tooltip { position: fixed; z-index: 1000; max-width: 300px; padding: 10px 14px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px #0002; pointer-events: none; }
-    .gb-main .gb-fleet-table td:last-child { width: 180px; min-width: 180px; }
-    .gb-main .gb-fleet-table td:last-child > .gb-fleet-actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+    /* Keep the actions visible inside the scrolling viewport, even when the
+       other columns need more width than the card provides. */
+    .gb-main .gb-fleet-table th:last-child,
+    .gb-main .gb-fleet-table td:last-child {
+        position: sticky; right: 0; z-index: 2; width: 1%; min-width: 190px;
+        background: #fff; box-shadow: -8px 0 10px -10px #64748b;
+    }
+    .gb-main .gb-fleet-table th:last-child { z-index: 3; text-align: right !important; }
+    .gb-main .gb-fleet-table tbody tr:nth-child(even) td:last-child { background: #fafcfb; }
+    .gb-main .gb-fleet-table tbody tr:hover td:last-child { background: #f0f7f1; }
+    .gb-main .gb-fleet-table td:last-child > .gb-fleet-actions { display: flex; flex-wrap: nowrap; gap: 8px; width: max-content; margin-left: auto; }
     .gb-main .gb-fleet-table .gb-fleet-actions a { flex: 0 0 auto; white-space: nowrap; }
 
     /* Keep profile fields roomy and verification controls together. */
