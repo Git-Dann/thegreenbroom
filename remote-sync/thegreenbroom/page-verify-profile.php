@@ -14,7 +14,12 @@ $cleaner_post = get_posts([
     'post_status' => ['publish', 'pending', 'draft'],
 ]);
 
-if (empty($cleaner_post)) wp_die("No cleaner profile found.");
+if (empty($cleaner_post)) {
+    get_header();
+    get_template_part('template-parts/cleaner-no-profile');
+    get_footer();
+    return;
+}
 $cleaner_id = $cleaner_post[0]->ID;
 $status = $cleaner_post[0]->post_status;
 
