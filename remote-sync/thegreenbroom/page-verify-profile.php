@@ -6,16 +6,18 @@ if ( ! is_user_logged_in() ) {
     exit;
 }
 
-$current_user = wp_get_current_user();
+$gb_preview = gb_cleaner_preview_context();
+$gb_page_user = $gb_preview ? $gb_preview['user'] : wp_get_current_user();
 $cleaner_post = get_posts([
-    'post_type' => 'gb_cleaner',
-    'author' => $current_user->ID,
+    'post_type' => 'gb_cleaner', 'p' => $gb_preview ? $gb_preview['id'] : 0,
+    'author' => $gb_page_user->ID,
     'posts_per_page' => 1,
     'post_status' => ['publish', 'pending', 'draft'],
 ]);
 
 if (empty($cleaner_post)) {
     get_header();
+gb_cleaner_preview_toolbar($gb_preview);
     get_template_part('template-parts/cleaner-no-profile');
     get_footer();
     return;
@@ -36,7 +38,7 @@ $gb_doc_present = function($field) use ($cleaner_id) {
 
 // --- HANDLE SUBMISSION ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && (empty($_POST['verify_nonce']) || !wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action'))) {
-    gb_onboarding_record($current_user->ID, 'security_error');
+    gb_onboarding_record($gb_page_user->ID, 'security_error');
     $msg = '<div class="gb-alert error">Security check failed. Refresh the page and try again.</div>';
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
@@ -44,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
     $gb_upload_failed = false;
     $rate_state = gb_rate_limit_check('cleaner_verification_upload', 5, HOUR_IN_SECONDS, (string) $cleaner_id);
     if ($rate_state['blocked']) {
-        gb_onboarding_record($current_user->ID, 'rate_limited');
+        gb_onboarding_record($gb_page_user->ID, 'rate_limited');
         $msg .= '<div class="gb-alert error">' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
     } else {
         gb_record_rate_limit_hit('cleaner_verification_upload', HOUR_IN_SECONDS, (string) $cleaner_id);
@@ -84,14 +86,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
                     $upload_result = GB_Uploads::store_cleaner_verification_document($cleaner_id, $field, $_FILES[$field]);
                     if (is_wp_error($upload_result)) {
                         $gb_upload_failed = true;
-                        gb_onboarding_record($current_user->ID, 'upload_error', sanitize_key($upload_result->get_error_code()));
+                        gb_onboarding_record($gb_page_user->ID, 'upload_error', sanitize_key($upload_result->get_error_code()));
                         $msg .= '<div class="gb-alert error">Error uploading document: ' . esc_html($upload_result->get_error_message()) . '</div>';
                     }
                 }
             }
         } else {
             $gb_upload_failed = true;
-            gb_onboarding_record($current_user->ID, 'upload_error', 'upload_service_unavailable');
+            gb_onboarding_record($gb_page_user->ID, 'upload_error', 'upload_service_unavailable');
             $msg .= '<div class="gb-alert error">Secure upload handling is unavailable right now. Please contact support.</div>';
         }
 
@@ -117,16 +119,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
             : [];
 
         if ($gb_save_progress) {
-            gb_onboarding_record($current_user->ID, 'progress_saved', implode(', ', $missing));
+            gb_onboarding_record($gb_page_user->ID, 'progress_saved', implode(', ', $missing));
             $msg .= '<div class="gb-alert success">Your progress is saved. You can return to finish later. Submit for verification when you are ready.</div>';
         } elseif (empty($missing) && !$gb_upload_failed) {
-            gb_onboarding_record($current_user->ID, 'submission');
+            gb_onboarding_record($gb_page_user->ID, 'submission');
             wp_update_post(['ID' => $cleaner_id, 'post_status' => 'pending']);
             gb_sync_cleaner_verification_state($cleaner_id, 'pending');
             $status = 'pending';
             $msg = '<div class="gb-alert success">✅ Everything received. Your profile is now under review.</div>';
         } else {
-            gb_onboarding_record($current_user->ID, 'incomplete', implode(', ', $missing));
+            gb_onboarding_record($gb_page_user->ID, 'incomplete', implode(', ', $missing));
             $msg .= '<div class="gb-alert error"><strong>Your progress is saved, but you cannot be verified yet.</strong><br>Still required: ' . esc_html(implode(', ', $missing)) . '</div>';
         }
     }
@@ -160,6 +162,7 @@ $toa_signed_date = get_post_meta($cleaner_id, '_gb_toa_signed_date', true);
 $toa_text        = function_exists('gb_get_terms_of_association') ? gb_get_terms_of_association() : '';
 
 get_header();
+gb_cleaner_preview_toolbar($gb_preview);
 ?>
 
 <style>
@@ -203,7 +206,7 @@ get_header();
 <div id="gb-page-wrapper">
     <div class="gb-hero-sm">
         <div style="max-width:640px; margin:0 auto; text-align:left; padding:0 20px;">
-            <a href="/cleaner-dashboard" class="gb-back-link">← Back to Dashboard</a>
+            <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/cleaner-dashboard/'), $gb_preview)); ?>" class="gb-back-link">← Back to Dashboard</a>
         </div>
         <h1>Get Verified</h1>
         <p>All items below are required before you can go live and accept jobs. You can save your progress and finish later.</p>
@@ -223,7 +226,7 @@ get_header();
                         A clear, friendly photo of your face works best.
                     </span>
                 </div>
-                <a href="<?php echo esc_url(home_url('/edit-profile/#photo')); ?>" style="background:#10b981; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px; white-space:nowrap;">Add your photo</a>
+                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/edit-profile/#photo'), $gb_preview)); ?>" style="background:#10b981; color:white; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px; white-space:nowrap;">Add your photo</a>
             </div>
         <?php endif; ?>
 
@@ -251,7 +254,7 @@ get_header();
                     <span class="dashicons dashicons-yes-alt" style="font-size:64px; color:#10b981; margin-bottom:20px; display:block; width:auto; height:auto;"></span>
                     <h2 style="margin:0; color:#10b981;">You are Verified!</h2>
                     <p style="color:#64748b;">Your verification checks are complete. Check your dashboard for listing and payout setup.<?php echo $gb_verified_on !== '' ? '<br>Green Broom Verified &mdash; ' . esc_html($gb_verified_on) : ''; ?></p>
-                    <a href="/cleaner-dashboard" style="display:inline-block; margin-top:20px; background:#0f172a; color:white; padding:10px 20px; border-radius:6px; text-decoration:none; font-weight:600;">Go to Dashboard</a>
+                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/cleaner-dashboard/'), $gb_preview)); ?>" style="display:inline-block; margin-top:20px; background:#0f172a; color:white; padding:10px 20px; border-radius:6px; text-decoration:none; font-weight:600;">Go to Dashboard</a>
                 </div>
             <?php elseif($status === 'publish'): ?>
                 <div style="text-align:center; padding:34px 0 10px;">
@@ -286,6 +289,7 @@ get_header();
 
             <?php if($status !== 'publish' || !$gb_fully): ?>
                 <form method="post" enctype="multipart/form-data" id="gb-verification-form">
+                    <fieldset <?php disabled((bool)$gb_preview); ?> style="border:0; padding:0; margin:0; min-width:0;">
                     <?php wp_nonce_field('gb_verify_action', 'verify_nonce'); ?>
                     <input type="hidden" name="gb_upload_docs" value="1">
                     <?php $gb_checklist = gb_cleaner_saved_checklist($cleaner_id); $gb_saved_count = count(array_filter($gb_checklist, function($item) { return $item['saved']; })); ?>
@@ -361,7 +365,7 @@ get_header();
                     <button type="submit" name="gb_save_progress" value="1" formnovalidate style="width:100%; background:#fff; color:#166534; border:1px solid #166534; padding:15px; border-radius:8px; font-weight:700; cursor:pointer; margin-top:16px;">Save progress &amp; finish later</button>
                     <button type="submit" style="width:100%; background:#10b981; color:white; border:none; padding:15px; border-radius:8px; font-weight:700; font-size:16px; cursor:pointer; margin-top:16px;">Submit for Verification</button>
                     <p style="text-align:center; font-size:12px; color:#64748b; margin:14px 0 0;">You will not go live until all documents and references are provided and approved.</p>
-                </form>
+                </fieldset></form>
             <?php endif; ?>
         </div>
     </div>
@@ -369,7 +373,7 @@ get_header();
 <script>
 (function () {
     var marker = document.querySelector('input[name="gb_upload_docs"]');
-    if (!marker) return;
+    if (!marker || <?php echo $gb_preview ? 'true' : 'false'; ?>) return;
     var form = marker.form, timer, dirty = false;
     form.addEventListener('input', function () { dirty = true; form.querySelector('[data-unsaved]').hidden = false; });
     form.addEventListener('change', function () { dirty = true; form.querySelector('[data-unsaved]').hidden = false; });
