@@ -180,6 +180,19 @@ get_header();
     #gb-page-wrapper .gb-field input { width:100%; padding:11px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; box-sizing:border-box; font-family:inherit; }
     #gb-page-wrapper .gb-ref-card { border:1px solid #e2e8f0; border-radius:10px; padding:18px; margin-bottom:16px; background:#f8fafc; }
     #gb-page-wrapper .gb-req { color:#ef4444; }
+    .gb-saved-checklist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:16px 0; }
+    .gb-saved-checklist a { display:flex; justify-content:space-between; gap:8px; border:1px solid #e2e8f0; border-radius:8px; padding:9px 10px; font-size:12px; color:#334155; }
+    .gb-saved-checklist a.is-saved { background:#f0fdf4; border-color:#bbf7d0; }
+    .gb-saved-checklist a:focus-visible { outline:2px solid #166534; outline-offset:2px; }
+    #gb-verification-form [id] { scroll-margin-top:100px; }
+    #gb-verification-form progress { width:100%; height:10px; accent-color:#166534; }
+    #gb-verification-form [hidden] { display:none !important; }
+    @media(max-width:640px) {
+        #gb-page-wrapper .gb-card { padding:22px 18px; }
+        #gb-page-wrapper .gb-hero-sm { padding-left:20px; padding-right:20px; }
+        #gb-page-wrapper .gb-field input { font-size:16px; }
+        .gb-saved-checklist { grid-template-columns:minmax(0,1fr); }
+    }
 </style>
 
 <div id="gb-page-wrapper">
@@ -201,7 +214,7 @@ get_header();
                 <div style="flex:1 1 260px;">
                     <strong style="display:block; color:#166534; font-size:15px; margin-bottom:4px;">Add a profile photo</strong>
                     <span style="color:#166534; font-size:13px; line-height:1.55;">
-                        It is optional, but listings with a photo look far better and get more bookings.
+                        A profile photo helps customers recognise you. It is optional and separate from your photo ID.
                         A clear, friendly photo of your face works best.
                     </span>
                 </div>
@@ -232,7 +245,7 @@ get_header();
                 <div style="text-align:center; padding:40px 0;">
                     <span class="dashicons dashicons-yes-alt" style="font-size:64px; color:#10b981; margin-bottom:20px; display:block; width:auto; height:auto;"></span>
                     <h2 style="margin:0; color:#10b981;">You are Verified!</h2>
-                    <p style="color:#64748b;">No further action is needed.<?php echo $gb_verified_on !== '' ? '<br>Green Broom Verified &mdash; ' . esc_html($gb_verified_on) : ''; ?></p>
+                    <p style="color:#64748b;">Your verification checks are complete. Check your dashboard for listing and payout setup.<?php echo $gb_verified_on !== '' ? '<br>Green Broom Verified &mdash; ' . esc_html($gb_verified_on) : ''; ?></p>
                     <a href="/cleaner-dashboard" style="display:inline-block; margin-top:20px; background:#0f172a; color:white; padding:10px 20px; border-radius:6px; text-decoration:none; font-weight:600;">Go to Dashboard</a>
                 </div>
             <?php elseif($status === 'publish'): ?>
@@ -240,8 +253,8 @@ get_header();
                     <span class="dashicons dashicons-clock" style="font-size:60px; color:#f59e0b; margin-bottom:18px; display:block; width:auto; height:auto;"></span>
                     <h2 style="margin:0; color:#b45309;">Your profile is live, with checks outstanding</h2>
                     <p style="color:#64748b; max-width:520px; margin:12px auto 0;">
-                        Customers can find and book you. The Green Broom Verified badge stays hidden on your
-                        profile until our team has confirmed every check below.
+                        Your profile has been published, but the Green Broom Verified badge stays hidden until
+                        our team has confirmed every check below. Your dashboard shows any listing or payout setup still needed.
                     </p>
                     <?php if (!empty($gb_pending_checks)): ?>
                         <div style="display:inline-block; text-align:left; margin-top:18px; padding:14px 18px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px;">
@@ -252,8 +265,8 @@ get_header();
                         </div>
                     <?php endif; ?>
                     <p style="color:#64748b; font-size:13px; margin-top:16px;">
-                        Already sent these? Our team confirms them manually &mdash; nothing more is needed from you.
-                        You can update your details below if anything has changed.
+                        If you have already supplied these, the team still needs to check them.
+                        Add anything missing below, or contact support if you are unsure.
                     </p>
                 </div>
             <?php elseif($status === 'pending'): ?>
@@ -267,26 +280,40 @@ get_header();
             <?php endif; ?>
 
             <?php if($status !== 'publish' || !$gb_fully): ?>
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data" id="gb-verification-form">
                     <?php wp_nonce_field('gb_verify_action', 'verify_nonce'); ?>
                     <input type="hidden" name="gb_upload_docs" value="1">
+                    <?php $gb_checklist = gb_cleaner_saved_checklist($cleaner_id); $gb_saved_count = count(array_filter($gb_checklist, function($item) { return $item['saved']; })); ?>
+                    <section aria-label="Saved verification progress" style="padding:16px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc;">
+                        <strong><?php echo (int)$gb_saved_count; ?> of 6 requirements saved</strong>
+                        <p style="font-size:13px; color:#64748b; margin:6px 0 12px;">Saved does not mean approved. Complete a section, save, and come back when you are ready.</p>
+                        <progress value="<?php echo (int)$gb_saved_count; ?>" max="6" aria-label="Requirements saved"></progress>
+                        <div class="gb-saved-checklist">
+                            <?php foreach ($gb_checklist as $gb_item): ?>
+                                <a href="#<?php echo esc_attr($gb_item['anchor']); ?>" class="<?php echo $gb_item['saved'] ? 'is-saved' : ''; ?>"><span><?php echo esc_html($gb_item['label']); ?></span><strong><?php echo $gb_item['saved'] ? 'Saved' : 'To add'; ?></strong></a>
+                            <?php endforeach; ?>
+                        </div>
+                        <button type="submit" name="gb_save_progress" value="1" formnovalidate style="background:#166534; color:#fff; border:0; border-radius:8px; padding:11px 16px; font:inherit; font-weight:700; cursor:pointer;">Save progress</button>
+                        <p data-unsaved hidden role="status" style="font-size:12px; color:#92400e; margin:10px 0 0;">You have unsaved changes.</p>
+                        <p style="font-size:12px; margin:12px 0 0;"><a href="<?php echo esc_url(home_url('/contact-support/')); ?>">Need help with a document or reference? Contact the team.</a></p>
+                    </section>
 
-                    <div class="gb-section-head">Your Contact Details</div>
+                    <div id="gb-contact" class="gb-section-head">Your Contact Details</div>
                     <div class="gb-field">
                         <label>Your Phone Number <span class="gb-req">*</span></label>
                         <input type="tel" name="cleaner_phone" value="<?php echo esc_attr($v_phone); ?>" placeholder="e.g. 07123 456789" required>
                     </div>
 
                     <div class="gb-section-head">Documents</div>
-                    <div class="gb-upload-box <?php echo $gb_doc_present('doc_id') ? 'done' : ''; ?>">
+                    <div id="gb-document-id" class="gb-upload-box <?php echo $gb_doc_present('doc_id') ? 'done' : ''; ?>">
                         <label class="gb-upload-label">Government ID <span class="gb-req">*</span></label>
-                        <p style="font-size:12px; color:#64748b; margin:0 0 10px;">Passport or Driving License (JPG/PNG/PDF)<?php echo $gb_doc_present('doc_id') ? ' — ✅ on file (upload again to replace)' : ''; ?></p>
-                        <input type="file" name="doc_id" accept="image/*,.pdf" <?php echo $gb_doc_present('doc_id') ? '' : 'required'; ?>>
+                        <p style="font-size:12px; color:#64748b; margin:0 0 10px;">Passport or Driving License (JPG, PNG or PDF, up to 8MB)<?php echo $gb_doc_present('doc_id') ? ' — ✅ on file (upload again to replace)' : ''; ?></p>
+                        <input type="file" name="doc_id" accept=".jpg,.jpeg,.png,.pdf" <?php echo $gb_doc_present('doc_id') ? '' : 'required'; ?>>
                     </div>
-                    <div class="gb-upload-box <?php echo $gb_doc_present('doc_dbs') ? 'done' : ''; ?>">
+                    <div id="gb-document-dbs" class="gb-upload-box <?php echo $gb_doc_present('doc_dbs') ? 'done' : ''; ?>">
                         <label class="gb-upload-label">DBS Certificate <span class="gb-req">*</span></label>
-                        <p style="font-size:12px; color:#64748b; margin:0 0 10px;">Your Disclosure &amp; Barring Service certificate (JPG/PNG/PDF)<?php echo $gb_doc_present('doc_dbs') ? ' — ✅ on file (upload again to replace)' : ''; ?></p>
-                        <input type="file" name="doc_dbs" accept="image/*,.pdf" <?php echo $gb_doc_present('doc_dbs') ? '' : 'required'; ?>>
+                        <p style="font-size:12px; color:#64748b; margin:0 0 10px;">Your Disclosure &amp; Barring Service certificate (JPG, PNG or PDF, up to 8MB)<?php echo $gb_doc_present('doc_dbs') ? ' — ✅ on file (upload again to replace)' : ''; ?></p>
+                        <input type="file" name="doc_dbs" accept=".jpg,.jpeg,.png,.pdf" <?php echo $gb_doc_present('doc_dbs') ? '' : 'required'; ?>>
                     </div>
 
                     <div class="gb-section-head">Character References</div>
@@ -301,7 +328,7 @@ get_header();
                         ['1', $v_ref1_name, $v_ref1_addr, $v_ref1_email, $v_ref1_rel, $v_ref1_notrel],
                         ['2', $v_ref2_name, $v_ref2_addr, $v_ref2_email, $v_ref2_rel, $v_ref2_notrel],
                     ] as $gb_ref): list($rn, $r_name, $r_addr, $r_email, $r_rel, $r_notrel) = $gb_ref; ?>
-                        <div class="gb-ref-card">
+                        <div class="gb-ref-card" id="gb-reference-<?php echo esc_attr($rn); ?>">
                             <div style="font-weight:800; color:#0f172a; margin-bottom:12px;">Reference <?php echo esc_html($rn); ?></div>
                             <div class="gb-field"><label>Full Name <span class="gb-req">*</span></label><input type="text" name="ref<?php echo esc_attr($rn); ?>_name" value="<?php echo esc_attr($r_name); ?>" required></div>
                             <div class="gb-field"><label>Address <span class="gb-req">*</span></label><input type="text" name="ref<?php echo esc_attr($rn); ?>_address" value="<?php echo esc_attr($r_addr); ?>" required></div>
@@ -314,7 +341,7 @@ get_header();
                         </div>
                     <?php endforeach; ?>
 
-                    <div class="gb-section-head">Terms of Association <span class="gb-req">*</span></div>
+                    <div id="gb-terms" class="gb-section-head">Terms of Association <span class="gb-req">*</span></div>
                     <?php if ($toa_signed): ?>
                         <div class="gb-alert success" style="margin-bottom:16px;">✅ Signed by <?php echo esc_html($toa_signed_name); ?> (<?php echo esc_html($toa_signed_title); ?>)<?php echo $toa_signed_date ? ' on ' . esc_html(date_i18n('j M Y', strtotime($toa_signed_date))) : ''; ?>. Re-sign below only if you need to update it.</div>
                     <?php endif; ?>
@@ -338,7 +365,13 @@ get_header();
 (function () {
     var marker = document.querySelector('input[name="gb_upload_docs"]');
     if (!marker) return;
-    var form = marker.form, timer;
+    var form = marker.form, timer, dirty = false;
+    form.addEventListener('input', function () { dirty = true; form.querySelector('[data-unsaved]').hidden = false; });
+    form.addEventListener('change', function () { dirty = true; form.querySelector('[data-unsaved]').hidden = false; });
+    form.addEventListener('submit', function () { dirty = false; });
+    window.addEventListener('beforeunload', function (event) {
+        if (dirty) { event.preventDefault(); event.returnValue = ''; }
+    });
     form.addEventListener('invalid', function () {
         clearTimeout(timer);
         timer = setTimeout(function () {

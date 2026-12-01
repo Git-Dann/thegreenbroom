@@ -27,11 +27,13 @@ $args = array('post_type' => 'gb_cleaner', 'author' => $current_user->ID, 'posts
 $cleaner_query = new WP_Query($args);
 
 $cleaner_id = 0; $profile_link = '#'; $is_verified = false; $earnings = '0.00'; $jobs_done = 0; $rating = '–'; // No reviews yet: a dash, not an invented 5.0. $view_count = 0;
-$sub_status = 'trial'; 
+$sub_status = 'trial';
+$is_live = false; $profile_status = 'draft'; $view_count = 0;
 
 if ( $cleaner_query->have_posts() ) {
     $post = $cleaner_query->posts[0];
     $cleaner_id = $post->ID;
+    $profile_status = $post->post_status;
     $profile_link = get_permalink( $cleaner_id );
     $hourly_rate = get_post_meta($cleaner_id, 'hourly_rate', true) ?: 15;
     /*
@@ -102,8 +104,9 @@ $is_verified  = function_exists('gb_cleaner_is_fully_verified')
 }
 
 // Membership Badge Logic
-$sub_label = ($sub_status === 'active') ? 'Active Member' : 'Trial Period';
-$sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning';
+$listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false];
+$sub_label = $listing_state['label'];
+$sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
 ?>
 
 <div class="gb-page-wrapper" style="padding-top:0;">
@@ -121,7 +124,7 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
                 <?php // Live means the profile exists and is bookable; the badge is separate. ?>
                 <a href="<?php echo esc_url($profile_link); ?>" target="_blank" class="gb-btn gb-btn-secondary">View Public Profile ↗</a>
             <?php else: ?>
-                <span class="gb-badge gb-badge-warning">Profile Pending</span>
+                <span class="gb-badge gb-badge-warning"><?php echo $profile_status === 'pending' ? 'In review' : 'Setup incomplete'; ?></span>
             <?php endif; ?>
         </div>
     </div>
@@ -149,7 +152,7 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
             <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:20px 22px; margin-bottom:20px;">
                 <div style="font-weight:800; color:#92400e; font-size:16px; margin-bottom:6px;">
-                    <?php echo $gb_block === 'paused' ? 'Online booking is paused for now' : 'Customers cannot book you yet'; ?>
+                    <?php echo $gb_block === 'not_live' ? ($profile_status === 'pending' ? 'Your application is with our team' : 'Next: complete your verification') : ($gb_block === 'paused' ? 'Online booking is paused for now' : 'Customers cannot book you yet'); ?>
                 </div>
                 <p style="margin:0 0 14px; color:#92400e; font-size:14px; line-height:1.65;">
                     <?php if ($gb_block === 'paused'): ?>
@@ -159,8 +162,13 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
                         Your listing subscription is not active, so customers cannot find or book you. Restart it
                         from Become a Cleaner and your profile goes straight back on.
                     <?php elseif ($gb_block === 'not_live'): ?>
-                        Your profile has not been approved yet, so it is not on the site. We will let you know as soon
-                        as your checks are done.
+                        <?php if ($profile_status === 'pending'): ?>
+                            Your documents and references have been submitted. You do not need to send them again.
+                            While we review them, you can finish your photo, services and availability.
+                        <?php else: ?>
+                            Your application has not been submitted yet. Add your photo ID, DBS certificate,
+                            two references and signed terms. You can save part of the form and return later.
+                        <?php endif; ?>
                     <?php elseif ($gb_block === 'fully_booked'): ?>
                         You have marked yourself as fully booked, so new customers cannot book you. Change your
                         availability on Edit Profile when you have space again.
@@ -177,7 +185,7 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
                 <?php
                 $gb_block_cta = [
                     'listing_inactive' => ['/join/', 'Restart my listing'],
-                    'not_live'         => ['/verify-profile/', 'Check my verification'],
+                    'not_live'         => $profile_status === 'pending' ? ['/edit-profile/', 'Finish my profile'] : ['/verify-profile/', 'Continue my verification'],
                     'fully_booked'     => ['/edit-profile/', 'Update my availability'],
                     'not_connected'    => ['/settings/', 'Set up payouts'],
                 ];
@@ -205,8 +213,8 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
                 <div style="flex:1 1 260px;">
                     <div style="font-weight:800; color:#166534; font-size:16px; margin-bottom:4px;">Add a profile photo</div>
                     <p style="margin:0; color:#166534; font-size:14px; line-height:1.6;">
-                        Your listing does not have a photo yet. Listings with a photo look far better and get more
-                        bookings, so it is well worth a minute. A clear, friendly photo of your face works best.
+                        Help customers recognise you with a clear, friendly photo. This is optional
+                        and is separate from the ID needed for verification.
                     </p>
                 </div>
                 <a href="<?php echo esc_url(home_url('/edit-profile/#photo')); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none; white-space:nowrap;">Add your photo</a>
@@ -259,8 +267,10 @@ $sub_class = ($sub_status === 'active') ? 'gb-badge-success' : 'gb-badge-warning
                         <span class="gb-badge gb-badge-success">Verified</span>
                     <?php elseif($is_live): ?>
                         <span class="gb-badge" style="background:#fffbeb; color:#92400e; border:1px solid #fde68a;">Checks due</span>
+                    <?php elseif ($profile_status === 'pending'): ?>
+                        <span class="gb-badge gb-badge-warning">In review</span>
                     <?php else: ?>
-                        <span class="gb-badge gb-badge-danger">Action Required</span>
+                        <span class="gb-badge gb-badge-danger">Complete setup</span>
                     <?php endif; ?>
                 </div>
                 <h3 class="gb-card-title">Get Verified</h3>

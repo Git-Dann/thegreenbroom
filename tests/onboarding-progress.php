@@ -11,6 +11,7 @@ function gb_get_cleaner_vetting_gaps($id){return ['Photo ID','DBS'];}
 function gb_cleaner_is_fully_verified($id){return $id===4;}
 function gb_is_email_verification_enabled(){return true;}
 function wp_date($format,$at){return date($format,$at);}
+function gb_cleaner_verification_missing($id,$context){return $GLOBALS['missing']??[];}
 require __DIR__ . '/../remote-sync/thegreenbroom/inc/onboarding-progress.php';
 function expect($condition,$message){if(!$condition)throw new RuntimeException($message);}
 $GLOBALS['meta'][1]['gb_email_verified']='0';
@@ -33,3 +34,12 @@ gb_onboarding_record(99,'vetting');
 expect(empty($GLOBALS['meta'][99]),'Staff visits must not become cleaner activity');
 expect(!isset(gb_onboarding_validation_fields()['password']),'Sensitive values are not allowed');
 echo "Onboarding stage checks passed.\n";
+
+$GLOBALS['missing']=['Reference 1 (how you know them, and confirmation they are not a relative)','DBS Certificate'];
+$items=gb_cleaner_saved_checklist(2);
+expect(count($items)===6,'Checklist has six requirements');
+expect(count(array_filter($items,function($i){return $i['saved'];}))===4,'Partial references count as incomplete');
+expect(!$items[2]['saved'] && !$items[3]['saved'],'DBS and reference gaps map to the right sections');
+$GLOBALS['missing']=[];
+expect(count(array_filter(gb_cleaner_saved_checklist(2),function($i){return $i['saved'];}))===6,'Complete data counts as saved, not approved');
+echo "Saved checklist checks passed.\n";
