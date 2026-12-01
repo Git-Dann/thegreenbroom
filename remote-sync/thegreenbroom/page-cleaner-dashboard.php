@@ -3,8 +3,9 @@
 
 if ( ! is_user_logged_in() ) { wp_redirect( home_url('/login') ); exit; }
 
-$current_user = wp_get_current_user();
-$first_name   = get_user_meta( $current_user->ID, 'first_name', true ) ?: $current_user->display_name;
+$gb_preview = gb_cleaner_preview_context();
+$gb_page_user = $gb_preview ? $gb_preview['user'] : wp_get_current_user();
+$first_name   = get_user_meta( $gb_page_user->ID, 'first_name', true ) ?: $gb_page_user->display_name;
 
 $gb_resolve_booking_flow = static function($booking_id, $post_status = '') {
     $flow_status = sanitize_key((string) get_post_meta($booking_id, '_gb_booking_status', true));
@@ -22,15 +23,17 @@ $gb_resolve_booking_flow = static function($booking_id, $post_status = '') {
 };
 
 // Data Query
-$args = array('post_type' => 'gb_cleaner', 'author' => $current_user->ID, 'posts_per_page' => 1, 'post_status' => ['publish', 'pending', 'draft']);
+$args = array('post_type' => 'gb_cleaner', 'p' => $gb_preview ? $gb_preview['id'] : 0, 'author' => $gb_page_user->ID, 'posts_per_page' => 1, 'post_status' => ['publish', 'pending', 'draft']);
 $cleaner_query = new WP_Query($args);
 if (!$cleaner_query->have_posts()) {
     get_header();
+gb_cleaner_preview_toolbar($gb_preview);
     get_template_part('template-parts/cleaner-no-profile');
     get_footer();
     return;
 }
 get_header();
+gb_cleaner_preview_toolbar($gb_preview);
 
 $cleaner_id = 0; $profile_link = '#'; $is_verified = false; $earnings = '0.00'; $jobs_done = 0; $rating = '–'; // No reviews yet: a dash, not an invented 5.0. $view_count = 0;
 $sub_status = 'trial';
@@ -198,7 +201,7 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                 list($gb_cta_url, $gb_cta_label) = isset($gb_block_cta[$gb_block]) ? $gb_block_cta[$gb_block] : ['/settings/', 'Finish setting up payouts'];
                 ?>
                 <?php if ($gb_block !== 'paused'): ?>
-                    <a href="<?php echo esc_url(home_url($gb_cta_url)); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none;"><?php echo esc_html($gb_cta_label); ?></a>
+                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url($gb_cta_url), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none;"><?php echo esc_html($gb_cta_label); ?></a>
                 <?php endif; ?>
             </div>
         </div>
@@ -223,7 +226,7 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                         and is separate from the ID needed for verification.
                     </p>
                 </div>
-                <a href="<?php echo esc_url(home_url('/edit-profile/#photo')); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none; white-space:nowrap;">Add your photo</a>
+                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/edit-profile/#photo'), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none; white-space:nowrap;">Add your photo</a>
             </div>
         <?php endif; ?>
         <div class="gb-grid-4 mb-20">
@@ -248,25 +251,25 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
         <h2 class="mb-20">Manage Your Business</h2>
         
         <div class="gb-grid-3">
-            <a href="<?php echo home_url('/edit-profile'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/edit-profile'), $gb_preview); ?>" class="gb-card">
                 <div style="font-size:2rem; margin-bottom:15px;">👤</div>
                 <h3 class="gb-card-title">Edit Profile</h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Update bio, photos & rates.</p>
             </a>
             
-            <a href="<?php echo home_url('/schedule'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/schedule'), $gb_preview); ?>" class="gb-card">
                 <div style="font-size:2rem; margin-bottom:15px;">📅</div>
                 <h3 class="gb-card-title">Schedule</h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Set your availability.</p>
             </a>
 
-            <a href="<?php echo home_url('/inbox'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/inbox'), $gb_preview); ?>" class="gb-card">
                 <div style="font-size:2rem; margin-bottom:15px;">💬</div>
                 <h3 class="gb-card-title">Messages</h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Reply to customers.</p>
             </a>
 
-            <a href="<?php echo home_url('/verify-profile'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/verify-profile'), $gb_preview); ?>" class="gb-card">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                     <div style="font-size:2rem; margin-bottom:15px;">🛡️</div>
                     <?php if($is_verified): ?>
@@ -283,13 +286,13 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                 <p style="color:var(--text-muted); font-size:0.9rem;">Photo ID, a Basic DBS and two references.</p>
             </a>
 
-            <a href="<?php echo home_url('/settings'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/settings'), $gb_preview); ?>" class="gb-card">
                 <div style="font-size:2rem; margin-bottom:15px;">⚙️</div>
                 <h3 class="gb-card-title">Settings</h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Manage your account and subscription.</p>
             </a>
 
-            <a href="<?php echo home_url('/contact-support'); ?>" class="gb-card">
+            <a href="<?php echo gb_cleaner_preview_link(home_url('/contact-support'), $gb_preview); ?>" class="gb-card">
                 <div style="font-size:2rem; margin-bottom:15px;">❓</div>
                 <h3 class="gb-card-title">Support</h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Contact the team.</p>

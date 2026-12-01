@@ -2,18 +2,20 @@
 /* Template Name: Edit Profile */
 
 if (!is_user_logged_in()) { wp_redirect(home_url('/login')); exit; }
-$current_user = wp_get_current_user();
+$gb_preview = gb_cleaner_preview_context();
+$gb_page_user = $gb_preview ? $gb_preview['user'] : wp_get_current_user();
 
 // 1. Find Profile Directly (No helper function needed)
 $cleaner_query = new WP_Query([
-    'post_type' => 'gb_cleaner',
-    'author' => $current_user->ID,
+    'post_type' => 'gb_cleaner', 'p' => $gb_preview ? $gb_preview['id'] : 0,
+    'author' => $gb_page_user->ID,
     'posts_per_page' => 1,
     'post_status' => ['publish', 'pending', 'draft'],
 ]);
 
 if (!$cleaner_query->have_posts()) {
     get_header();
+gb_cleaner_preview_toolbar($gb_preview);
     get_template_part('template-parts/cleaner-no-profile');
     get_footer();
     return;
@@ -81,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
             }
         }
 
-        gb_onboarding_record($current_user->ID, 'profile_saved');
+        gb_onboarding_record($gb_page_user->ID, 'profile_saved');
         if ($gb_photo_error !== '') {
             $msg = '<div style="background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-bottom:20px;">Your other changes are saved, but your photo was not: ' . esc_html($gb_photo_error) . '</div>';
         } else {
@@ -96,7 +98,8 @@ $rate = get_post_meta($cleaner_id, 'hourly_rate', true);
 $loc = gb_get_cleaner_location($cleaner_id);
 $gb_photo_url = get_the_post_thumbnail_url($cleaner_id, 'medium') ?: '';
 
-get_header(); 
+get_header();
+gb_cleaner_preview_toolbar($gb_preview);
 ?>
 
 <style>
@@ -127,12 +130,13 @@ get_header();
 </style>
 
 <div class="gb-edit-wrap">
-    <a href="<?php echo home_url('/cleaner-dashboard'); ?>" style="text-decoration:none; color:#666;">← Back to Dashboard</a>
+    <a href="<?php echo gb_cleaner_preview_link(home_url('/cleaner-dashboard'), $gb_preview); ?>" style="text-decoration:none; color:#666;">← Back to Dashboard</a>
     <br><br>
     <?php echo $msg; ?>
     <div class="gb-card">
         <h1 style="margin-top:0;">Edit Profile</h1>
         <form method="post" enctype="multipart/form-data">
+                    <fieldset <?php disabled((bool)$gb_preview); ?> style="border:0; padding:0; margin:0; min-width:0;">
             <input type="hidden" name="gb_save" value="1">
             <?php wp_nonce_field('gb_edit_profile', 'gb_edit_profile_nonce'); ?>
 
@@ -200,7 +204,7 @@ get_header();
             <?php endif; ?>
 
             <button type="submit" class="gb-btn">Save Changes</button>
-        </form>
+        </fieldset></form>
     </div>
 </div>
 <?php get_footer(); ?>

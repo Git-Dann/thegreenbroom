@@ -2711,6 +2711,7 @@ require_once get_template_directory() . '/inc/email-render.php';
 require_once get_template_directory() . '/inc/email-selftest.php';
 require_once get_template_directory() . '/inc/stripe-selftest.php';
 require_once get_template_directory() . '/inc/cleaner-profiles.php';
+require_once get_template_directory() . '/inc/cleaner-preview.php';
 require_once get_template_directory() . '/inc/onboarding-progress.php';
 require_once get_template_directory() . '/inc/reviews.php';
 require_once get_template_directory() . '/inc/roles.php';
