@@ -71,3 +71,24 @@ add_action('wp_ajax_gb_onboarding_validation', function() {
     if ($labels) { gb_onboarding_record(get_current_user_id(), 'validation', implode(', ', $labels)); }
     wp_send_json_success();
 });
+
+/** Saved requirements, not manager approval. Shared labels match validation. */
+function gb_cleaner_saved_checklist($cleaner_id) {
+    $missing = gb_cleaner_verification_missing($cleaner_id, 'submission');
+    $items = [
+        ['anchor'=>'gb-contact', 'label'=>'Phone number', 'prefix'=>'Phone number'],
+        ['anchor'=>'gb-document-id', 'label'=>'Photo ID', 'prefix'=>'Government ID'],
+        ['anchor'=>'gb-document-dbs', 'label'=>'DBS certificate', 'prefix'=>'DBS Certificate'],
+        ['anchor'=>'gb-reference-1', 'label'=>'Reference 1', 'prefix'=>'Reference 1'],
+        ['anchor'=>'gb-reference-2', 'label'=>'Reference 2', 'prefix'=>'Reference 2'],
+        ['anchor'=>'gb-terms', 'label'=>'Signed terms', 'prefix'=>'Signed Terms'],
+    ];
+    foreach ($items as &$item) {
+        $item['saved'] = true;
+        foreach ($missing as $gap) {
+            if (strpos($gap, $item['prefix']) === 0) { $item['saved'] = false; break; }
+        }
+    }
+    unset($item);
+    return $items;
+}

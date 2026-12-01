@@ -33,8 +33,6 @@ $args = array(
 );
 $cleaner_query = new WP_Query($args);
 
-$sub_status = 'trial';
-$renewal_date = 'N/A';
 $cleaner_id = 0;
 
 $stripe_account_id = '';
@@ -47,8 +45,6 @@ $stripe_live_error = '';
 
 if ( $cleaner_query->have_posts() ) {
     $cleaner_id = $cleaner_query->posts[0]->ID;
-    $sub_status = get_post_meta($cleaner_id, '_gb_subscription_status', true) ?: 'trial';
-    $renewal_date = get_post_meta($cleaner_id, '_gb_sub_renewal', true) ?: 'N/A';
 
     $stripe_account_id = sanitize_text_field((string) get_post_meta($cleaner_id, '_gb_stripe_account_id', true));
     $stripe_connect_status = get_post_meta($cleaner_id, '_gb_stripe_connect_status', true) ?: 'not_connected';
@@ -67,23 +63,20 @@ $settings_page_url = get_permalink() ?: home_url('/settings/');
  * relationships and were being shown as one thing ("Membership & Billing")
  * with no way to act on either.
  */
-$gb_billing_cancels_raw = $cleaner_id ? (string) get_post_meta($cleaner_id, '_gb_listing_cancels_at', true) : '';
-$gb_billing_cancels     = $gb_billing_cancels_raw !== '' && strtotime($gb_billing_cancels_raw)
-    ? date_i18n('j F Y', strtotime($gb_billing_cancels_raw))
-    : '';
-$gb_billing_ending      = $gb_billing_cancels !== '' && $sub_status !== 'cancelled';
 $gb_billing_manageable  = function_exists('gb_membership_has_billing_account')
     && gb_membership_has_billing_account($current_user->ID);
 
-$gb_billing_renewal = $renewal_date !== '' && $renewal_date !== 'N/A' && strtotime($renewal_date)
-    ? date_i18n('j F Y', strtotime($renewal_date))
-    : $renewal_date;
-
-$gb_billing_labels = ['trial' => 'Free trial', 'active' => 'Active', 'cancelled' => 'Cancelled'];
-$gb_billing_label  = $gb_billing_ending ? 'Ending' : ($gb_billing_labels[$sub_status] ?? $sub_status);
-$gb_billing_tone   = $gb_billing_ending || $sub_status === 'trial'
-    ? 'background:#fffbeb; color:#92400e;'
-    : ($sub_status === 'cancelled' ? 'background:#f1f5f9; color:#475569;' : 'background:#f0fdf4; color:#166534;');
+$gb_listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false, 'tone'=>'none'];
+$gb_billing_label = $gb_listing_state['label'];
+$gb_billing_tone = $gb_listing_state['paid'] ? 'background:#f0fdf4; color:#166534;' : 'background:#f1f5f9; color:#475569;';
+// Renewal dates must belong to the same subscription/mode as the status.
+$gb_has_subscription = $gb_listing_state['paid'] && !in_array($gb_listing_state['label'], ['Free listing', 'Team profile'], true);
+$gb_billing_renewal_raw = $gb_has_subscription ? get_user_meta($current_user->ID, '_gb_listing_renews', true) : '';
+$gb_billing_renewal = $gb_billing_renewal_raw && strtotime($gb_billing_renewal_raw) ? date_i18n('j F Y', strtotime($gb_billing_renewal_raw)) : 'Not applicable';
+$gb_billing_cancels_raw = $gb_has_subscription ? get_user_meta($current_user->ID, '_gb_listing_cancels_at', true) : '';
+$gb_billing_cancels = $gb_billing_cancels_raw && strtotime($gb_billing_cancels_raw) ? date_i18n('j F Y', strtotime($gb_billing_cancels_raw)) : '';
+$gb_billing_ending = $gb_billing_cancels !== '';
+if ($gb_billing_ending) { $gb_billing_label = 'Ending'; }
 
 $gb_billing_notice = isset($_GET['gb_billing']) ? sanitize_key(wp_unslash($_GET['gb_billing'])) : '';
 $gb_billing_detail = isset($_GET['gb_billing_msg']) ? sanitize_text_field(rawurldecode(wp_unslash($_GET['gb_billing_msg']))) : '';
@@ -226,7 +219,7 @@ $connect_sync_url = $connect_actions_enabled ? wp_nonce_url(
                 <a href="<?php echo esc_url(home_url('/contact-support/')); ?>" class="gb-btn-auth" style="display:block; text-align:center; text-decoration:none; box-sizing:border-box; background: #2e7d32; border: none; color: #fff; padding: 14px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer;">
                     Contact the Team About Your Plan
                 </a>
-                <p style="margin:12px 0 0; color:#64748b; font-size:12px; line-height:1.5;">You have not set up a paid listing yet, so there is no billing to manage. Contact support about upgrading, pausing or anything else to do with your plan.</p>
+                <p style="margin:12px 0 0; color:#64748b; font-size:12px; line-height:1.5;">There is no subscription billing to manage here. Contact support if you need help with your listing.</p>
             <?php endif; ?>
         </div>
 
