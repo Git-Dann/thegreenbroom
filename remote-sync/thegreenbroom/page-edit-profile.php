@@ -13,7 +13,10 @@ $cleaner_query = new WP_Query([
 ]);
 
 if (!$cleaner_query->have_posts()) {
-    get_header(); echo '<div style="padding:100px; text-align:center;">Error: No profile found.</div>'; get_footer(); exit;
+    get_header();
+    get_template_part('template-parts/cleaner-no-profile');
+    get_footer();
+    return;
 }
 $cleaner_id = $cleaner_query->posts[0]->ID;
 

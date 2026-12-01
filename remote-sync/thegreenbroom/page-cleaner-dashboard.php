@@ -2,7 +2,6 @@
 /* Template Name: Cleaner Dashboard */
 
 if ( ! is_user_logged_in() ) { wp_redirect( home_url('/login') ); exit; }
-get_header(); 
 
 $current_user = wp_get_current_user();
 $first_name   = get_user_meta( $current_user->ID, 'first_name', true ) ?: $current_user->display_name;
@@ -25,6 +24,13 @@ $gb_resolve_booking_flow = static function($booking_id, $post_status = '') {
 // Data Query
 $args = array('post_type' => 'gb_cleaner', 'author' => $current_user->ID, 'posts_per_page' => 1, 'post_status' => ['publish', 'pending', 'draft']);
 $cleaner_query = new WP_Query($args);
+if (!$cleaner_query->have_posts()) {
+    get_header();
+    get_template_part('template-parts/cleaner-no-profile');
+    get_footer();
+    return;
+}
+get_header();
 
 $cleaner_id = 0; $profile_link = '#'; $is_verified = false; $earnings = '0.00'; $jobs_done = 0; $rating = '–'; // No reviews yet: a dash, not an invented 5.0. $view_count = 0;
 $sub_status = 'trial';
