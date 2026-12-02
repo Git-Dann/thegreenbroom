@@ -49,27 +49,32 @@ $reply_to = get_post_meta($settings_id, '_gb_email_reply_to', true) ?: 'info@the
  */
 $gb_settings_groups = [
     'Payments' => [
-        ['stripe',       '🔑', 'Stripe credentials', 'Mode, keys and webhooks'],
-        ['pricing',      '£',  'Membership pricing', 'What the public site shows'],
-        ['stripe-plans', '🎟', 'Membership plans',   'Products in Stripe'],
-        ['monetisation', '%',  'Tax & fees',         'VAT settings'],
-        ['stripe-tools', '🛒', 'Stripe tools',       'Storefront preview'],
+        ['stripe',       '', 'Mode & switches',  'Live or test, pauses, refunds'],
+        ['stripe-keys',  '', 'Stripe keys',      'Keys and webhooks'],
+        ['monetisation', '', 'Tax & fees',       'VAT settings'],
+        ['stripe-tools', '', 'Stripe tools',     'Storefront preview'],
     ],
-    'Members & cleaners' => [
-        ['membership',   '🔑', 'Customer access',    'Who can browse cleaners'],
-        ['safeguarding', '🛡', 'Safeguarding',       'Booking rules'],
-        ['agreement',    '▤',  'Cleaner agreement',  'Terms and signature'],
+    'Memberships' => [
+        ['membership',   '', 'Customer access',  'Who can browse cleaners'],
+        ['pricing',      '', 'Pricing',          'What the public site shows'],
+        ['stripe-plans', '', 'Plans in Stripe',  'Products in Stripe'],
     ],
-    'Site & content' => [
-        ['social',       '↗',  'Contact & social',   'Public details'],
-        ['cookies',      '🍪', 'Cookies & consent',  'Banner wording'],
-        ['documents',    '▦',  'Documents',          'Downloadable PDFs'],
-        ['email',        '✉',  'Email & delivery',   'Brevo and sender'],
-        ['email-log',    '▤',  'Email log',          'Recipients, delivery and failures'],
+    'Cleaners' => [
+        ['safeguarding', '', 'Safeguarding',     'Booking rules'],
+        ['agreement',    '', 'Cleaner agreement', 'Terms and signature'],
+        ['documents',    '', 'Documents',        'Downloadable PDFs'],
+    ],
+    'Website' => [
+        ['social',       '', 'Contact & social', 'Public details'],
+        ['cookies',      '', 'Cookies & consent', 'Banner wording'],
+    ],
+    'Email' => [
+        ['email',        '', 'Sending & delivery', 'Brevo and sender'],
+        ['email-log',    '', 'Email log',        'Recipients, delivery and failures'],
     ],
     'Data & account' => [
-        ['retention',    '🗄', 'Data retention',     'How long records are kept'],
-        ['account',      '●',  'Your account',       'Password'],
+        ['retention',    '', 'Data retention',   'How long records are kept'],
+        ['account',      '', 'Your account',     'Password'],
     ],
 ];
 
@@ -102,6 +107,11 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     .gb-settings-summary .is-good::before { background:#16a34a; }
     .gb-settings-summary .is-warn::before { background:#d97706; }
     .gb-settings-tabs { flex-wrap: wrap; }
+    /* Second row: the sections inside the chosen tab, one shown at a time.
+       Same small buttons and dark "on" state as Inbox / Archived. */
+    .gb-settings-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 20px; }
+    .gb-settings-subtabs [hidden] { display: none !important; }
+    .gb-main:not(.gb-tab-overview) .gb-settings-subtabs .gb-btn-small-os.is-active { background: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
     .gb-settings-tabs .gb-settings-tab-count { opacity: .7; font-weight: 600; }
     .gb-settings-content > form { display: flex; flex-direction: column; }
     .gb-settings-content .gb-settings-panel { margin-bottom: 20px; }
@@ -116,7 +126,8 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
 
 <?php ob_start(); ?>
     <div class="gb-settings-summary" aria-label="Settings status">
-            <span class="<?php echo $stripe_mode === 'live' ? 'is-warn' : 'is-good'; ?>">Stripe: <?php echo esc_html($stripe_mode_label); ?></span>
+            <?php // Live is where the site should be, so it is the good state; test mode means nobody can really pay. ?>
+            <span class="<?php echo $stripe_mode === 'live' && empty($stripe_missing) ? 'is-good' : 'is-warn'; ?>">Stripe: <?php echo esc_html($stripe_mode_label); ?></span>
             <?php $gb_mail_attention = function_exists('gb_outbox_needs_attention') ? gb_outbox_needs_attention() : ['any' => false]; ?>
             <span class="<?php echo $brevo_enabled && $brevo_key_present && empty($gb_mail_attention['any']) ? 'is-good' : 'is-warn'; ?>">Email: <?php echo !($brevo_enabled && $brevo_key_present) ? 'Needs setup' : (empty($gb_mail_attention['any']) ? 'Healthy' : 'Needs a look'); ?></span>
             <span class="<?php echo empty($stripe_missing) ? 'is-good' : 'is-warn'; ?>">Stripe keys: <?php echo empty($stripe_missing) ? 'Complete' : 'Action needed'; ?></span>
@@ -130,6 +141,13 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     <div class="gb-filter-bar gb-settings-tabs" role="tablist" aria-label="Settings sections">
         <?php foreach ($gb_settings_tabs as $gb_tab_slug => $gb_tab): ?>
             <button type="button" class="btn-os" role="tab" data-settings-group="<?php echo esc_attr($gb_tab_slug); ?>" data-settings-sections="<?php echo esc_attr(implode(' ', $gb_tab['sections'])); ?>"><?php echo esc_html($gb_tab['label']); ?></button>
+        <?php endforeach; ?>
+    </div>
+    <div class="gb-settings-subtabs" aria-label="Sections">
+        <?php foreach ($gb_settings_groups as $gb_group_label => $gb_group_items): ?>
+            <?php foreach ($gb_group_items as $gb_item): ?>
+                <a href="#<?php echo esc_attr($gb_item[0]); ?>" class="gb-btn-small-os" data-settings-sub="<?php echo esc_attr($gb_item[0]); ?>" data-settings-in="<?php echo esc_attr(sanitize_title($gb_group_label)); ?>" title="<?php echo esc_attr($gb_item[3]); ?>"><?php echo esc_html($gb_item[2]); ?></a>
+            <?php endforeach; ?>
         <?php endforeach; ?>
     </div>
 
@@ -1010,7 +1028,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
             </div>
 
             <div id="stripe" class="gb-editor-section gb-settings-panel">
-                <div class="gb-editor-header"><span class="dashicons dashicons-shield"></span> Stripe Credentials</div>
+                <div class="gb-editor-header"><span class="dashicons dashicons-shield"></span> Payment Mode &amp; Switches</div>
                 <div class="gb-editor-body">
                     <?php
                     /*
@@ -1061,8 +1079,12 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <?php endforeach; ?>
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Changes take effect when you press <strong>Update Settings</strong>.</p>
                     </div>
-                    <hr style="border:none; border-top:1px solid #e2e8f0; margin:22px 0;">
+                </div>
+            </div>
 
+            <div id="stripe-keys" class="gb-editor-section gb-settings-panel">
+                <div class="gb-editor-header"><span class="dashicons dashicons-admin-network"></span> Stripe Keys</div>
+                <div class="gb-editor-body">
                     <?php if (!empty($stripe_missing)): ?>
                         <div style="margin:0 0 14px; padding:10px 12px; border:1px solid #fecaca; border-radius:8px; background:#fef2f2; color:#991b1b; font-size:13px;">
                             Stripe setup incomplete for current mode. Fill in: <?php echo esc_html(implode(', ', $stripe_missing)); ?>.
@@ -1381,52 +1403,53 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     var sectionInput = shell.querySelector('input[name="_gb_settings_section"]');
     var defaultSection = <?php echo wp_json_encode($active_settings_section); ?>;
 
+    var subs = Array.prototype.slice.call(shell.querySelectorAll('[data-settings-sub]'));
+
     function sectionsOf(tab) { return tab.getAttribute('data-settings-sections').split(' '); }
     function tabFor(section) {
         return tabs.find(function (tab) { return sectionsOf(tab).indexOf(section) !== -1; }) || tabs[0];
     }
 
-    // Show one group's sections, in the order the group lists them. A
-    // section asked for by link is scrolled to; a tab click starts at the top.
-    function activate(tab, section, updateUrl) {
-        var wanted = sectionsOf(tab);
-        panels.forEach(function (panel) {
-            var at = wanted.indexOf(panel.id);
-            panel.classList.toggle('is-active', at !== -1);
-            panel.style.order = at === -1 ? '' : String(at);
-        });
+    // One section on screen at a time: the tab picks the group, the second
+    // row picks the section within it.
+    function activate(section, updateUrl) {
+        var tab = tabFor(section);
+        var group = tab.getAttribute('data-settings-group');
+        if (sectionsOf(tab).indexOf(section) === -1) { section = sectionsOf(tab)[0]; }
+        panels.forEach(function (panel) { panel.classList.toggle('is-active', panel.id === section); });
         tabs.forEach(function (t) {
             var on = t === tab;
             t.classList.toggle('active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        var first = section && wanted.indexOf(section) !== -1 ? section : wanted[0];
-        if (sectionInput) { sectionInput.value = first; }
+        subs.forEach(function (link) {
+            link.hidden = link.getAttribute('data-settings-in') !== group;
+            var on = link.getAttribute('data-settings-sub') === section;
+            link.classList.toggle('is-active', on);
+            if (on) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+        });
+        if (sectionInput) { sectionInput.value = section; }
         if (updateUrl) {
-            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(first));
-        }
-        if (section && section !== wanted[0]) {
-            var target = document.getElementById(section);
-            if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(section));
         }
     }
 
     tabs.forEach(function (tab) {
-        tab.addEventListener('click', function () { activate(tab, null, true); });
+        tab.addEventListener('click', function () { activate(sectionsOf(tab)[0], true); });
     });
 
-    // Links inside a panel that point at another section (#email, #stripe...).
+    // The second row, and any link in a panel that points at another
+    // section (#email, #stripe-keys...).
     document.addEventListener('click', function (event) {
         var link = event.target.closest && event.target.closest('a[href^="#"]');
         if (!link) return;
         var id = link.getAttribute('href').slice(1);
         if (!panels.some(function (p) { return p.id === id; })) return;
         event.preventDefault();
-        activate(tabFor(id), id, true);
+        activate(id, true);
     });
 
-    var wanted = window.location.hash ? window.location.hash.slice(1) : defaultSection;
-    activate(tabFor(wanted), wanted, false);
+    activate(window.location.hash ? window.location.hash.slice(1) : defaultSection, false);
 })();
 </script>
 

@@ -278,6 +278,8 @@ if ( ! empty( $gb_selected_services ) ) {
             if ( function_exists( 'gb_get_availability_slots' ) && gb_get_availability_slots( $cleaner_id ) ) : ?>
             <div class="gb-block">
                 <h2 class="gb-section-title">Usual Availability</h2>
+                <?php $gb_hours = function_exists( 'gb_schedule_summary' ) ? gb_schedule_summary( $cleaner_id ) : ''; ?>
+                <?php if ( $gb_hours !== '' ) : ?><p class="gb-avail-hours"><strong>Usual hours:</strong> <?php echo esc_html( $gb_hours ); ?></p><?php endif; ?>
                 <?php gb_render_availability_summary( $cleaner_id ); ?>
             </div>
             <?php endif; ?>
