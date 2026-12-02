@@ -1550,6 +1550,16 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
                 .gb-main:not(.gb-tab-overview) .booking-controls,
                 .gb-main .gb-os-header { align-items: stretch !important; }
                 .gb-os-header-actions { justify-content: flex-start; }
+                /* The buttons beside a page title (a status box and Save, a
+                   filter and a button) sit side by side at equal width, not a
+                   half-width box over a full-width button. */
+                .gb-main .gb-os-header > div:last-child:not(:first-child):has(> select) { display: flex !important; flex-wrap: wrap; gap: 10px; width: 100%; }
+                .gb-main .gb-os-header > div:last-child:not(:first-child):has(> select) > * { flex: 1 1 140px; min-width: 0 !important; width: auto !important; height: 44px; }
+                /* Search boxes take the full row; filters and Apply share the next. */
+                .gb-main .gb-filter-bar form .gb-search-container { flex: 1 1 100% !important; min-width: 0; }
+                .gb-main .gb-filter-bar form select, .gb-main .gb-filter-bar form button { flex: 1 1 auto; }
+                /* Cleaners list: the email link goes under the name instead of being cut off. */
+                .gb-main .gb-fleet-table td:nth-child(2) a[href^="mailto:"] { display: block; margin: 2px 0 0 !important; font-size: 12px; }
             }
 
             .gb-main:not(.gb-tab-overview) .gb-filter-bar {

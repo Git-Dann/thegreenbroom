@@ -104,7 +104,7 @@ if (isset($_POST['gb_resolve_ticket'])) {
 </div>
 
 <div class="gb-filter-bar">
-    <form method="get" style="display:flex; gap:12px; width:100%; align-items:center;">
+    <form method="get" style="display:flex; flex-wrap:wrap; gap:12px; width:100%; align-items:center;">
         <input type="hidden" name="tab" value="helpdesk">
         <input type="hidden" name="status" value="<?php echo esc_attr($status_filter); ?>">
         
