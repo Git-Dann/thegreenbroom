@@ -104,6 +104,7 @@ jobs:
         run: |
           mkdir -p live-before-deploy
           for d in themes/thegreenbroom plugins/greenbroom-core; do
+            mkdir -p "live-before-deploy/$d"
             if [ "${{ steps.conn.outputs.use_password }}" = "true" ]; then
               sshpass -e rsync -az -e "ssh -p 22 -o StrictHostKeyChecking=no" "$SSH_LOGIN@$HOST:$d/" "live-before-deploy/$d/"
             else
