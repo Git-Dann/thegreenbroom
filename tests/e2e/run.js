@@ -108,7 +108,7 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const amy = await cleanerId(amyP, 'amy');
   const nick = await page(1440, 900);
   await nick.goto(`${B}/fw-login?u=${admin}&to=${encodeURIComponent('/manager-dashboard/?tab=cleaners&action=edit&id=' + amy)}`);
-  const todo = async () => { await nick.goto(`${B}/manager-dashboard/?tab=overview`); return nick.locator('.gb-todo').innerText(); };
+  const todo = async () => { await nick.goto(`${B}/manager-dashboard/?tab=overview`); return nick.locator('#gb-needs-panel').textContent(); };
   check(/email their referees/i.test(await todo()), 'Dashboard lists the new application under Needs you today');
   await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}`);
   await nick.selectOption('select[name=post_status]', 'publish');

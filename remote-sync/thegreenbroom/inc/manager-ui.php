@@ -126,6 +126,12 @@ function gb_manager_todo_items() {
         $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages' );
     }
 
+    // Reviews held for approval.
+    $reviews = function_exists( 'gb_get_pending_review_count' ) ? (int) gb_get_pending_review_count() : 0;
+    if ( $reviews ) {
+        $items[] = array( 'who' => '', 'what' => $reviews . ( $reviews === 1 ? ' review is' : ' reviews are' ) . ' waiting for approval.', 'url' => home_url( '/manager-dashboard/?tab=reviews' ), 'button' => 'Approve', 'group' => 'reviews' );
+    }
+
     // People waiting to join somewhere you do not recruit yet.
     if ( function_exists( 'gb_waitlist_get' ) ) {
         $waiting = count( array_filter( gb_waitlist_get(), static function ( $e ) {
@@ -146,6 +152,74 @@ function gb_manager_todo_groups() {
         'renewals'     => array( 'label' => 'DBS renewals', 'icon' => 'dashicons-shield' ),
         'photos'       => array( 'label' => 'New photos', 'icon' => 'dashicons-format-image' ),
         'messages'     => array( 'label' => 'Messages', 'icon' => 'dashicons-email-alt' ),
+        'reviews'      => array( 'label' => 'Reviews', 'icon' => 'dashicons-star-filled' ),
         'waiting'      => array( 'label' => 'Waiting list', 'icon' => 'dashicons-groups' ),
     );
+}
+
+
+/**
+ * The grouped list inside the Needs you panel: a heading, icon and count per
+ * section, the first three in each, and the rest behind "Show N more".
+ */
+function gb_render_manager_todo_list( array $gb_todo ) {
+    ?>
+        <?php if (!$gb_todo): ?>
+            <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
+        <?php endif; ?>
+        <?php
+        // Grouped into sections, each with its own heading and count, in a fixed order.
+        $gb_todo_groups = function_exists('gb_manager_todo_groups') ? gb_manager_todo_groups() : [];
+        $gb_todo_by     = [];
+        foreach ($gb_todo as $gb_t) {
+            $gb_todo_by[$gb_t['group'] ?? 'other'][] = $gb_t;
+        }
+        ?>
+        <?php foreach ($gb_todo_groups + ['other' => ['label' => 'Other', 'icon' => 'dashicons-flag']] as $gb_gk => $gb_g): ?>
+            <?php if (empty($gb_todo_by[$gb_gk])) { continue; } ?>
+            <section class="gb-todo-group" aria-label="<?php echo esc_attr($gb_g['label']); ?>">
+                <div class="gb-todo-group-head">
+                    <span class="dashicons <?php echo esc_attr($gb_g['icon']); ?>" aria-hidden="true"></span>
+                    <?php echo esc_html($gb_g['label']); ?>
+                    <span class="gb-todo-count"><?php echo count($gb_todo_by[$gb_gk]); ?></span>
+                </div>
+                <?php
+                // The first three show; the rest open in place, so fifty
+                // applications is still a short card.
+                $gb_rows  = $gb_todo_by[$gb_gk];
+                // Overdue and ready-to-go-live first, then oldest first.
+                $gb_rank  = ['warn' => 0, 'ok' => 1];
+                uasort($gb_rows, static function ($a, $b) use ($gb_rank) {
+                    return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2);
+                });
+                $gb_rows  = array_values($gb_rows);
+                $gb_shown = array_slice($gb_rows, 0, 3);
+                $gb_more  = array_slice($gb_rows, 3);
+                $gb_row = static function ($gb_t) { ?>
+                    <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
+                        <div class="gb-todo-text"><?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><?php endif; ?><?php echo esc_html($gb_t['what']); ?></div>
+                        <div class="gb-todo-actions">
+                            <?php if (!empty($gb_t['seen'])): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="photo_seen">
+                                    <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['seen']; ?>">
+                                    <button type="submit" class="gb-btn-small-os">Looks fine</button>
+                                </form>
+                            <?php endif; ?>
+                            <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                        </div>
+                    </div>
+                <?php };
+                foreach ($gb_shown as $gb_t) { $gb_row($gb_t); }
+                ?>
+                <?php if ($gb_more): ?>
+                    <details class="gb-todo-more">
+                        <summary><span class="gb-more-show">Show <?php echo count($gb_more); ?> more</span><span class="gb-more-less">Show fewer</span></summary>
+                        <?php foreach ($gb_more as $gb_t) { $gb_row($gb_t); } ?>
+                    </details>
+                <?php endif; ?>
+            </section>
+        <?php endforeach; ?>
+    <?php
 }
