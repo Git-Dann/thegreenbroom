@@ -549,7 +549,7 @@ if (isset($_POST['gb_save_action'])) {
 
         $post_data = [
             'ID' => $pid,
-            'post_title' => isset($_POST['post_title']) ? sanitize_text_field(wp_unslash($_POST['post_title'])) : '',
+            'post_title' => isset($_POST['post_title']) ? gb_tidy_person_name(sanitize_text_field(wp_unslash($_POST['post_title']))) : '', // "olivia colligan" -> "Olivia Colligan"
             'post_content' => isset($_POST['post_content']) ? wp_kses_post(wp_unslash($_POST['post_content'])) : '',
             'post_status' => $cleaner_status,
             'post_type' => 'gb_cleaner'

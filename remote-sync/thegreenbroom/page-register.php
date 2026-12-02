@@ -9,6 +9,8 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
     } else {
         $email = isset($_POST['email']) ? sanitize_email(wp_unslash($_POST['email'])) : '';
         $name = isset($_POST['full_name']) ? sanitize_text_field(wp_unslash($_POST['full_name'])) : (isset($_POST['first_name']) ? sanitize_text_field(wp_unslash($_POST['first_name'])) : '');
+        // "olivia colligan" -> "Olivia Colligan" on their profile and in Manager OS.
+        if (function_exists('gb_tidy_person_name')) { $name = gb_tidy_person_name($name); }
         $pass = isset($_POST['password']) ? (string) wp_unslash($_POST['password']) : '';
         $type = isset($_POST['user_type']) ? sanitize_text_field(wp_unslash($_POST['user_type'])) : 'customer';
         $service_area = isset($_POST['service_area']) ? sanitize_text_field(wp_unslash($_POST['service_area'])) : '';
