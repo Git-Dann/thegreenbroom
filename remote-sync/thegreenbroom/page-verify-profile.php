@@ -47,14 +47,19 @@ $gb_declined = function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declin
  * DBS renewal for a cleaner who is already live and verified: just the new
  * certificate and its date. The team is told and checks it in Manager OS.
  */
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_dbs_renewal']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_dbs_renewal']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')
+    && !$gb_declined && $status === 'publish' && class_exists('GB_Uploads')) {
     $gb_new_date = isset($_POST['dbs_issue_date']) ? sanitize_text_field(wp_unslash($_POST['dbs_issue_date'])) : '';
     $gb_date_problem = function_exists('gb_dbs_date_problem') ? gb_dbs_date_problem($gb_new_date) : '';
-    if (empty($_FILES['doc_dbs']['name'])) {
+    $gb_renew_rate = gb_rate_limit_check('dbs_renewal_upload', 5, DAY_IN_SECONDS, (string) $cleaner_id);
+    if ($gb_renew_rate['blocked']) {
+        $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">' . esc_html(gb_get_rate_limit_message($gb_renew_rate)) . '</div>';
+    } elseif (empty($_FILES['doc_dbs']['name'])) {
         $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Please choose your new DBS certificate to upload.</div>';
     } elseif ($gb_date_problem !== '') {
         $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">We need ' . esc_html($gb_date_problem) . '.</div>';
     } else {
+        gb_record_rate_limit_hit('dbs_renewal_upload', DAY_IN_SECONDS, (string) $cleaner_id);
         $gb_up = GB_Uploads::store_cleaner_verification_document($cleaner_id, 'doc_dbs', $_FILES['doc_dbs']);
         if (is_wp_error($gb_up)) {
             $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">' . esc_html($gb_up->get_error_message()) . '</div>';
@@ -97,9 +102,19 @@ if (!$gb_declined && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_u
             '_gb_ref1_phone'    => 'ref1_phone',
             '_gb_ref2_phone'    => 'ref2_phone',
         ];
+        $gb_ref_before = [];
+        foreach (['1', '2'] as $n) {
+            $gb_ref_before[$n] = strtolower(trim(get_post_meta($cleaner_id, "_gb_ref{$n}_name", true) . '|' . get_post_meta($cleaner_id, "_gb_ref{$n}_email", true) . '|' . preg_replace('/\D/', '', get_post_meta($cleaner_id, "_gb_ref{$n}_phone", true))));
+        }
         foreach ($text_fields as $meta_key => $post_key) {
             $val = isset($_POST[$post_key]) ? sanitize_text_field(wp_unslash($_POST[$post_key])) : '';
             update_post_meta($cleaner_id, $meta_key, $val);
+        }
+        foreach (['1', '2'] as $n) {
+            $gb_after = strtolower(trim(get_post_meta($cleaner_id, "_gb_ref{$n}_name", true) . '|' . get_post_meta($cleaner_id, "_gb_ref{$n}_email", true) . '|' . preg_replace('/\D/', '', get_post_meta($cleaner_id, "_gb_ref{$n}_phone", true))));
+            if ($gb_after !== $gb_ref_before[$n] && function_exists('gb_reference_details_changed')) {
+                gb_reference_details_changed($cleaner_id, $n);
+            }
         }
 
         /*
@@ -115,7 +130,11 @@ if (!$gb_declined && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_u
         // The DBS issue date (checked against the maximum age on submission)
         // and the two confirmations the photo ID is checked against.
         $gb_dbs_date = isset($_POST['dbs_issue_date']) ? sanitize_text_field(wp_unslash($_POST['dbs_issue_date'])) : '';
-        update_post_meta($cleaner_id, '_gb_dbs_issue_date', preg_match('/^\d{4}-\d{2}-\d{2}$/', $gb_dbs_date) ? $gb_dbs_date : '');
+        // Once the team has recorded the certificate (its number is filled
+        // in), their date is the one that counts and is not overwritten.
+        if (trim((string) get_post_meta($cleaner_id, '_gb_dbs_cert_number', true)) === '') {
+            update_post_meta($cleaner_id, '_gb_dbs_issue_date', preg_match('/^\d{4}-\d{2}-\d{2}$/', $gb_dbs_date) ? $gb_dbs_date : '');
+        }
         foreach (['confirm_age' => '_gb_confirm_age', 'confirm_rtw' => '_gb_confirm_rtw'] as $gb_field => $gb_key) {
             if (!empty($_POST[$gb_field])) {
                 if (get_post_meta($cleaner_id, $gb_key, true) === '') { update_post_meta($cleaner_id, $gb_key, current_time('mysql')); }
@@ -169,10 +188,11 @@ if (!$gb_declined && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_u
             $msg .= '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Your progress is saved. You can return to finish later. Submit for verification when you are ready.</div>';
         } elseif (empty($missing) && !$gb_upload_failed) {
             gb_onboarding_record($gb_page_user->ID, 'submission');
+            $gb_first_submission = get_post_status($cleaner_id) !== 'pending';
             wp_update_post(['ID' => $cleaner_id, 'post_status' => 'pending']);
             gb_sync_cleaner_verification_state($cleaner_id, 'pending');
             $status = 'pending';
-            if (function_exists('gb_on_application_submitted')) { gb_on_application_submitted($cleaner_id); }
+            if ($gb_first_submission && function_exists('gb_on_application_submitted')) { gb_on_application_submitted($cleaner_id); }
             $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Everything received. Your application is now with our team.</div>';
         } else {
             gb_onboarding_record($gb_page_user->ID, 'incomplete', implode(', ', $missing));

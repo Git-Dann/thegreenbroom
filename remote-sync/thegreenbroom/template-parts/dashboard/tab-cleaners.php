@@ -70,6 +70,12 @@
     .gb-profile-editor .gb-avatar-large { flex-shrink: 0; }
     .gb-profile-editor .gb-identity-block > div:last-child { min-width: 0; }
     .gb-profile-editor .gb-edit-header { gap: 20px; flex-wrap: wrap; }
+    /* Section tabs scroll sideways on a phone rather than squashing a label
+       ("Billing & Payouts") onto three lines. */
+    @media (max-width: 640px) {
+        .gb-profile-editor .gb-filter-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .gb-profile-editor .gb-filter-bar .btn-os { flex: 0 0 auto; white-space: nowrap; }
+    }
     .gb-profile-editor .gb-edit-header > div:last-child { flex-wrap: wrap; }
     .gb-profile-editor .gb-avail-editor { overflow-x: auto; }
     .gb-profile-editor .gb-avail-table { min-width: 380px; }
@@ -119,7 +125,7 @@
                 $gb_fleet_page = isset($_GET['fleet_page']) ? max(1, absint($_GET['fleet_page'])) : 1;
                 $cleaners = new WP_Query(['post_type' => 'gb_cleaner', 'post_status' => ['publish', 'pending', 'draft'], 'posts_per_page' => 25, 'paged' => $gb_fleet_page]);
                 if($cleaners->have_posts()): while($cleaners->have_posts()): $cleaners->the_post(); 
-                    $cid = get_the_ID(); $st = get_post_status(); $rate = get_post_meta($cid, 'hourly_rate', true) ?: '25';
+                    $cid = get_the_ID(); $st = get_post_status(); $rate = get_post_meta($cid, 'hourly_rate', true);
                     $sub = get_post_meta($cid, '_gb_subscription_status', true) ?: 'trial';
                     $thumb = get_the_post_thumbnail_url($cid, 'thumbnail');
                     $connect_status = get_post_meta($cid, '_gb_stripe_connect_status', true) ?: 'not_connected';
@@ -162,7 +168,7 @@
                         }
                         ?>
                     </td>
-                    <td style="font-weight:700; color:#0f172a;">£<?php echo esc_html($rate); ?>/hr</td>
+                    <td style="font-weight:700; color:#0f172a;"><?php echo $rate !== '' ? '£' . esc_html($rate) . '/hr' : '<span style="color:#94a3b8; font-weight:600;">Not set</span>'; ?></td>
                     <td>
                         <?php if ($connect_status === 'active' && $charges_enabled): ?>
                             <span class="pill-active">Ready</span>

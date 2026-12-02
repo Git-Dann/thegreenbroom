@@ -555,7 +555,8 @@ if (isset($_POST['gb_save_action'])) {
                 ? gb_cleaner_approval_blockers($pid, [
                     'bio'      => isset($_POST['post_content']) ? wp_unslash($_POST['post_content']) : get_post_field('post_content', $pid),
                     'rate'     => isset($_POST['hourly_rate']) ? wp_unslash($_POST['hourly_rate']) : get_post_meta($pid, 'hourly_rate', true),
-                    'schedule' => !empty($_POST['gb_schedule_present']),
+                    'schedule' => !empty($_POST['gb_schedule_present']) && is_array($_POST['gb_schedule'] ?? null) && array_filter(array_column($_POST['gb_schedule'], 'enabled')),
+                    'services' => !empty($_POST['gb_services_present']) ? (array) ($_POST['gb_services_mgr'] ?? []) : get_post_meta($pid, 'gb_services', true),
                 ])
                 : ['ID, DBS, references and signed terms'];
             if (!empty($gb_missing)) {
@@ -569,6 +570,12 @@ if (isset($_POST['gb_save_action'])) {
          * above: that only picks up _gb_ keys, and an all-unticked grid submits
          * nothing at all, so it could never be cleared.
          */
+        if (!empty($_POST['gb_services_present'])) {
+            // Only names from the current services list are kept, as on the cleaner's own form.
+            $gb_catalogue = wp_list_pluck(get_posts(['post_type' => 'gb_service', 'post_status' => 'publish', 'numberposts' => -1]), 'post_title');
+            $gb_picked = isset($_POST['gb_services_mgr']) && is_array($_POST['gb_services_mgr']) ? array_map('sanitize_text_field', wp_unslash($_POST['gb_services_mgr'])) : [];
+            update_post_meta($pid, 'gb_services', array_values(array_intersect($gb_catalogue, $gb_picked)));
+        }
         if (!empty($_POST['gb_schedule_present']) && function_exists('gb_save_cleaner_schedule')) {
             // The working week, which also sets the availability grid on the profile.
             gb_save_cleaner_schedule($pid, isset($_POST['gb_schedule']) ? $_POST['gb_schedule'] : []);
@@ -641,7 +648,11 @@ if (isset($_POST['gb_save_action'])) {
         // live, and again after a renewed DBS is checked. Not before, so a
         // live cleaner's new certificate waits for the team to see it.
         $gb_all_ticked = get_post_meta($pid, '_gb_check_id', true) === '1' && get_post_meta($pid, '_gb_check_dbs', true) === '1' && get_post_meta($pid, '_gb_check_refs', true) === '1';
-        if ($cleaner_status === 'publish' && $gb_all_ticked) {
+        // A renewed DBS waits until the new issue date has been typed in
+        // (on or after the date the cleaner gave), i.e. until it was checked.
+        $gb_renewal_date = (string) get_post_meta($pid, '_gb_dbs_renewal_pending', true);
+        $gb_renewal_checked = $gb_renewal_date === '' || strcmp((string) get_post_meta($pid, '_gb_dbs_issue_date', true), $gb_renewal_date) >= 0;
+        if ($cleaner_status === 'publish' && $gb_all_ticked && $gb_renewal_checked) {
             $gb_docs_now = function_exists('gb_get_cleaner_verification_documents') ? gb_get_cleaner_verification_documents($pid) : [];
             if (!empty($gb_docs_now)) {
                 if (function_exists('gb_record_dbs_details_at_approval')) { gb_record_dbs_details_at_approval($pid); }
@@ -1531,6 +1542,15 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
             .gb-os-header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
             .gb-os-header-actions:empty { display: none; }
             .gb-os-header-extra { margin-top: 14px; }
+            /* On a phone the header stacks; keep it left-aligned. The rule above
+               aligns to the bottom-right for the desktop row, which pushed the
+               stacked title over to the right. */
+            @media (max-width: 760px) {
+                .gb-main:not(.gb-tab-overview) .gb-edit-header,
+                .gb-main:not(.gb-tab-overview) .booking-controls,
+                .gb-main .gb-os-header { align-items: stretch !important; }
+                .gb-os-header-actions { justify-content: flex-start; }
+            }
 
             .gb-main:not(.gb-tab-overview) .gb-filter-bar {
                 background: #ffffff !important;

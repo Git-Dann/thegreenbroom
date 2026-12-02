@@ -84,4 +84,17 @@ check(gb_waitlist_get()[0]['invited'] !== '' && count($GLOBALS['mail']) === $bef
 gb_waitlist_on_areas_saved(['St Helens']);
 check(count($GLOBALS['mail']) === $before + 1, 'not invited twice');
 
+// A changed referee withdraws the old form and reply, and unticks references.
+$GLOBALS['meta'][30] = ['_gb_ref1_token' => 'abc', '_gb_ref1_requested' => 'x', '_gb_ref1_response' => ['trust' => 'yes'], '_gb_check_refs' => '1'];
+gb_reference_details_changed(30, '1');
+check(!isset($GLOBALS['meta'][30]['_gb_ref1_token']) && !isset($GLOBALS['meta'][30]['_gb_ref1_response']) && $GLOBALS['meta'][30]['_gb_check_refs'] === '0', 'reference change resets');
+
+// Services and a working week posted from Manager OS count; an all-off week does not.
+check(in_array('Profile: At least one service', gb_cleaner_approval_blockers(20, ['services' => []]), true), 'no services blocks');
+$GLOBALS['meta'][20]['_gb_check_refs'] = '1';
+check(gb_cleaner_approval_blockers(20, ['services' => ['Deep clean']]) === [], 'posted services count');
+
+// Token lookups never accept arrays.
+check(gb_reference_from_token(['x']) === null, 'array token refused');
+
 echo "Cleaner vetting checks passed.\n";

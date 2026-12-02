@@ -584,6 +584,17 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
             }
             .menu-toggle { display: block; }
         }
+        /* Signed in on a small phone: the Dashboard and Log out buttons left
+           no room, and the logo was cut off ("THE GRE"). The logo now scales
+           down to whatever space is left, and the buttons are tighter. */
+        @media (max-width: 480px) {
+            .header-inner { gap: 8px; }
+            .site-branding { flex: 1 1 auto; min-width: 0; }
+            .site-branding a { display: block; min-width: 0; }
+            .logo-desktop { width: 100%; height: auto; max-height: 30px; max-width: 100%; object-fit: contain; object-position: left center; }
+            .header-actions { gap: 6px; }
+            .header-actions .nav-login, .header-actions .nav-cta { padding: 7px 10px; font-size: 13px; }
+        }
 
 /* --- Footer (was inline in footer.php) --- */
 /* Sticky footer.

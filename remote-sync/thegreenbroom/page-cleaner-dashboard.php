@@ -130,7 +130,8 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                     <span class="gb-badge <?php echo $sub_class; ?>" style="margin-top:5px;"><?php echo $sub_label; ?></span>
                     <?php if (!$is_live): ?>
                         <?php // Sits beside the subscription pill so the two read as one status line. ?>
-                        <span class="gb-badge gb-badge-warning" style="margin-top:5px;"><?php echo $gb_pilot_paused ? 'Paused' : ($profile_status === 'pending' ? 'In review' : 'Setup incomplete'); ?></span>
+                        <?php $gb_hero_declined = $cleaner_id && function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declined($cleaner_id); ?>
+                        <span class="gb-badge <?php echo $gb_hero_declined ? 'gb-badge-danger' : 'gb-badge-warning'; ?>" style="margin-top:5px;"><?php echo $gb_hero_declined ? 'Not accepted' : ($gb_pilot_paused ? 'Paused' : ($profile_status === 'pending' ? 'In review' : 'Setup incomplete')); ?></span>
                     <?php endif; ?>
                 </div>
                 <p>Here is what's happening with your business today.</p>
@@ -284,7 +285,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
          * encouraged to add one. Disappears as soon as a photo is set.
          */
         ?>
-        <?php if ($cleaner_id && !has_post_thumbnail($cleaner_id)): ?>
+        <?php if ($cleaner_id && !has_post_thumbnail($cleaner_id) && empty($gb_declined)): ?>
             <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; padding:18px 22px; margin-bottom:20px;">
                 <div style="font-size:2rem; line-height:1;">📸</div>
                 <div style="flex:1 1 260px;">
@@ -302,6 +303,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
             // Until they are live the figures below can only be zero, which is
             // no reason to carry on. Show what finishing gets them instead.
             ?>
+            <?php if (empty($gb_declined)): ?>
             <div class="gb-grid-4 mb-20">
                 <?php foreach ([['3 months', 'Free to start'], ['0%', 'Commission taken'], ['Insured', 'Cover included'], ['Local', 'Customers near you']] as $gb_perk): ?>
                     <div class="gb-card text-center">
@@ -310,6 +312,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                     </div>
                 <?php endforeach; ?>
             </div>
+            <?php endif; ?>
         <?php else: ?>
         <div class="gb-grid-4 mb-20">
             <div class="gb-card text-center">

@@ -170,7 +170,8 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                         <div class="gb-grid-3" style="gap:16px 20px;">
                             <div class="gb-form-group" style="margin-bottom:0;">
                                 <label class="gb-label" for="gb-rate">Hourly rate (£)</label>
-                                <input id="gb-rate" type="number" name="rate" class="gb-input" min="<?php echo esc_attr(function_exists('gb_rate_min') ? gb_rate_min() : 0); ?>" max="<?php echo esc_attr(function_exists('gb_rate_max') ? gb_rate_max() : 100); ?>" step="0.5" value="<?php echo esc_attr($rate); ?>" placeholder="e.g. 16">
+                                <input id="gb-rate" type="number" name="rate" class="gb-input" step="0.5" inputmode="decimal" value="<?php echo esc_attr($rate); ?>" placeholder="e.g. 16" aria-describedby="gb-rate-hint">
+                                <p class="gb-hint" id="gb-rate-hint" style="margin:6px 0 0; font-size:.8rem;">Between £<?php echo esc_html(function_exists('gb_rate_min') ? rtrim(rtrim(number_format(gb_rate_min(), 2), '0'), '.') : '13'); ?> and £<?php echo esc_html(function_exists('gb_rate_max') ? rtrim(rtrim(number_format(gb_rate_max(), 2), '0'), '.') : '35'); ?>.</p>
                             </div>
                             <div class="gb-form-group" style="margin-bottom:0;">
                                 <label class="gb-label" for="gb-location">Town or area</label>
