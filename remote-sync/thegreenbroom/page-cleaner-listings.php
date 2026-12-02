@@ -76,7 +76,7 @@ if ( $search_term !== '' ) {
             ? '\\b' . preg_quote( $gb_term, '/' ) . '\\b'
             : $gb_term;
 
-        foreach ( [ 'gb_postcode', '_gb_location', 'location', 'cleaner_location' ] as $gb_key ) {
+        foreach ( [ '_gb_postcodes', 'gb_postcode', '_gb_location', 'location', 'cleaner_location' ] as $gb_key ) {
             $gb_location_group[] = [ 'key' => $gb_key, 'value' => $gb_value, 'compare' => $gb_compare ];
         }
     }

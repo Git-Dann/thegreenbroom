@@ -648,6 +648,9 @@ if (isset($_POST['gb_save_action'])) {
 
         // Keep location keys synced for manager/public cleaner pages.
         gb_set_cleaner_location($pid, $location);
+        if (isset($_POST['_gb_postcodes']) && function_exists('gb_normalise_postcode_districts')) {
+            update_post_meta($pid, '_gb_postcodes', gb_normalise_postcode_districts(wp_unslash($_POST['_gb_postcodes'])));
+        }
 
         // Keep verification badge state aligned with manager status selection.
         gb_sync_cleaner_verification_state($pid, $cleaner_status);

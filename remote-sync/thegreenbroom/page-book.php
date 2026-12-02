@@ -47,8 +47,10 @@ if ($service_query->have_posts()) {
     ];
 }
 
-$default_service_id = (int) array_key_first($services);
-$time_slots = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+// Hourly start times across a long working day. Which of them a customer
+// can actually pick depends on the cleaner's own hours (checked below and in
+// the script), not on a fixed 9-to-4 list.
+$time_slots = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
 $duration_options = range(1, 8);
 
 // 2. VIEW DATA & FORM STATE
@@ -73,6 +75,23 @@ if (!$cleaner_id) {
     exit;
 }
 
+/*
+ * Only the services this cleaner offers. The form used to list the whole
+ * catalogue and default to the first entry, so a customer could pay for a
+ * service the cleaner does not do. A cleaner with none chosen keeps the full
+ * list rather than an empty drop-down.
+ */
+$gb_offers = get_post_meta($cleaner_id, 'gb_services', true);
+if (is_array($gb_offers) && $gb_offers) {
+    $gb_offered = array_filter($services, static function ($service) use ($gb_offers) {
+        return in_array($service['label'], $gb_offers, true);
+    });
+    if ($gb_offered) {
+        $services = $gb_offered;
+    }
+}
+$default_service_id = (int) array_key_first($services);
+
 $cleaner_name = $cleaner_id ? get_the_title($cleaner_id) : 'Any Professional';
 $base_rate = $cleaner_id ? gb_get_cleaner_rate($cleaner_id) : 15;
 $today_ymd = current_time('Y-m-d');
@@ -94,7 +113,40 @@ $destination_account_id = '';
 $platform_fee_percent = 0.0;
 $platform_fee_pence = 0;
 if (isset($_GET['payment']) && $_GET['payment'] === 'cancelled') {
-    $info_message = 'Payment was cancelled. Your booking was not confirmed.';
+    $info_message = 'Payment was cancelled, so nothing has been booked or charged. Your details are below if you want to try again.';
+
+    /*
+     * Back from Stripe without paying. The half-made booking used to sit as
+     * "Pending Payment": it held the slot against the same customer for 30
+     * minutes, showed in their Upcoming list, and cancelling it there emailed
+     * the cleaner about a job she never had. It is now marked abandoned (and
+     * the Stripe page closed, so it cannot be paid later by accident), and
+     * the form is filled in again from it.
+     */
+    $gb_back_id = isset($_GET['bid']) ? (int) $_GET['bid'] : 0;
+    $gb_back_t  = isset($_GET['t']) ? sanitize_text_field(wp_unslash($_GET['t'])) : '';
+    if ($gb_back_id && get_post_type($gb_back_id) === 'gb_booking' && gb_booking_token_is_valid($gb_back_id, $gb_back_t)
+        && get_post_meta($gb_back_id, '_gb_payment_status', true) !== 'paid'
+        && get_post_meta($gb_back_id, '_gb_booking_status', true) === 'pending_payment') {
+        update_post_meta($gb_back_id, '_gb_booking_status', 'abandoned');
+        update_post_meta($gb_back_id, '_gb_payment_status', 'abandoned');
+        $gb_back_session = (string) get_post_meta($gb_back_id, '_gb_stripe_checkout_session_id', true);
+        if ($gb_back_session !== '' && function_exists('gb_stripe_api_request')) {
+            gb_stripe_api_request('checkout/sessions/' . rawurlencode($gb_back_session) . '/expire', [], 'POST');
+        }
+        foreach (['date' => '_gb_booking_date', 'time' => '_gb_booking_time', 'duration' => '_gb_booking_duration', 'fullname' => '_gb_customer_name', 'phone' => '_gb_customer_phone', 'email' => '_gb_customer_email', 'address' => '_gb_customer_address'] as $gb_k => $gb_meta) {
+            $gb_v = get_post_meta($gb_back_id, $gb_meta, true);
+            if ($gb_v !== '') {
+                $form_data[$gb_k] = $gb_k === 'duration' ? (int) $gb_v : (string) $gb_v;
+            }
+        }
+        $gb_back_service = (string) get_post_meta($gb_back_id, '_gb_booking_service', true);
+        foreach ($services as $gb_sid => $gb_service) {
+            if ($gb_service['label'] === $gb_back_service) {
+                $form_data['service_id'] = $gb_sid;
+            }
+        }
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POST['gb_action'] === 'make_booking') {
@@ -163,6 +215,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
         $booking_ts = strtotime($form_data['date'] . ' ' . $form_data['time']);
         if ($booking_ts < current_time('timestamp')) {
             $error_messages[] = 'Please choose a future date and time.';
+        } elseif (function_exists('gb_booking_schedule_problem')) {
+            $gb_hours_problem = gb_booking_schedule_problem($cleaner_id, $form_data['date'], $form_data['time'], $form_data['duration']);
+            if ($gb_hours_problem !== '') {
+                $error_messages[] = $gb_hours_problem;
+            }
         }
     }
 
@@ -189,10 +246,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
         if ($existing->have_posts()) {
             while ($existing->have_posts()) {
                 $existing->the_post();
-                if (get_post_meta(get_the_ID(), '_gb_booking_status', true) === 'cancelled') {
+                if (in_array(get_post_meta(get_the_ID(), '_gb_booking_status', true), ['cancelled', 'abandoned'], true)) {
                     continue;
                 }
                 if (get_post_status() === 'pending' && (time() - (int) get_post_time('U', true)) > 30 * MINUTE_IN_SECONDS) {
+                    continue;
+                }
+                // The customer's own unpaid attempt does not block them
+                // trying again (for example after using the browser's back
+                // button on the Stripe page).
+                if (get_post_status() === 'pending' && get_post_meta(get_the_ID(), '_gb_payment_status', true) !== 'paid'
+                    && ((get_current_user_id() && (int) get_post_field('post_author', get_the_ID()) === get_current_user_id())
+                        || strtolower((string) get_post_meta(get_the_ID(), '_gb_customer_email', true)) === strtolower($form_data['email']))) {
                     continue;
                 }
                 $ex_time = get_post_meta(get_the_ID(), '_gb_booking_time', true);
@@ -295,6 +360,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
             $cancel_url = add_query_arg([
                 'cleaner' => $cleaner_id,
                 'payment' => 'cancelled',
+                'bid'     => $booking_id,
+                't'       => $access_token,
             ], home_url('/book-now/'));
 
             $session_args = [
@@ -346,7 +413,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
             $checkout_session = gb_stripe_api_request('checkout/sessions', $session_args, 'POST');
             if (is_wp_error($checkout_session)) {
                 wp_delete_post($booking_id, true);
-                $error_messages[] = 'Payment setup failed: ' . $checkout_session->get_error_message();
+                // The customer gets a plain sentence; the detail goes to the log.
+                error_log('[gb] Stripe checkout failed for cleaner ' . $cleaner_id . ': ' . $checkout_session->get_error_message());
+                $error_messages[] = 'We could not open the secure payment page just now. Nothing has been charged. Please try again in a minute, or contact us if it keeps happening.';
             } else {
                 update_post_meta($booking_id, '_gb_stripe_checkout_session_id', sanitize_text_field($checkout_session['id']));
                 if (!empty($checkout_session['url']) && function_exists('gb_track')) {
@@ -364,7 +433,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                     exit;
                 }
                 wp_delete_post($booking_id, true);
-                $error_messages[] = 'Payment setup failed: no checkout URL returned.';
+                error_log('[gb] Stripe checkout returned no URL for cleaner ' . $cleaner_id);
+                $error_messages[] = 'We could not open the secure payment page just now. Nothing has been charged. Please try again in a minute, or contact us if it keeps happening.';
             }
         } else {
             $error_messages[] = 'System error: Could not create booking. Please try again.';
@@ -399,7 +469,18 @@ get_header();
     .gb-error-box { background:#fee2e2; color:#991b1b; max-width:980px; margin:0 auto 20px; border-radius:10px; border:1px solid #fecaca; padding:14px 16px; }
     .gb-error-box ul { margin: 8px 0 0 18px; padding: 0; }
     .gb-error-box li { margin-bottom: 4px; }
-    @media (max-width: 900px) { .gb-book-container { grid-template-columns: 1fr; } }
+    /* The theme colours every h2 dark; on the dark summary it vanished. */
+    .gb-summary-card h2 { color: #f8fafc; font-size: 20px; }
+    .gb-summary-policy { margin-top: 10px; }
+    .gb-summary-policy a { color: #cbd5e1; text-decoration: underline; }
+    @media (max-width: 900px) { .gb-book-container { grid-template-columns: 1fr; } .gb-summary-card { position: static; } }
+    /* One field per row on a phone: side by side, names and services were cut off. */
+    @media (max-width: 600px) {
+        #gb-book-page { padding: 24px 16px; }
+        .gb-form-card { padding: 22px 18px; }
+        .gb-field-row { grid-template-columns: 1fr; }
+        .gb-field-row > div[style*="span 2"] { grid-column: auto !important; }
+    }
 </style>
 
 <main id="main-content">
@@ -417,12 +498,19 @@ get_header();
      * away at the payment step is the worst possible place to find out.
      */
     $gb_book_paused  = function_exists('gb_bookings_paused') && gb_bookings_paused();
-    $gb_book_blocked = $gb_book_paused || ($cleaner_id > 0 && ! gb_cleaner_can_take_bookings($cleaner_id));
+    // Payments not set up at all: say so now, not after the whole form.
+    $gb_book_nopay   = function_exists('gb_get_stripe_config_issues') && gb_get_stripe_config_issues(gb_get_stripe_config(), ['secret_key', 'publishable_key']);
+    $gb_book_blocked = $gb_book_paused || $gb_book_nopay || ($cleaner_id > 0 && ! gb_cleaner_can_take_bookings($cleaner_id));
     ?>
     <?php if ($gb_book_blocked) : ?>
         <div class="gb-book-blocked">
-            <strong><?php echo $gb_book_paused ? 'Online booking is paused' : esc_html($cleaner_name) . ' is not taking online bookings yet'; ?></strong>
-            <p><?php echo esc_html(gb_cleaner_booking_block_message($cleaner_id)); ?></p>
+            <?php if ($gb_book_nopay && !$gb_book_paused) : ?>
+                <strong>Online booking is not open yet</strong>
+                <p>We are finishing setting up secure payments. Please message <?php echo esc_html($cleaner_name); ?> from their profile in the meantime.</p>
+            <?php else : ?>
+                <strong><?php echo $gb_book_paused ? 'Online booking is paused' : esc_html($cleaner_name) . ' is not taking online bookings yet'; ?></strong>
+                <p><?php echo esc_html(gb_cleaner_booking_block_message($cleaner_id)); ?></p>
+            <?php endif; ?>
             <a class="gb-btn gb-btn-primary" href="<?php echo esc_url(home_url('/cleaner-listings')); ?>">Find another cleaner</a>
         </div>
     <?php endif; ?>
@@ -511,7 +599,7 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
                     <select id="booking-time" name="time">
                         <?php foreach ($time_slots as $slot) : ?>
                             <option value="<?php echo esc_attr($slot); ?>" <?php selected($form_data['time'], $slot); ?>>
-                                <?php echo esc_html($slot); ?>
+                                <?php echo esc_html(function_exists('gb_format_schedule_time') ? gb_format_schedule_time($slot) : $slot); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -556,6 +644,16 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
             <div class="gb-total-row"><span>Total Est.</span><span>£<span id="total-display">0</span></span></div>
             <button type="submit" class="gb-btn-submit" id="gb-submit-btn"<?php echo $gb_book_blocked ? ' disabled' : ''; ?>><?php echo esc_html($gb_book_blocked ? 'Not available' : $bk_submit); ?></button>
             <p class="gb-summary-note"><?php echo esc_html($bk_note); ?></p>
+            <?php if (function_exists('gb_refund_policy_settings')) :
+                $gb_pol = gb_refund_policy_settings(); ?>
+                <p class="gb-summary-note gb-summary-policy">
+                    Free cancellation up to <?php echo esc_html(gb_refund_hours_label($gb_pol['window_hours'])); ?> before the clean.
+                    <?php if ($gb_pol['window_hours'] > 0) : ?>
+                        After that, <?php echo $gb_pol['partial_percent'] > 0 ? esc_html(gb_refund_percent_label($gb_pol['partial_percent'])) . ' is refunded' : 'no refund is due'; ?>.
+                    <?php endif; ?>
+                    <a href="<?php echo esc_url(home_url('/terms/')); ?>">Terms</a>
+                </p>
+            <?php endif; ?>
         </aside>
     </form>
 </div>
@@ -577,6 +675,10 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
     var totalDisplay = document.getElementById('total-display');
 
     var baseRate = <?php echo wp_json_encode((float) $base_rate); ?>;
+    // The cleaner's working week, day => [start, end] or null for a day off.
+    var week = <?php echo wp_json_encode(function_exists('gb_booking_schedule_for_script') ? gb_booking_schedule_for_script($cleaner_id) : null); ?>;
+    var cleanerName = <?php echo wp_json_encode($cleaner_name); ?>;
+    var dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     var userChangedDuration = false;
 
     function minutesFromTime(timeStr) {
@@ -588,15 +690,19 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
         return (hours * 60) + mins;
     }
 
-    function format12Hour(timeStr) {
+    // UK style, the same as the cleaner's hours on their profile: 9am, 4:30pm.
+    function formatTime(timeStr) {
         var mins = minutesFromTime(timeStr);
         if (mins === null) return '-';
         var hours24 = Math.floor(mins / 60);
         var minutes = mins % 60;
-        var suffix = hours24 >= 12 ? 'PM' : 'AM';
-        var hours12 = hours24 % 12;
-        if (hours12 === 0) hours12 = 12;
-        return hours12 + ':' + String(minutes).padStart(2, '0') + ' ' + suffix;
+        var hours12 = hours24 % 12 || 12;
+        return hours12 + (minutes ? ':' + String(minutes).padStart(2, '0') : '') + (hours24 >= 12 ? 'pm' : 'am');
+    }
+
+    function formatDate(iso) {
+        var d = new Date(iso + 'T12:00:00');
+        return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     }
 
     function addHours(timeStr, hoursToAdd) {
@@ -621,13 +727,29 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
         var todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
         var cutoffMinutes = (now.getHours() * 60) + now.getMinutes() + 30;
         var hasAvailableOption = false;
+        var dayKey = dayNames[new Date(selectedDate + 'T12:00:00').getDay()];
+        var hours = week ? week[dayKey] : undefined;
+        var duration = parseInt(durationSelect.value, 10) || 1;
+        var dayStart = hours ? minutesFromTime(hours[0]) : null;
+        var dayEnd = hours ? minutesFromTime(hours[1]) : null;
 
         Array.prototype.forEach.call(timeSelect.options, function (opt) {
             var optionMins = minutesFromTime(opt.value);
             var disable = selectedDate === todayIso && optionMins !== null && optionMins < cutoffMinutes;
+            if (week && hours === null) disable = true;
+            if (hours && optionMins !== null && (optionMins < dayStart || optionMins + duration * 60 > dayEnd)) disable = true;
             opt.disabled = !!disable;
             if (!disable) hasAvailableOption = true;
         });
+
+        if (week && hours === null) {
+            timeSlotHelp.textContent = cleanerName + ' does not work on ' + dayKey.charAt(0).toUpperCase() + dayKey.slice(1) + 's. Please pick another day.';
+            return;
+        }
+        if (hours && !hasAvailableOption) {
+            timeSlotHelp.textContent = cleanerName + ' works ' + formatTime(hours[0]) + ' to ' + formatTime(hours[1]) + ' that day. Try a shorter clean or another day.';
+            return;
+        }
 
         if (timeSelect.selectedOptions[0] && timeSelect.selectedOptions[0].disabled) {
             var fallback = null;
@@ -640,7 +762,9 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
         if (!hasAvailableOption) {
             timeSlotHelp.textContent = 'No times left for today. Please pick another date.';
         } else if (selectedDate === todayIso) {
-            timeSlotHelp.textContent = 'Earlier times are hidden because they are too close to now.';
+            timeSlotHelp.textContent = 'Earlier times are greyed out because they are too close to now.';
+        } else if (hours) {
+            timeSlotHelp.textContent = cleanerName + ' works ' + formatTime(hours[0]) + ' to ' + formatTime(hours[1]) + ' that day.';
         } else {
             timeSlotHelp.textContent = 'Choose a start time that suits you.';
         }
@@ -659,9 +783,9 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
         totalDisplay.textContent = total.toFixed(2);
 
         if (dateInput.value && timeSelect.value) {
-            slotSummary.textContent = dateInput.value + ' at ' + format12Hour(timeSelect.value);
+            slotSummary.textContent = formatDate(dateInput.value) + ' at ' + formatTime(timeSelect.value);
             var endTime = addHours(timeSelect.value, duration);
-            endSummary.textContent = endTime ? format12Hour(endTime) : '-';
+            endSummary.textContent = endTime ? formatTime(endTime) : '-';
         } else {
             slotSummary.textContent = 'Choose date and time';
             endSummary.textContent = '-';
@@ -675,11 +799,13 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
                 durationSelect.value = String(suggested);
             }
         }
+        enforceFutureTimeOptions();
         updateTotal();
     });
 
     durationSelect.addEventListener('change', function () {
         userChangedDuration = true;
+        enforceFutureTimeOptions();
         updateTotal();
     });
 

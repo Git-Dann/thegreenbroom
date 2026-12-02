@@ -744,6 +744,9 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
 
 /* --- Cookie consent bar (was inline in inc/cookie-consent.php) --- */
 .gb-cookie-bar[hidden] { display: none; }
+/* A pop-up the visitor opened (Message a cleaner) sits above the cookie bar,
+   which used to cover its Send button on a phone. */
+.gb-modal { z-index: 10000 !important; }
         .gb-cookie-bar {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998;
             background: #0f172a; color: #e2e8f0;

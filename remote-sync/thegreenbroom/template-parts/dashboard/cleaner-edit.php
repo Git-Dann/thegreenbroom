@@ -572,6 +572,10 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         <input type="text" id="gb-cp-loc" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
                     </div>
                     <div style="margin-bottom:15px;">
+                        <label class="gb-os-label" for="gb-cp-postcodes">Postcodes covered</label>
+                        <input type="text" id="gb-cp-postcodes" name="_gb_postcodes" class="gb-os-input" value="<?php echo esc_attr((string) get_post_meta($pid, '_gb_postcodes', true)); ?>" placeholder="e.g. L21, L22, L23">
+                    </div>
+                    <div style="margin-bottom:15px;">
                         <label class="gb-os-label" for="gb-cp-exp">Experience</label>
                         <input type="text" id="gb-cp-exp" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
                     </div>

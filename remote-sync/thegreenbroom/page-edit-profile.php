@@ -67,6 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
          * "Manchester".
          */
         gb_set_cleaner_location($cleaner_id, $loc);
+        if (isset($_POST['postcodes']) && function_exists('gb_normalise_postcode_districts')) {
+            update_post_meta($cleaner_id, '_gb_postcodes', gb_normalise_postcode_districts(wp_unslash($_POST['postcodes'])));
+        }
 
         /*
          * Services the cleaner offers. Stored as an array of published
@@ -185,6 +188,11 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                                     <option value="outside" <?php selected($gb_area, 'outside'); ?>>Outside these areas</option>
                                 </select>
                             </div>
+                        </div>
+                        <div class="gb-form-group" style="margin:16px 0 0;">
+                            <label class="gb-label" for="gb-postcodes">Postcodes you cover</label>
+                            <input id="gb-postcodes" type="text" name="postcodes" class="gb-input" value="<?php echo esc_attr((string) get_post_meta($cleaner_id, '_gb_postcodes', true)); ?>" placeholder="e.g. L21, L22, L23" autocapitalize="characters" aria-describedby="gb-postcodes-hint">
+                            <p class="gb-hint" id="gb-postcodes-hint" style="margin:6px 0 0; font-size:.8rem;">Customers search by postcode, so list the first part of each one you travel to.</p>
                         </div>
                     </div>
 
