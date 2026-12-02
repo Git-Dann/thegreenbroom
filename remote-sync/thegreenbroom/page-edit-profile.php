@@ -26,7 +26,7 @@ $cleaner_id = $cleaner_query->posts[0]->ID;
 $msg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
     if (empty($_POST['gb_edit_profile_nonce']) || !wp_verify_nonce($_POST['gb_edit_profile_nonce'], 'gb_edit_profile')) {
-        $msg = '<div style="background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-bottom:20px;">Security check failed. Please refresh and try again.</div>';
+        $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Security check failed. Please refresh and try again.</div>';
     } else {
         if (isset($_POST['service_area'])) {
             $area = sanitize_text_field(wp_unslash($_POST['service_area']));
@@ -89,9 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
 
         gb_onboarding_record($gb_page_user->ID, 'profile_saved');
         if ($gb_photo_error !== '') {
-            $msg = '<div style="background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-bottom:20px;">Your other changes are saved, but your photo was not: ' . esc_html($gb_photo_error) . '</div>';
+            $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Your other changes are saved, but your photo was not: ' . esc_html($gb_photo_error) . '</div>';
         } else {
-            $msg = '<div style="background:#d1fae5; color:#065f46; padding:15px; border-radius:8px; margin-bottom:20px;">✅ Saved successfully!</div>';
+            $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Your profile is saved.</div>';
         }
     }
 }
@@ -104,117 +104,111 @@ $gb_photo_url = get_the_post_thumbnail_url($cleaner_id, 'medium') ?: '';
 
 get_header();
 gb_cleaner_preview_toolbar($gb_preview);
+
+/*
+ * The bio is saved through wp_kses_post, which stores "&" as "&amp;". Printed
+ * straight into the textarea that was escaped a second time, so cleaners saw
+ * "&amp;" in their own About text. Decode once for editing; saving encodes it
+ * again, and the public profile shows a plain "&".
+ */
+$gb_bio_edit = html_entity_decode((string) $bio, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$gb_area = get_post_meta($cleaner_id, '_gb_application_service_area', true);
+$gb_services_all = get_posts([
+    'post_type'   => 'gb_service',
+    'post_status' => 'publish',
+    'numberposts' => -1,
+    'orderby'     => 'title',
+    'order'       => 'ASC',
+]);
+$gb_mine = get_post_meta($cleaner_id, 'gb_services', true);
+$gb_mine = is_array($gb_mine) ? $gb_mine : [];
 ?>
 
-<style>
-    .gb-edit-wrap { max-width: 800px; margin: 60px auto; padding: 20px; font-family: sans-serif; }
-    .gb-card { background: white; padding: 40px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
-    .gb-label { display: block; font-weight: 700; margin-bottom: 8px; color: #333; }
-    .gb-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px; box-sizing: border-box; }
-    .gb-btn { background: #10b981; color: white; border: none; padding: 12px 30px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+<div class="gb-page-wrapper gb-subpage">
+    <?php gb_cleaner_page_hero('Edit profile', 'What customers see on your listing. Save at the bottom when you are done.', $gb_preview); ?>
 
-    /* Rate and Location were an uncollapsing two-column grid, leaving each
-       field about 110px wide on a small handset. */
-    .gb-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .gb-service-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 22px; }
-    .gb-service-option { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; cursor: pointer; font-size: 14px; }
-    .gb-service-option:hover { border-color: #10b981; background: #f0fdf4; }
-    .gb-service-option input { width: 17px; height: 17px; flex: 0 0 auto; margin: 0; }
-    .gb-photo-row { display: flex; gap: 20px; align-items: center; margin-bottom: 24px; padding: 18px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
-    .gb-photo-row.missing { background: #f0fdf4; border-color: #bbf7d0; }
-    .gb-photo-preview { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.08); background: #e2e8f0; display: flex; align-items: center; justify-content: center; }
-
-    @media (max-width: 640px) {
-        .gb-edit-wrap { margin: 28px auto; padding: 14px; }
-        .gb-card { padding: 22px 18px; }
-        .gb-profile-grid { grid-template-columns: 1fr; gap: 0; }
-        .gb-btn { width: 100%; }
-        .gb-photo-row { flex-direction: column; text-align: center; }
-    }
-</style>
-
-<div class="gb-edit-wrap">
-    <a href="<?php echo gb_cleaner_preview_link(home_url('/cleaner-dashboard'), $gb_preview); ?>" style="text-decoration:none; color:#666;">← Back to Dashboard</a>
-    <br><br>
-    <?php echo $msg; ?>
-    <div class="gb-card">
-        <h1 style="margin-top:0;">Edit Profile</h1>
+    <div class="gb-container gb-subpage-body">
+        <?php echo $msg; ?>
         <form method="post" enctype="multipart/form-data">
-                    <fieldset <?php disabled((bool)$gb_preview); ?> style="border:0; padding:0; margin:0; min-width:0;">
+            <fieldset <?php disabled((bool)$gb_preview); ?>>
             <input type="hidden" name="gb_save" value="1">
             <?php wp_nonce_field('gb_edit_profile', 'gb_edit_profile_nonce'); ?>
 
-            <label for="gb-service-area" style="display:block; font-weight:700; margin:0 0 8px;">Where will you provide cleaning?</label>
-            <select id="gb-service-area" name="service_area" class="gb-input" style="margin-bottom:20px;">
-                <option value="">Choose your service area</option>
-                <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
-                <option value="outside" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), 'outside'); ?>>Outside these areas</option>
-            </select>
-            <div id="photo" class="gb-photo-row <?php echo $gb_photo_url ? '' : 'missing'; ?>">
-                <?php if ($gb_photo_url): ?>
-                    <img src="<?php echo esc_url($gb_photo_url); ?>" class="gb-photo-preview" alt="Your profile photo">
-                <?php else: ?>
-                    <div class="gb-photo-preview"><span class="dashicons dashicons-camera" style="font-size:32px; width:32px; height:32px; color:#94a3b8;"></span></div>
-                <?php endif; ?>
-                <div style="flex:1 1 auto;">
-                    <label style="display:block; font-weight:700; margin-bottom:4px;">Profile photo</label>
+            <div class="gb-card" id="photo">
+                <div class="gb-card-head"><h2 class="gb-card-title">Profile photo</h2><?php if (!$gb_photo_url): ?><span class="gb-badge gb-badge-warning">Not added</span><?php endif; ?></div>
+                <div style="display:flex; gap:20px; align-items:center; flex-wrap:wrap;">
                     <?php if ($gb_photo_url): ?>
-                        <p style="margin:0 0 10px; color:#64748b; font-size:13px;">This is the photo customers see on your listing. Choose a new one to replace it.</p>
+                        <img src="<?php echo esc_url($gb_photo_url); ?>" alt="Your profile photo" style="width:88px; height:88px; border-radius:50%; object-fit:cover; flex:0 0 auto; border:1px solid var(--border-color);">
                     <?php else: ?>
-                        <p style="margin:0 0 10px; color:#166534; font-size:13px; line-height:1.55;">
-                            You have not added a photo yet. It is optional, but listings with a photo look far better and get more bookings.
-                            A clear, friendly photo of your face works best.
-                        </p>
+                        <span aria-hidden="true" class="dashicons dashicons-camera" style="width:88px; height:88px; border-radius:50%; background:#f1f5f9; color:#94a3b8; font-size:32px; line-height:88px; text-align:center; flex:0 0 auto;"></span>
                     <?php endif; ?>
-                    <input type="file" name="gb_profile_photo" accept="image/jpeg,image/png,image/webp">
-                    <p style="margin:6px 0 0; color:#94a3b8; font-size:12px;">JPG, PNG or WebP, up to 8MB.</p>
+                    <div style="flex:1 1 260px; min-width:0;">
+                        <p class="gb-hint">
+                            <?php echo $gb_photo_url
+                                ? 'This is the photo customers see. Choose a new one to replace it.'
+                                : 'Optional, but listings with a clear, friendly photo of your face get more bookings.'; ?>
+                        </p>
+                        <input type="file" name="gb_profile_photo" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo">
+                        <p class="gb-hint" style="margin:8px 0 0; font-size:.8rem;">JPG, PNG or WebP, up to 8MB.</p>
+                    </div>
                 </div>
             </div>
 
-            <label>About Me</label>
-            <textarea name="bio" class="gb-input" style="height:150px;"><?php echo esc_textarea($bio); ?></textarea>
-            
-            <div class="gb-profile-grid">
-                <div><label>Hourly Rate (£)</label><input type="number" name="rate" class="gb-input" value="<?php echo esc_attr($rate); ?>"></div>
-                <div><label>Location</label><input type="text" name="location" class="gb-input" value="<?php echo esc_attr($loc); ?>"></div>
+            <div class="gb-card">
+                <div class="gb-card-head"><h2 class="gb-card-title">About you</h2></div>
+                <div class="gb-form-group">
+                    <label class="gb-label" for="gb-bio">About me</label>
+                    <p class="gb-hint">A few lines about you, your experience and how you work.</p>
+                    <textarea id="gb-bio" name="bio" class="gb-textarea"><?php echo esc_textarea($gb_bio_edit); ?></textarea>
+                </div>
+                <div class="gb-grid-2" style="gap:0 20px;">
+                    <div class="gb-form-group">
+                        <label class="gb-label" for="gb-rate">Hourly rate (£)</label>
+                        <input id="gb-rate" type="number" name="rate" class="gb-input" min="0" step="0.5" value="<?php echo esc_attr($rate); ?>">
+                    </div>
+                    <div class="gb-form-group">
+                        <label class="gb-label" for="gb-location">Town or area</label>
+                        <input id="gb-location" type="text" name="location" class="gb-input" value="<?php echo esc_attr($loc); ?>" placeholder="e.g. Crosby">
+                    </div>
+                </div>
+                <div class="gb-form-group" style="margin-bottom:0;">
+                    <label class="gb-label" for="gb-service-area">Where will you provide cleaning?</label>
+                    <select id="gb-service-area" name="service_area" class="gb-select">
+                        <option value="">Choose your service area</option>
+                        <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected($gb_area, $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
+                        <option value="outside" <?php selected($gb_area, 'outside'); ?>>Outside these areas</option>
+                    </select>
+                </div>
             </div>
 
-            <?php
-            $gb_services_all = get_posts([
-                'post_type'   => 'gb_service',
-                'post_status' => 'publish',
-                'numberposts' => -1,
-                'orderby'     => 'title',
-                'order'       => 'ASC',
-            ]);
-            $gb_mine = get_post_meta($cleaner_id, 'gb_services', true);
-            $gb_mine = is_array($gb_mine) ? $gb_mine : [];
-            ?>
             <?php if (!empty($gb_services_all)): ?>
-                <label>Services you offer</label>
-                <p style="margin:-4px 0 12px; color:#64748b; font-size:13px;">
-                    Customers filter by these. If you tick none, you will not appear when someone searches for a specific service.
-                </p>
-                <div class="gb-service-picker">
+            <div class="gb-card">
+                <div class="gb-card-head"><h2 class="gb-card-title">Services you offer</h2></div>
+                <p class="gb-hint">Customers filter by these. Tick none and you will not show up when someone searches for a particular service.</p>
+                <div class="gb-option-grid" style="margin-bottom:0;">
                     <?php foreach ($gb_services_all as $gb_sv): ?>
-                        <label class="gb-service-option">
+                        <label class="gb-option">
                             <input type="checkbox" name="gb_services[]" value="<?php echo esc_attr($gb_sv->post_title); ?>" <?php checked(in_array($gb_sv->post_title, $gb_mine, true)); ?>>
                             <span><?php echo esc_html($gb_sv->post_title); ?></span>
                         </label>
                     <?php endforeach; ?>
                 </div>
+            </div>
             <?php endif; ?>
 
             <?php if (function_exists('gb_render_availability_editor')): ?>
-                <label>When you are usually free</label>
-                <p style="margin:-4px 0 12px; color:#64748b; font-size:13px;">
-                    Customers see this on your profile. Leave it all unticked and it simply will not show.
-                </p>
+            <div class="gb-card">
+                <div class="gb-card-head"><h2 class="gb-card-title">When you are usually free</h2></div>
+                <p class="gb-hint">Shown on your profile. Leave it all unticked and it will not show.</p>
                 <?php gb_render_availability_editor($cleaner_id); ?>
+            </div>
             <?php endif; ?>
 
-            <button type="submit" class="gb-btn">Save Changes</button>
-        </fieldset></form>
+            <div class="gb-form-actions">
+                <button type="submit" class="gb-btn gb-btn-primary">Save changes</button>
+            </div>
+            </fieldset>
+        </form>
     </div>
 </div>
 <?php get_footer(); ?>

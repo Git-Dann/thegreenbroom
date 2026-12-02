@@ -1352,3 +1352,65 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
     .gb-an-fold > summary::before { left: 18px; }
     .gb-an-fold-body { padding: 4px 16px 16px; }
 }
+
+/* ==========================================================================
+   CLEANER ACCOUNT PAGES
+   Edit profile, Get verified, Schedule, Messages, Settings and Support all
+   open from the cleaner dashboard, so they use its layout: the same green
+   hero, then the shared cards, form fields and buttons. Each page used to
+   carry its own styles (a navy hero, a teal button, a different font), which
+   is why they looked like six different sites.
+   ========================================================================== */
+.gb-subpage { padding-top: 0; }
+.gb-subpage .gb-hero-sm { text-align: left; }
+.gb-subpage .gb-hero-sm .gb-container,
+.gb-subpage-body { max-width: 760px; }
+.gb-subpage .gb-hero-sm h1 { margin-bottom: 6px; }
+.gb-subpage .gb-hero-sm p { margin: 0; font-size: 1rem; }
+.gb-subpage-back { display: inline-block; margin-bottom: 16px; color: #fff; opacity: .85; font-size: .9rem; font-weight: 600; }
+.gb-subpage-back:hover, .gb-subpage-back:focus { color: #fff; opacity: 1; }
+.gb-subpage-body { position: relative; z-index: 10; margin-top: -50px; padding-bottom: 60px; }
+.gb-subpage .gb-card { margin-bottom: 20px; }
+.gb-subpage .gb-card-head { padding-bottom: 14px; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+.gb-subpage .gb-card-head .gb-card-title { margin: 0; }
+.gb-hint { margin: -2px 0 12px; font-size: .875rem; line-height: 1.55; color: var(--text-muted); }
+.gb-subpage .gb-textarea { min-height: 140px; resize: vertical; }
+.gb-subpage .gb-select { background-color: #fff; color: var(--text-main); }
+.gb-subpage .gb-form-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+.gb-subpage fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.gb-subpage [id] { scroll-margin-top: 100px; }
+.gb-subpage .gb-membership-notice { margin-bottom: 20px; }
+.gb-membership-notice-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+
+/* File fields: the browser's own control, given the secondary button's look. */
+.gb-subpage input[type="file"] { display: block; width: 100%; font: inherit; font-size: .875rem; color: var(--text-muted); }
+.gb-subpage input[type="file"]::file-selector-button { margin-right: 12px; padding: 9px 16px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; color: var(--text-main); font: inherit; font-weight: 600; cursor: pointer; }
+.gb-subpage input[type="file"]::file-selector-button:hover { background: #f1f5f9; border-color: #cbd5e1; }
+
+/* A tick-box choice: services on Edit profile, the confirmations on Get verified. */
+.gb-option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.gb-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; font-size: .9rem; line-height: 1.45; cursor: pointer; }
+.gb-option:hover { border-color: #cbd5e1; background: #f8fafc; }
+.gb-option input { width: 17px; height: 17px; flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--color-primary); }
+
+/* A labelled row of facts: Settings' membership and payouts. */
+.gb-fact-list { margin: 0 0 18px; }
+.gb-fact { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: .9rem; }
+.gb-fact:last-child { border-bottom: 0; }
+.gb-fact span { color: var(--text-muted); }
+.gb-fact strong { text-align: right; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+    .gb-subpage .gb-hero-sm { padding: 40px 0 90px; }
+    .gb-subpage .gb-hero-sm h1 { font-size: 1.7rem; }
+    .gb-subpage .gb-card { padding: 22px 18px; }
+    .gb-subpage .gb-input, .gb-subpage .gb-select, .gb-subpage .gb-textarea { font-size: 16px; }
+    .gb-subpage .gb-form-actions .gb-btn { width: 100%; }
+}
+
+/* Schedule: one row per day, an on/off switch and the hours. */
+.gb-day-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid #f1f5f9; }
+.gb-day-row:first-child { padding-top: 0; }
+.gb-day-toggle { display: flex; align-items: center; gap: 14px; min-width: 150px; font-weight: 600; cursor: pointer; }
+.gb-day-times { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: .9rem; }
+.gb-day-times.is-off { opacity: .4; pointer-events: none; }

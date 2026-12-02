@@ -173,12 +173,12 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
     if ($gb_applying):
         $gb_gaps = function_exists('gb_get_cleaner_vetting_gaps') ? gb_get_cleaner_vetting_gaps($cleaner_id) : [];
         $gb_steps = [
-            ['done' => true, 'label' => 'Create your account', 'help' => 'Done. Welcome to The Green Broom.', 'anchor' => ''],
-            ['done' => !in_array('Phone', $gb_gaps, true), 'label' => 'Add your phone number', 'help' => 'So we can reach you about your application.', 'anchor' => '#gb-contact'],
-            ['done' => !in_array('ID', $gb_gaps, true), 'label' => 'Upload your photo ID', 'help' => 'A passport or driving licence. A clear photo or scan is fine.', 'anchor' => '#gb-document-id'],
-            ['done' => !in_array('DBS', $gb_gaps, true), 'label' => 'Upload your Basic DBS certificate', 'help' => 'dbs', 'anchor' => '#gb-document-dbs'],
-            ['done' => !in_array('Ref 1', $gb_gaps, true) && !in_array('Ref 2', $gb_gaps, true), 'label' => 'Add two character references', 'help' => 'Two people who know you and are not relatives. We contact them, not you.', 'anchor' => '#gb-reference-1'],
-            ['done' => !in_array('Terms', $gb_gaps, true), 'label' => 'Sign the Terms of Association', 'help' => 'Read and sign online in a couple of minutes.', 'anchor' => '#gb-terms'],
+            ['done' => true, 'label' => 'Create your account', 'short' => 'Account', 'help' => 'Done. Welcome to The Green Broom.', 'anchor' => ''],
+            ['done' => !in_array('Phone', $gb_gaps, true), 'label' => 'Add your phone number', 'short' => 'Phone number', 'help' => 'So we can reach you about your application.', 'anchor' => '#gb-contact'],
+            ['done' => !in_array('ID', $gb_gaps, true), 'label' => 'Upload your photo ID', 'short' => 'Photo ID', 'help' => 'A passport or driving licence. A clear photo or scan is fine.', 'anchor' => '#gb-document-id'],
+            ['done' => !in_array('DBS', $gb_gaps, true), 'label' => 'Upload your Basic DBS certificate', 'short' => 'DBS certificate', 'help' => 'dbs', 'anchor' => '#gb-document-dbs'],
+            ['done' => !in_array('Ref 1', $gb_gaps, true) && !in_array('Ref 2', $gb_gaps, true), 'label' => 'Add two character references', 'short' => 'Two references', 'help' => 'Two people who know you and are not relatives. We contact them, not you.', 'anchor' => '#gb-reference-1'],
+            ['done' => !in_array('Terms', $gb_gaps, true), 'label' => 'Sign the Terms of Association', 'short' => 'Signed terms', 'help' => 'Read and sign online in a couple of minutes.', 'anchor' => '#gb-terms'],
         ];
         $gb_done  = count(array_filter(array_column($gb_steps, 'done')));
         $gb_total = count($gb_steps);
@@ -188,50 +188,29 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         $gb_title = $gb_left === 0 ? 'Everything is ready: submit your application' : ($gb_left === 1 ? 'Just one step left' : 'You are ' . $gb_left . ' steps away from going live');
     ?>
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
-            <div class="gb-card" style="padding:24px 26px; margin-bottom:20px;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
-                    <div style="flex:1 1 320px;">
-                        <div style="font-size:0.8rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; letter-spacing:.04em;">Finish your application</div>
-                        <h2 style="margin:6px 0 6px; font-size:1.5rem;"><?php echo esc_html($gb_title); ?></h2>
-                        <p style="margin:0; color:var(--text-muted); font-size:15px; line-height:1.6;">
-                            Once it is in and checked, your profile goes live and local customers can start booking you.
-                            Everything you add is saved, so you can do it in stages.
-                        </p>
+            <div class="gb-card" style="padding:20px 24px; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px 20px; flex-wrap:wrap;">
+                    <div style="min-width:0;">
+                        <h2 style="margin:0 0 2px; font-size:1.15rem;"><?php echo esc_html($gb_title); ?></h2>
+                        <p style="margin:0; font-size:14px; color:var(--text-muted);"><?php echo (int) $gb_done; ?> of <?php echo (int) $gb_total; ?> done. Everything saves as you go, so you can finish in stages.</p>
                     </div>
-                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_next_anchor), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none; white-space:nowrap;"><?php echo $gb_left === 0 ? 'Submit my application' : 'Continue my application'; ?></a>
+                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_next_anchor), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="white-space:nowrap;"><?php echo $gb_left === 0 ? 'Submit my application' : 'Continue my application'; ?></a>
                 </div>
-
-                <div style="margin:18px 0 6px; display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:var(--color-primary);">
-                    <span><?php echo (int) $gb_done; ?> of <?php echo (int) $gb_total; ?> done</span>
+                <div style="height:6px; background:#e8f5e9; border-radius:999px; overflow:hidden; margin:14px 0 12px;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total; ?>" aria-valuenow="<?php echo (int) $gb_done; ?>" aria-label="Application progress">
+                    <div style="height:100%; width:<?php echo (int) round($gb_done / $gb_total * 100); ?>%; background:var(--color-primary);"></div>
                 </div>
-                <div style="height:10px; background:#e8f5e9; border-radius:999px; overflow:hidden;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total; ?>" aria-valuenow="<?php echo (int) $gb_done; ?>" aria-label="Application progress">
-                    <div style="height:100%; width:<?php echo (int) round($gb_done / $gb_total * 100); ?>%; background:var(--color-primary); border-radius:999px;"></div>
-                </div>
-
-                <ol style="list-style:none; margin:18px 0 0; padding:0;">
+                <ul style="display:flex; flex-wrap:wrap; gap:6px 20px; margin:0; padding:0; list-style:none; font-size:13.5px;">
                     <?php foreach ($gb_steps as $gb_s): ?>
-                        <li style="display:flex; gap:14px; align-items:flex-start; padding:12px 0; border-top:1px solid #f1f5f9;">
-                            <span aria-hidden="true" style="flex:0 0 26px; width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; <?php echo $gb_s['done'] ? 'background:var(--color-primary); color:#fff;' : 'border:2px solid #cbd5e1; color:transparent;'; ?>">&#10003;</span>
-                            <div style="flex:1 1 auto; min-width:0;">
-                                <?php if ($gb_s['done'] || $gb_s['anchor'] === ''): ?>
-                                    <strong style="display:block; color:<?php echo $gb_s['done'] ? 'var(--text-muted)' : 'inherit'; ?>;"><?php echo esc_html($gb_s['label']); ?><span class="screen-reader-text"><?php echo $gb_s['done'] ? ' (done)' : ''; ?></span></strong>
-                                <?php else: ?>
-                                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_s['anchor']), $gb_preview)); ?>" style="display:block; font-weight:800; color:inherit;"><?php echo esc_html($gb_s['label']); ?></a>
-                                <?php endif; ?>
-                                <?php if (!$gb_s['done']): ?>
-                                    <span style="display:block; color:var(--text-muted); font-size:14px; line-height:1.55; margin-top:2px;">
-                                        <?php if ($gb_s['help'] === 'dbs'): ?>
-                                            Not got one yet? You can apply online on <a href="https://www.gov.uk/request-copy-criminal-record" target="_blank" rel="noopener">GOV.UK</a> and add it here when it arrives. Carry on with the other steps meanwhile.
-                                        <?php else: ?>
-                                            <?php echo esc_html($gb_s['help']); ?>
-                                        <?php endif; ?>
-                                    </span>
-                                <?php endif; ?>
-                            </div>
+                        <li style="display:flex; align-items:center; gap:7px;">
+                            <span aria-hidden="true" style="width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; <?php echo $gb_s['done'] ? 'background:var(--color-primary); color:#fff;' : 'border:1.5px solid #cbd5e1; color:transparent;'; ?>">&#10003;</span>
+                            <?php if ($gb_s['done'] || $gb_s['anchor'] === ''): ?>
+                                <span style="color:var(--text-muted);"><?php echo esc_html($gb_s['short']); ?><span class="screen-reader-text"><?php echo $gb_s['done'] ? ' (done)' : ''; ?></span></span>
+                            <?php else: ?>
+                                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_s['anchor']), $gb_preview)); ?>" style="font-weight:600;"><?php echo esc_html($gb_s['short']); ?></a>
+                            <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
-                </ol>
-                <p style="margin:14px 0 0; font-size:14px; color:var(--text-muted);">Stuck on anything? <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview)); ?>">Ask the team</a> and we will help.</p>
+                </ul>
             </div>
         </div>
     <?php endif; ?>

@@ -20,6 +20,10 @@ try { gb_cleaner_preview_context(); throw new Exception('Preview write accepted'
 $_SERVER['REQUEST_METHOD']='GET'; $_GET['gb_preview_cleaner']=99;
 try { gb_cleaner_preview_context(); throw new Exception('Missing profile accepted'); } catch(Exception $e) { check($e->getMessage()==='404','Missing profile must be denied'); }
 check(strpos(gb_cleaner_preview_link('https://example.test/edit-profile/',$c),'gb_preview_cleaner=12')!==false,'Lost preview navigation');
-check(gb_cleaner_preview_link('https://example.test/settings/',$c)==='#gb-preview-notice','Unsafe preview action');
+foreach (['settings','schedule','inbox','contact-support'] as $page) {
+    check(strpos(gb_cleaner_preview_link("https://example.test/$page/",$c),'gb_preview_cleaner=12')!==false,"Cleaner page $page not previewable");
+}
+check(gb_cleaner_preview_link('https://example.test/verify-profile/#gb-terms',$c)==='https://example.test/verify-profile/?gb_preview_cleaner=12#gb-terms','Section anchor lost in preview');
+check(gb_cleaner_preview_link('https://example.test/join/',$c)==='#gb-preview-notice','Unsafe preview action');
 check(gb_cleaner_preview_link('https://example.test/settings/',null)==='https://example.test/settings/','Normal navigation changed');
 echo "Admin preview access, write protection and navigation checks passed.\n";
