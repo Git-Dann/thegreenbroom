@@ -674,16 +674,19 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                 <div class="gb-editor-header"><span class="dashicons dashicons-share"></span> Social Media & Notifications</div>
                 <div class="gb-editor-body">
                     <div class="gb-form-row" style="margin-bottom:22px;">
-                        <label class="gb-label">Support Notification Email</label>
-                        <input type="email" name="_gb_support_email" class="gb-input" value="<?php echo esc_attr($support_email); ?>
-                        <label class="gb-label" style="margin-top:16px;">Cleaner recruitment areas</label>
-                        <textarea name="_gb_application_areas" class="gb-input" rows="3"><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
-                        <p style="font-size:12px; color:#64748b;">One area per line. New cleaners must select where they will provide cleaning. Existing applicants still need a location review.</p>
-                        <label class="gb-label" style="margin-top:16px;">New cleaner application alerts</label>
-                        <input type="email" name="_gb_application_alert_email" class="gb-input" value="<?php echo esc_attr(get_post_meta($settings_id, '_gb_application_alert_email', true)); ?>" placeholder="<?php echo esc_attr($support_email); ?>">
-                        <p style="font-size:12px; color:#64748b;">Receives an email when a cleaner creates an application. Leave blank to use the support email above.</p>
-" placeholder="info@thegreenbroom.co.uk">
+                        <label class="gb-label" for="gb-support-email">Support notification email</label>
+                        <input type="email" id="gb-support-email" name="_gb_support_email" class="gb-input" value="<?php echo esc_attr($support_email); ?>" placeholder="info@thegreenbroom.co.uk">
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">New contact &amp; support messages are emailed here.</p>
+                    </div>
+                    <div class="gb-form-row" style="margin-bottom:22px;">
+                        <label class="gb-label" for="gb-application-alert-email">New cleaner application alerts</label>
+                        <input type="email" id="gb-application-alert-email" name="_gb_application_alert_email" class="gb-input" value="<?php echo esc_attr(get_post_meta($settings_id, '_gb_application_alert_email', true)); ?>" placeholder="<?php echo esc_attr($support_email); ?>">
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Emailed when a cleaner starts an application. Leave blank to use the support email above.</p>
+                    </div>
+                    <div class="gb-form-row" style="margin-bottom:22px;">
+                        <label class="gb-label" for="gb-application-areas">Cleaner recruitment areas</label>
+                        <textarea id="gb-application-areas" name="_gb_application_areas" class="gb-input" rows="5" style="resize:vertical; line-height:1.6;"><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">One area per line. New cleaners choose one of these when they sign up. Anyone outside them is paused until you add their area.</p>
                     </div>
                     <div class="gb-form-row" style="margin-bottom:22px;">
                         <label class="gb-label">Customer Support Phone</label>
