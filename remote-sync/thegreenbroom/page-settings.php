@@ -234,14 +234,14 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
             <div>
                 <div class="gb-form-group">
                     <label class="gb-label" for="gb-pw-new">New password</label>
-                    <input class="gb-input" id="gb-pw-new" type="password" name="gb_new_password" required minlength="8" autocomplete="new-password">
+                    <input class="gb-input" id="gb-pw-new" type="password" name="gb_new_password" required minlength="10" autocomplete="new-password">
                 </div>
                 <div class="gb-form-group">
                     <label class="gb-label" for="gb-pw-confirm">Confirm new password</label>
-                    <input class="gb-input" id="gb-pw-confirm" type="password" name="gb_confirm_password" required minlength="8" autocomplete="new-password">
+                    <input class="gb-input" id="gb-pw-confirm" type="password" name="gb_confirm_password" required minlength="10" autocomplete="new-password">
                 </div>
             </div>
-            <p class="gb-hint">At least 8 characters.</p>
+            <p class="gb-hint">At least 10 characters, with upper and lower case letters and a number.</p>
             <div class="gb-form-actions">
                 <button type="submit" class="gb-btn gb-btn-primary">Update password</button>
             </div>

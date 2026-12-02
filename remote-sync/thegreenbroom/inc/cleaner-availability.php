@@ -298,6 +298,15 @@ function gb_save_cleaner_schedule( $cleaner_id, $posted ) {
     return $days;
 }
 
+/**
+ * A time as the site writes it everywhere a customer reads one: 4pm, 4:30pm.
+ * The same style as a cleaner's working hours, so the booking form, emails
+ * and My account all agree.
+ */
+function gb_clock( $ts ) {
+    return $ts ? str_replace( ':00', '', date( 'g:ia', (int) $ts ) ) : '';
+}
+
 function gb_format_schedule_time( $t ) {
     $ts = strtotime( '2000-01-01 ' . $t );
     return $ts ? str_replace( ':00', '', date( 'g:ia', $ts ) ) : $t;

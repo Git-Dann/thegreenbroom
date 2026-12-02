@@ -30,12 +30,64 @@ $gb_flow_label = static function($flow_status, $job_ts) {
         return ['label' => 'Cancelled', 'class' => 'gb-badge-danger'];
     }
     if ($flow_status === 'pending_payment') {
-        return ['label' => 'Pending Payment', 'class' => 'gb-badge-warning'];
+        return ['label' => 'Not paid', 'class' => 'gb-badge-warning'];
     }
     if ($job_ts < current_time('timestamp')) {
         return ['label' => 'Completed', 'class' => 'gb-badge-success'];
     }
     return ['label' => 'Confirmed', 'class' => 'gb-badge-success'];
+};
+
+/*
+ * Whose bookings these are.
+ *
+ * Bookings made while signed in carry the account as their author. A guest
+ * booking (author 0) is matched by the email typed at checkout, but only once
+ * this account has proved it owns that address: otherwise anybody could
+ * register with a guest's email, with verification switched off, and see or
+ * cancel that guest's bookings. "Proved" is a completed verification link,
+ * or the site's own verdict while verification is switched on (accounts from
+ * before it existed are trusted by the site, so they are here too).
+ */
+$gb_email_trusted = get_user_meta($user_id, 'gb_email_verified', true) === '1'
+    || (function_exists('gb_is_email_verification_enabled') && gb_is_email_verification_enabled()
+        && function_exists('gb_is_user_email_verified') && gb_is_user_email_verified($user_id));
+
+$gb_owns_booking = static function($booking_id) use ($user_id, $user_email, $gb_email_trusted) {
+    $author = (int) get_post_field('post_author', $booking_id);
+    if ($author === $user_id) {
+        return true;
+    }
+    if ($author !== 0 || !$gb_email_trusted) {
+        return false;
+    }
+    $email = sanitize_email((string) get_post_meta($booking_id, '_gb_customer_email', true));
+    return $email !== '' && strcasecmp($email, (string) $user_email) === 0;
+};
+
+/*
+ * A checkout that was never paid for is not a booking. The customer went to
+ * Stripe and came back (or closed the tab): page-book.php marks those
+ * 'abandoned', and any still sitting at pending_payment after 30 minutes
+ * is treated the same. Neither is listed, and cancelling one tells nobody,
+ * because nobody was told about it in the first place.
+ */
+$gb_unpaid_checkout = static function($booking_id) {
+    return get_post_meta($booking_id, '_gb_payment_status', true) !== 'paid'
+        && get_post_status($booking_id) === 'pending';
+};
+$gb_hide_booking = static function($booking_id, $flow_status) use ($gb_unpaid_checkout) {
+    if ($flow_status === 'abandoned') {
+        return true;
+    }
+    if (!$gb_unpaid_checkout($booking_id)) {
+        return false;
+    }
+    if ($flow_status === 'cancelled') {
+        return true;
+    }
+    $created = strtotime((string) get_post_field('post_date', $booking_id));
+    return $flow_status === 'pending_payment' && $created && $created < current_time('timestamp') - 30 * MINUTE_IN_SECONDS;
 };
 
 // Cancel Action
@@ -44,9 +96,8 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
         $msg = '<div class="gb-card" style="background:#fee2e2; color:#991b1b; padding:15px; margin-bottom:20px;">Security check failed. Please refresh and try again.</div>';
     } else {
         $bid = intval($_POST['gb_cancel_id']);
-        $booking_owner_id = (int) get_post_field('post_author', $bid);
-        $booking_email = sanitize_email((string) get_post_meta($bid, '_gb_customer_email', true));
-        $can_cancel = ($booking_owner_id === $user_id) || ($booking_email !== '' && $booking_email === $user_email);
+        $can_cancel = get_post_type($bid) === 'gb_booking' && $gb_owns_booking($bid)
+            && get_post_meta($bid, '_gb_booking_status', true) !== 'abandoned';
 
         /*
          * The refund the customer was shown next to the Cancel button. The
@@ -81,6 +132,12 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
              * just below. Without it a customer inside the window would get
              * their partial refund and then a second refund of the rest.
              */
+            // Worked out before the status changes: was this ever a real
+            // booking (paid, or confirmed)? An unpaid checkout is cancelled
+            // quietly; the cleaner never had it, so must not be told.
+            $gb_c_live = function_exists('gb_booking_was_live')
+                ? gb_booking_was_live($bid)
+                : get_post_meta($bid, '_gb_payment_status', true) === 'paid';
             update_post_meta($bid, '_gb_cancelled_by', 'customer');
             update_post_meta($bid, '_gb_cancelled_at', current_time('mysql'));
             update_post_meta($bid, '_gb_booking_status', 'cancelled');
@@ -112,7 +169,7 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
             $gb_c_service = (string) get_post_meta($bid, '_gb_booking_service', true);
             $gb_c_cleaner = (int) get_post_meta($bid, '_gb_booking_cleaner_id', true);
             $gb_c_paid    = get_post_meta($bid, '_gb_payment_status', true) === 'paid';
-            $gb_c_when    = trim($gb_c_service . ' on ' . $gb_c_date . ' at ' . $gb_c_time);
+            $gb_c_when    = function_exists('gb_refund_booking_when') ? gb_refund_booking_when($bid) : trim($gb_c_service . ' on ' . $gb_c_date . ' at ' . $gb_c_time);
             $gb_c_subject = 'Booking #' . $bid . ' cancelled by the customer';
 
             if ($gb_c_refund_manual) {
@@ -128,7 +185,7 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
             }
 
             $gb_c_cleaner_user = $gb_c_cleaner ? get_userdata((int) get_post_field('post_author', $gb_c_cleaner)) : false;
-            if ($gb_c_cleaner_user && is_email($gb_c_cleaner_user->user_email)) {
+            if ($gb_c_live && $gb_c_cleaner_user && is_email($gb_c_cleaner_user->user_email)) {
                 wp_mail(
                     $gb_c_cleaner_user->user_email,
                     $gb_c_subject,
@@ -136,7 +193,7 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
                 );
             }
 
-            if (function_exists('gb_get_support_email') && is_email(gb_get_support_email())) {
+            if ($gb_c_live && function_exists('gb_get_support_email') && is_email(gb_get_support_email())) {
                 wp_mail(
                     gb_get_support_email(),
                     $gb_c_subject . ($gb_c_refund_manual ? ' - REFUND DUE ' . gb_refund_money($gb_c_refund_due) . ', please send it' : ($gb_c_refund_error !== '' ? ' - REFUND FAILED, action needed' : ($gb_c_refunded > 0 ? ' - refunded ' . gb_refund_money($gb_c_refunded) : ''))),
@@ -146,19 +203,33 @@ if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_cancel_id']) ) {
                 );
             }
 
-            // The customer's own word on the money, by email as well as on
-            // the page, so they have it in writing.
+            /*
+             * The customer's own word on the money, on the page and in one
+             * "Booking cancelled" email (inc/refunds.php), whatever the
+             * outcome: refunded, due by hand, failed, or nothing due.
+             */
             if ($gb_c_refund_manual) {
-                $gb_c_notice = 'Booking cancelled. A refund of ' . gb_refund_money($gb_c_refund_due) . ' is due (' . gb_refund_quote_reason_text($gb_c_quote) . '). Our team will send it to your card shortly; it usually takes 5 to 10 working days to show after that. You do not need to do anything.';
+                $gb_c_outcome = ['manual', $gb_c_refund_due];
+                $gb_c_notice  = 'Booking cancelled. A refund of ' . gb_refund_money($gb_c_refund_due) . ' is due (' . gb_refund_quote_reason_text($gb_c_quote) . '). Our team will send it to your card shortly, and it usually takes 5 to 10 working days to show after that. You do not need to do anything.';
             } elseif ($gb_c_refunded > 0) {
-                gb_refund_email_customer($bid, $gb_c_refunded, gb_refund_customer_why($gb_c_quote));
-                $gb_c_notice = 'Booking cancelled. We have refunded ' . gb_refund_money($gb_c_refunded) . ' to your card (' . gb_refund_quote_reason_text($gb_c_quote) . '). It usually takes 5 to 10 working days to show. We have emailed you a copy.';
+                $gb_c_outcome = ['refunded', $gb_c_refunded];
+                $gb_c_notice  = 'Booking cancelled. We have refunded ' . gb_refund_money($gb_c_refunded) . ' to your card (' . gb_refund_quote_reason_text($gb_c_quote) . '). It usually takes 5 to 10 working days to show.';
             } elseif ($gb_c_refund_error !== '') {
-                $gb_c_notice = 'Booking cancelled. We could not send your ' . gb_refund_money($gb_c_refund_due) . ' refund automatically, so our team has been told and will sort it out for you. You do not need to do anything.';
+                $gb_c_outcome = ['failed', $gb_c_refund_due];
+                $gb_c_notice  = 'Booking cancelled. We could not send your ' . gb_refund_money($gb_c_refund_due) . ' refund automatically, so our team has been told and will sort it out for you. You do not need to do anything.';
             } elseif ($gb_c_paid && $gb_c_quote && $gb_c_quote['reason'] === 'none') {
-                $gb_c_notice = 'Booking cancelled. No refund is due (' . gb_refund_quote_reason_text($gb_c_quote) . ').';
+                $gb_c_outcome = ['none', 0];
+                $gb_c_notice  = 'Booking cancelled. No refund is due (' . gb_refund_quote_reason_text($gb_c_quote) . ').';
+            } elseif ($gb_c_paid && $gb_c_quote && $gb_c_quote['reason'] === 'already_refunded') {
+                $gb_c_outcome = ['already', 0];
+                $gb_c_notice  = 'Booking cancelled. It had already been refunded.';
             } else {
-                $gb_c_notice = 'Booking cancelled.';
+                $gb_c_outcome = ['not_paid', 0];
+                $gb_c_notice  = $gb_c_live ? 'Booking cancelled.' : 'Removed. No payment was taken for this booking.';
+            }
+            if ($gb_c_live && function_exists('gb_booking_cancelled_email_customer')
+                && gb_booking_cancelled_email_customer($bid, 'customer', $gb_c_outcome[0], $gb_c_outcome[1], $gb_c_quote)) {
+                $gb_c_notice .= ' We have emailed you a copy.';
             }
             $msg = $gb_c_refund_error !== ''
                 ? '<div class="gb-card" style="background:#fffbeb; color:#92400e; padding:15px; margin-bottom:20px;">' . esc_html($gb_c_notice) . '</div>'
@@ -176,14 +247,16 @@ $by_author = get_posts([
     'post_status' => ['publish', 'pending'],
     'fields' => 'ids',
 ]);
-$by_email = get_posts([
+// Guest bookings under this address, only once the address is proved to be
+// theirs (see $gb_owns_booking above).
+$by_email = $gb_email_trusted ? get_posts([
     'post_type' => 'gb_booking',
     'meta_key' => '_gb_customer_email',
     'meta_value' => $user_email,
     'posts_per_page' => -1,
     'post_status' => ['publish', 'pending'],
     'fields' => 'ids',
-]);
+]) : [];
 
 $booking_ids = array_values(array_unique(array_merge($by_author, $by_email)));
 $upcoming = [];
@@ -192,19 +265,24 @@ $history = [];
 if (!empty($booking_ids)) {
     foreach ($booking_ids as $id) {
         $post_status = get_post_status($id);
-        if ($post_status === 'trash') {
+        if ($post_status === 'trash' || !$gb_owns_booking($id)) {
             continue;
         }
 
         $ts = strtotime(get_post_meta($id, '_gb_booking_date', true) . ' ' . get_post_meta($id, '_gb_booking_time', true));
         $flow_status = $gb_resolve_booking_flow($id, $post_status ?: '');
+        if ($gb_hide_booking($id, $flow_status)) {
+            continue;
+        }
         $status_display = $gb_flow_label($flow_status, $ts);
 
         $data = [
             'id'=>$id, 
             'service'=>get_post_meta($id, '_gb_booking_service', true),
             'cleaner'=>get_the_title(get_post_meta($id, '_gb_booking_cleaner_id', true)),
-            'date'=>date('M j, Y', $ts), 'time'=>date('g:i A', $ts),
+            // "Monday 7 December 2026" and "16:00": the times are the
+            // booking form's own slots, written the same way.
+            'date'=>date_i18n('l j F Y', $ts), 'time'=>gb_clock($ts),
             'status'=> $flow_status,
             'status_label' => $status_display['label'],
             'status_class' => $status_display['class'],
@@ -294,6 +372,29 @@ if (isset($gb_billing_copy[$gb_billing_notice])) {
 $gb_has_notices = trim($gb_notices) !== '';
 ?>
 
+<style>
+    /*
+     * Bookings on a phone: the table is far wider than the screen, which hid
+     * Status and Cancel off to the right. Under 720px each row becomes its
+     * own block, the column names move beside the values, and Cancel sits
+     * underneath where it can be seen. The table is unchanged on wider screens.
+     */
+    @media (max-width: 720px) {
+        .gb-acct-bookings, .gb-acct-bookings tbody, .gb-acct-bookings tr, .gb-acct-bookings td { display: block; width: 100%; }
+        .gb-acct-bookings { white-space: normal; }
+        .gb-acct-bookings thead { display: none; }
+        .gb-acct-bookings tr { padding: 16px 0; border-bottom: 1px solid #f1f5f9; }
+        .gb-acct-bookings tr:first-child { padding-top: 0; }
+        .gb-acct-bookings tr:last-child { border-bottom: none; padding-bottom: 0; }
+        .gb-acct-bookings td { position: relative; padding: 4px 0 4px 120px; border-bottom: none; box-sizing: border-box; }
+        .gb-acct-bookings td::before { content: attr(data-label); position: absolute; left: 0; top: 7px; width: 110px; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .gb-acct-bookings td[data-label="Date"] { padding: 0 0 8px; }
+        .gb-acct-bookings td.gb-acct-action { padding: 12px 0 0; }
+        .gb-acct-bookings td[data-label="Date"]::before, .gb-acct-bookings td.gb-acct-action::before { content: none; }
+        .gb-acct-bookings td.gb-acct-action-none { display: none; }
+    }
+</style>
+
 <div class="gb-page-wrapper" style="padding-top:0;">
     <div class="gb-hero-sm">
         <div class="gb-container text-center">
@@ -375,15 +476,15 @@ $gb_has_notices = trim($gb_notices) !== '';
             
             <?php if(!empty($upcoming)): ?>
                 <div class="gb-table-responsive">
-                    <table class="gb-table">
+                    <table class="gb-table gb-acct-bookings">
                         <thead><tr><th>Date</th><th>Service</th><th>Professional</th><th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                         <?php foreach($upcoming as $job): ?>
                             <tr>
-                                <td><strong><?php echo $job['date']; ?></strong><br><small><?php echo $job['time']; ?></small></td>
-                                <td><?php echo esc_html($job['service']); ?></td>
-                                <td><?php echo esc_html($job['cleaner']); ?></td>
-                                <td>
+                                <td data-label="Date"><strong><?php echo esc_html($job['date']); ?></strong><br><small><?php echo esc_html($job['time']); ?></small></td>
+                                <td data-label="Service"><?php echo esc_html($job['service']); ?></td>
+                                <td data-label="Professional"><?php echo esc_html($job['cleaner']); ?></td>
+                                <td data-label="Status">
                                     <span class="gb-badge <?php echo esc_attr($job['status_class']); ?>"><?php echo esc_html($job['status_label']); ?></span>
                                     <?php if ($job['status'] === 'cancelled' && $job['refunded'] > 0): ?>
                                         <br><small style="color:#166534;">Refunded £<?php echo esc_html(number_format($job['refunded'], 2)); ?></small>
@@ -391,8 +492,10 @@ $gb_has_notices = trim($gb_notices) !== '';
                                         <br><small style="color:#92400e;">Refund being sorted by our team</small>
                                     <?php endif; ?>
                                 </td>
-                                <td>
-                                    <?php if(!in_array($job['status'], ['cancelled'], true)): ?>
+                                <td data-label="Action" class="gb-acct-action<?php echo $job['status'] === 'cancelled' ? ' gb-acct-action-none' : ''; ?>">
+                                    <?php if ($job['status'] === 'pending_payment'): ?>
+                                        <small style="display:block; max-width:220px; white-space:normal; color:#64748b; line-height:1.4;">Waiting for payment. If you did not finish paying, it will drop off this list.</small>
+                                    <?php elseif(!in_array($job['status'], ['cancelled'], true)): ?>
                                         <?php
                                         /*
                                          * What they get back, said before they press it.
@@ -412,11 +515,9 @@ $gb_has_notices = trim($gb_notices) !== '';
                                             <?php wp_nonce_field('gb_cancel_booking', 'gb_cancel_nonce'); ?>
                                             <button class="gb-btn gb-btn-danger gb-btn-sm">Cancel</button>
                                             <?php if ($gb_job_offer !== ''): ?>
-                                                <small style="display:block; margin-top:6px; max-width:220px; color:#64748b; line-height:1.4;"><?php echo esc_html($gb_job_offer); ?></small>
+                                                <small style="display:block; margin-top:6px; max-width:220px; white-space:normal; color:#64748b; line-height:1.4;"><?php echo esc_html($gb_job_offer); ?></small>
                                             <?php endif; ?>
                                         </form>
-                                    <?php else: ?>
-                                        <span class="text-muted" style="font-size:0.8rem;">—</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -433,15 +534,15 @@ $gb_has_notices = trim($gb_notices) !== '';
             <div class="gb-card-head"><span class="gb-card-title">History</span></div>
             <?php if(!empty($history)): ?>
                 <div class="gb-table-responsive">
-                    <table class="gb-table">
+                    <table class="gb-table gb-acct-bookings">
                         <thead><tr><th>Date</th><th>Service</th><th>Professional</th><th>Status</th></tr></thead>
                         <tbody>
                         <?php foreach($history as $job): ?>
                             <tr>
-                                <td><?php echo $job['date']; ?></td>
-                                <td><?php echo esc_html($job['service']); ?></td>
-                                <td><?php echo esc_html($job['cleaner']); ?></td>
-                                <td>
+                                <td data-label="Date"><strong><?php echo esc_html($job['date']); ?></strong></td>
+                                <td data-label="Service"><?php echo esc_html($job['service']); ?></td>
+                                <td data-label="Professional"><?php echo esc_html($job['cleaner']); ?></td>
+                                <td data-label="Status">
                                     <span class="gb-badge <?php echo esc_attr($job['status_class']); ?>"><?php echo esc_html($job['status_label']); ?></span>
                                     <?php if ($job['status'] === 'cancelled' && $job['refunded'] > 0): ?>
                                         <br><small style="color:#166534;">Refunded £<?php echo esc_html(number_format($job['refunded'], 2)); ?></small>
@@ -479,11 +580,12 @@ $gb_has_notices = trim($gb_notices) !== '';
                     <input type="password" name="gb_current_password" placeholder="Current Password" required autocomplete="current-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:12px;">
-                    <input type="password" name="gb_new_password" placeholder="New Password (min. 8 characters)" required minlength="8" autocomplete="new-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                    <input type="password" name="gb_new_password" placeholder="New Password" required minlength="10" autocomplete="new-password" aria-describedby="gb-acct-pw-help" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
                 </div>
-                <div style="margin-bottom:16px;">
-                    <input type="password" name="gb_confirm_password" placeholder="Confirm New Password" required minlength="8" autocomplete="new-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                <div style="margin-bottom:8px;">
+                    <input type="password" name="gb_confirm_password" placeholder="Confirm New Password" required minlength="10" autocomplete="new-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
                 </div>
+                <p id="gb-acct-pw-help" style="margin:0 0 16px; font-size:12px; color:#64748b;">Use at least 10 characters with upper and lower case letters plus a number.</p>
                 <button type="submit" class="gb-btn gb-btn-primary">Update Password</button>
             </form>
         </div>

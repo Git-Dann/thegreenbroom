@@ -317,6 +317,29 @@ function gb_refund_quote_reason_text( $quote ) {
     return 'nothing was paid';
 }
 
+/**
+ * The cancellation policy in plain words, for pages that promise it:
+ * "Cancel more than 48 hours before the clean for a full refund. Within 48
+ * hours you get 50% back, and once the clean has started there is no refund."
+ * Read from the same settings gb_booking_refund_quote() uses, so the page
+ * and the refund can never disagree.
+ */
+function gb_refund_policy_sentence() {
+    $policy  = gb_refund_policy_settings();
+    $window  = gb_refund_hours_label( $policy['window_hours'] );
+    $percent = $policy['partial_percent'];
+
+    if ( $policy['window_hours'] <= 0 || $percent >= 100 ) {
+        return 'Cancel any time before the clean starts for a full refund.';
+    }
+
+    $inside = $percent <= 0
+        ? 'Within ' . $window . ' there is no refund.'
+        : 'Within ' . $window . ' you get ' . gb_refund_percent_label( $percent ) . ' back, and once the clean has started there is no refund.';
+
+    return 'Cancel more than ' . $window . ' before the clean for a full refund. ' . $inside;
+}
+
 /** One sentence for the customer's refund email. */
 function gb_refund_customer_why( $quote ) {
     if ( ! is_array( $quote ) ) {
@@ -517,7 +540,7 @@ function gb_refund_booking_when( $booking_id ) {
     $time    = (string) get_post_meta( $booking_id, '_gb_booking_time', true );
 
     $date_fmt = $date !== '' && strtotime( $date ) ? date_i18n( 'l j F Y', strtotime( $date ) ) : $date;
-    $time_fmt = $time !== '' && strtotime( $time ) ? date_i18n( 'g:i a', strtotime( $time ) ) : $time;
+    $time_fmt = $time !== '' && strtotime( $time ) ? gb_clock( strtotime( $time ) ) : $time;
 
     return trim( $service . ' on ' . $date_fmt . ( $time_fmt !== '' ? ' at ' . $time_fmt : '' ) );
 }
@@ -547,6 +570,109 @@ function gb_refund_email_customer( $booking_id, $amount_pence, $why = '' ) {
         . "If you have any questions, just reply to this email.\n\n"
         . 'The Green Broom'
     );
+}
+
+/**
+ * Was this a real booking: paid for, or confirmed?
+ *
+ * An abandoned checkout (the customer went to Stripe and came back without
+ * paying) is a 'pending' post with no payment. Nobody was ever told about
+ * it, so nobody should be told it is cancelled either.
+ *
+ * @param string $old_post_status The post status before this change, when known.
+ */
+function gb_booking_was_live( $booking_id, $old_post_status = '' ) {
+    if ( get_post_meta( $booking_id, '_gb_payment_status', true ) === 'paid' ) {
+        return true;
+    }
+
+    return $old_post_status === 'publish' || ( $old_post_status === '' && get_post_status( $booking_id ) === 'publish' );
+}
+
+/**
+ * The one email a customer gets when a booking is cancelled, whoever
+ * cancelled it: what was cancelled, by whom, and what happens to the money.
+ * It replaces the separate "Your refund" email for cancellations, so the
+ * customer gets one clear message rather than two, or none.
+ *
+ * Sent once per booking (_gb_cancel_email_sent), so a re-save in Manager OS
+ * or a second hook in the same request cannot send it again.
+ *
+ * @param string $by      'customer', 'cleaner' or 'team'.
+ * @param string $outcome 'refunded'  money has gone back ($amount_pence)
+ *                        'manual'    due, the team will send it by hand
+ *                        'failed'    due, Stripe refused, the team will sort it
+ *                        'none'      nothing due under the policy
+ *                        'already'   it had already been refunded
+ *                        'not_paid'  nothing was taken
+ * @param array|null $quote The refund quote the outcome came from.
+ * @return bool Whether an email was handed to wp_mail.
+ */
+function gb_booking_cancelled_email_customer( $booking_id, $by, $outcome, $amount_pence = 0, $quote = null ) {
+    $booking_id = absint( $booking_id );
+    $email      = sanitize_email( (string) get_post_meta( $booking_id, '_gb_customer_email', true ) );
+    if ( ! $booking_id || ! is_email( $email ) || get_post_meta( $booking_id, '_gb_cancel_email_sent', true ) !== '' ) {
+        return false;
+    }
+
+    $name  = (string) get_post_meta( $booking_id, '_gb_customer_name', true );
+    $first = function_exists( 'gb_brevo_first_name' ) ? gb_brevo_first_name( $name ) : ( $name !== '' ? $name : 'there' );
+    $money = gb_refund_money( $amount_pence );
+    $ours  = $by !== 'customer';
+
+    if ( $by === 'customer' ) {
+        $who = 'You have cancelled your booking:';
+    } elseif ( $by === 'cleaner' ) {
+        $who = 'Your cleaner can no longer make it, so we have had to cancel your booking:';
+    } else {
+        $who = 'We have had to cancel your booking:';
+    }
+
+    $why = $ours ? 'As we cancelled it, you get a full refund.' : gb_refund_customer_why( $quote );
+
+    switch ( $outcome ) {
+        case 'refunded':
+            $refund = 'We have refunded ' . $money . ' to the card you paid with. ' . ( $why !== '' ? $why . ' ' : '' )
+                . 'Refunds usually take 5 to 10 working days to show on your statement.';
+            break;
+        case 'manual':
+            $refund = 'A refund of ' . $money . ' is due. ' . ( $why !== '' ? $why . ' ' : '' )
+                . 'Our team will send it to your card shortly, and it usually takes 5 to 10 working days to show after that. You do not need to do anything.';
+            break;
+        case 'failed':
+            $refund = 'A refund of ' . $money . ' is due, but we could not send it automatically. Our team has been told and will arrange it. You do not need to do anything.';
+            break;
+        case 'none':
+            $refund = is_array( $quote ) && ! empty( $quote['started'] )
+                ? 'No refund is due, as the clean had already started.'
+                : 'No refund is due, as it was cancelled within ' . gb_refund_hours_label( is_array( $quote ) ? $quote['window_hours'] : 0 ) . ' of the clean.';
+            break;
+        case 'already':
+            $refund = 'This booking had already been refunded, so there is nothing more to pay back.';
+            break;
+        default:
+            // Marked paid without a Stripe payment to refund (taken some
+            // other way): the team arrange it, so say that, not "nothing".
+            $refund = get_post_meta( $booking_id, '_gb_payment_status', true ) === 'paid'
+                ? 'Our team will be in touch about refunding what you paid. You do not need to do anything.'
+                : 'Nothing was charged for this booking.';
+    }
+
+    $sent = wp_mail(
+        $email,
+        'Booking cancelled: ' . gb_refund_booking_when( $booking_id ),
+        "Hi {$first},\n\n"
+        . $who . "\n\n"
+        . gb_refund_booking_when( $booking_id ) . "\n\n"
+        . $refund . "\n\n"
+        . ( $ours ? 'We are sorry for the trouble. If you would like to book another clean, you can find a cleaner here: ' . home_url( '/cleaner-listings/' ) . "\n\n" : '' )
+        . "If you have any questions, just reply to this email.\n\n"
+        . 'The Green Broom'
+    );
+
+    update_post_meta( $booking_id, '_gb_cancel_email_sent', current_time( 'mysql' ) );
+
+    return (bool) $sent;
 }
 
 /** Tell the team a refund did not go through, with Stripe's own words. */
@@ -589,7 +715,7 @@ function gb_refund_email_support_failure( $booking_id, $amount_pence, $error, $w
  *    never hand back money for a clean that happened. A no-show is the one
  *    real case, and the button covers it.
  */
-function gb_refund_on_team_cancellation( $booking_id ) {
+function gb_refund_on_team_cancellation( $booking_id, $old_post_status = '' ) {
     static $handled = [];
 
     $booking_id = absint( $booking_id );
@@ -606,9 +732,30 @@ function gb_refund_on_team_cancellation( $booking_id ) {
         update_post_meta( $booking_id, '_gb_cancelled_by', 'team' );
         update_post_meta( $booking_id, '_gb_cancelled_at', current_time( 'mysql' ) );
     }
+    $by = get_post_meta( $booking_id, '_gb_cancelled_by', true ) === 'cleaner' ? 'cleaner' : 'team';
 
+    /*
+     * The customer hears about it once, in one email that also says what
+     * happens to the money (gb_booking_cancelled_email_customer). Not for an
+     * abandoned checkout, which was never a booking they were told about, and
+     * not for a clean whose time has passed: binning an old booking is
+     * housekeeping, and "your booking is cancelled" a week after the clean
+     * would only alarm them.
+     */
+    $live  = gb_booking_was_live( $booking_id, $old_post_status );
     $quote = gb_booking_refund_quote( $booking_id );
-    if ( in_array( $quote['reason'], [ 'not_paid', 'already_refunded' ], true ) || $quote['remaining_pence'] <= 0 ) {
+    $tell  = function ( $outcome, $amount_pence = 0 ) use ( $booking_id, $by, $live, &$quote ) {
+        if ( $live && ! $quote['started'] ) {
+            gb_booking_cancelled_email_customer( $booking_id, $by, $outcome, $amount_pence, $quote );
+        }
+    };
+
+    if ( $quote['reason'] === 'not_paid' ) {
+        $tell( 'not_paid' );
+        return;
+    }
+    if ( $quote['reason'] === 'already_refunded' || $quote['remaining_pence'] <= 0 ) {
+        $tell( 'already' );
         return;
     }
 
@@ -629,6 +776,7 @@ function gb_refund_on_team_cancellation( $booking_id ) {
             '_gb_refund_note',
             'Refund of ' . gb_refund_money( $quote['remaining_pence'] ) . ' due. Automatic refunds are switched off, so it has not been sent: use "Refund the rest in full" to send it.'
         );
+        $tell( 'manual', $quote['remaining_pence'] );
         return;
     }
 
@@ -636,20 +784,17 @@ function gb_refund_on_team_cancellation( $booking_id ) {
 
     if ( is_wp_error( $result ) ) {
         gb_refund_email_support_failure( $booking_id, $quote['remaining_pence'], $result->get_error_message(), 'the team in Manager OS' );
+        $tell( 'failed', $quote['remaining_pence'] );
         return;
     }
 
     delete_post_meta( $booking_id, '_gb_refund_note' );
-    gb_refund_email_customer(
-        $booking_id,
-        $result['amount_pence'],
-        'Your booking has been cancelled by us, so you have been refunded in full. We are sorry for the trouble.'
-    );
+    $tell( 'refunded', $result['amount_pence'] );
 }
 
 add_action( 'transition_post_status', function ( $new_status, $old_status, $post ) {
     if ( $post instanceof WP_Post && $post->post_type === 'gb_booking' && $new_status === 'trash' && $old_status !== 'trash' ) {
-        gb_refund_on_team_cancellation( $post->ID );
+        gb_refund_on_team_cancellation( $post->ID, $old_status );
     }
 }, 20, 3 );
 
@@ -668,6 +813,7 @@ function gb_refund_watch_booking_status( $meta_id, $object_id, $meta_key, $meta_
         gb_refund_on_team_cancellation( $object_id );
     } elseif ( in_array( $meta_value, [ 'confirmed', 'pending_payment' ], true ) ) {
         delete_post_meta( $object_id, '_gb_cancelled_by' );
+        delete_post_meta( $object_id, '_gb_cancel_email_sent' );
     }
 }
 add_action( 'added_post_meta', 'gb_refund_watch_booking_status', 20, 4 );

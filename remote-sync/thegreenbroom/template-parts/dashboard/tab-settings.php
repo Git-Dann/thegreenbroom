@@ -1484,12 +1484,12 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <input type="password" name="gb_current_password" class="gb-input" required autocomplete="current-password">
                     </div>
                     <div class="gb-form-row">
-                        <label class="gb-label">New Password (min. 8 characters)</label>
-                        <input type="password" name="gb_new_password" class="gb-input" required minlength="8" autocomplete="new-password">
+                        <label class="gb-label">New Password (10+ characters, upper and lower case and a number)</label>
+                        <input type="password" name="gb_new_password" class="gb-input" required minlength="10" autocomplete="new-password">
                     </div>
                     <div class="gb-form-row">
                         <label class="gb-label">Confirm New Password</label>
-                        <input type="password" name="gb_confirm_password" class="gb-input" required minlength="8" autocomplete="new-password">
+                        <input type="password" name="gb_confirm_password" class="gb-input" required minlength="10" autocomplete="new-password">
                     </div>
                     <button type="submit" class="gb-header-btn" style="background:#2e7d32; color:#fff; border:none; height:44px; padding:0 24px; border-radius:8px; font-weight:700; cursor:pointer;">Update Password</button>
                 </form>

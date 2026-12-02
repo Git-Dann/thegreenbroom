@@ -53,7 +53,7 @@ if ( $gb_renews !== '' && strtotime( $gb_renews ) ) {
 }
 
 if ( $gb_audience === 'cleaner' ) {
-    $gb_heading = $gb_confirmed ? 'Your free three months has started' : 'Thank you — your listing is being set up';
+    $gb_heading = $gb_confirmed ? 'Your free three months has started' : 'Thank you, your listing is being set up';
     $gb_lead    = $gb_confirmed
         ? 'There is nothing to pay today. We will remind you before your free period ends.'
         : 'Your payment details are with Stripe. This page will show your start date once it comes through.';
@@ -62,12 +62,12 @@ if ( $gb_audience === 'cleaner' ) {
         array( 'Go to your dashboard', home_url( '/cleaner-dashboard' ), false ),
     );
     $gb_next = array(
-        'Complete your profile — a photo, your areas and your hourly rate.',
+        'Complete your profile: a photo, your areas and your hourly rate.',
         'Send us your ID, DBS certificate and two references. The Verified badge appears once all three are on file.',
         'Your profile goes live to customers as soon as those checks are done.',
     );
 } else {
-    $gb_heading = $gb_confirmed ? 'You are a member' : 'Thank you — your membership is being set up';
+    $gb_heading = $gb_confirmed ? 'You are a member' : 'Thank you, your membership is being set up';
     $gb_lead    = $gb_confirmed
         ? 'You can book any cleaner on the platform.'
         : 'Your payment is with Stripe. This page will show your membership once it comes through.';
@@ -89,7 +89,7 @@ if ( $gb_audience === 'cleaner' ) {
     $gb_next = array(
         'Search your postcode to see the verified cleaners covering your street.',
         'Message a cleaner directly before you book, if you want to ask anything first.',
-        'Pay through the platform — no cash on the doorstep.',
+        'Pay through the platform, so there is no cash on the doorstep.',
     );
 }
 ?>
@@ -123,7 +123,7 @@ if ( $gb_audience === 'cleaner' ) {
             <p class="gb-success-pending">
                 Stripe usually confirms within a few seconds.
                 <a href="<?php echo esc_url( add_query_arg( array( 'plan' => $gb_plan_key, 'r' => time() ), home_url( '/membership-success/' ) ) ); ?>">Check again</a>.
-                Nothing is lost if you leave this page — your receipt is on its way by email.
+                Nothing is lost if you leave this page. Once Stripe confirms, it will show in your account, where you can also download your receipts.
             </p>
         <?php endif; ?>
 
