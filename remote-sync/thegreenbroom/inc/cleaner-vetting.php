@@ -673,6 +673,8 @@ add_action( 'transition_post_status', 'gb_on_cleaner_status_change', 20, 3 );
 
 /** The team changed the photo or the cleaner did: tell the team, so a photo never goes up unseen. */
 function gb_notify_team_of_new_photo( $cleaner_id ) {
+    // Listed on the dashboard's Needs you today card until someone looks.
+    update_post_meta( (int) $cleaner_id, '_gb_photo_new', current_time( 'mysql' ) );
     gb_vetting_send( gb_vetting_team_email(), 'New profile photo: ' . get_the_title( $cleaner_id ), array(
         get_the_title( $cleaner_id ) . ( get_post_status( $cleaner_id ) === 'publish' ? ' has added a new profile photo. It is already showing on their public profile.' : ' (an applicant, not live yet) has added a profile photo.' ),
         '',

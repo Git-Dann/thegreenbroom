@@ -235,10 +235,55 @@ $active_services_count = (int) $service_post_counts->publish;
     .gb-chart-container { display: flex; align-items: flex-end; gap: 10px; height: 60px; margin-top: 5px; }
     .gb-chart-bar { background: #10b981; width: 100%; border-radius: 4px 4px 0 0; }
 
+    /* Needs you today: one full-width widget above the stats. */
+    .gb-todo { min-height: 0; margin-bottom: 20px; }
+    .gb-todo:hover { transform: none; box-shadow: none; }
+    .gb-todo .gb-widget-body { padding: 0; }
+    .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #f1f5f9; }
+    .gb-todo-row:first-child { border-top: 0; }
+    .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
+    .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
+    .gb-todo-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+    .gb-todo-actions form { margin: 0; }
+    .gb-todo-ok .gb-todo-text strong { color: #166534; }
+    .gb-todo-warn .gb-todo-text strong { color: #92400e; }
+    .gb-todo-empty { padding: 16px; font-size: 13.5px; color: #64748b; }
+    @media (max-width: 640px) {
+        .gb-todo-row { flex-wrap: wrap; gap: 8px; }
+        .gb-todo-actions { width: 100%; }
+        .gb-todo-actions > * { flex: 1 1 0; text-align: center; }
+    }
+
 </style>
 
 <?php gb_os_header_open($greeting . ', ' . $user_name, ['eyebrow' => 'Dashboard', 'sub' => 'How The Green Broom is doing on ' . date_i18n('l j F Y') . '.']); ?>
     <a href="<?php echo home_url(); ?>" target="_blank" class="gb-btn-small-os" style="background: #2e7d32; color: #fff; border: none; padding: 10px 20px;">View Live Site ↗</a>
+</div>
+
+<?php $gb_todo = function_exists('gb_manager_todo_items') ? gb_manager_todo_items() : []; ?>
+<div class="gb-widget gb-todo">
+    <div class="gb-widget-head">✅ Needs you today <span><?php echo $gb_todo ? count($gb_todo) . ' to do' : 'All clear'; ?></span></div>
+    <div class="gb-widget-body">
+        <?php if (!$gb_todo): ?>
+            <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
+        <?php endif; ?>
+        <?php foreach ($gb_todo as $gb_t): ?>
+            <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
+                <div class="gb-todo-text"><strong><?php echo esc_html($gb_t['who']); ?></strong><?php echo esc_html($gb_t['what']); ?></div>
+                <div class="gb-todo-actions">
+                    <?php if (!empty($gb_t['seen'])): ?>
+                        <form method="post">
+                            <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                            <input type="hidden" name="gb_save_action" value="photo_seen">
+                            <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['seen']; ?>">
+                            <button type="submit" class="gb-btn-small-os">Looks fine</button>
+                        </form>
+                    <?php endif; ?>
+                    <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
 </div>
 
 <div class="gb-grid-overview">

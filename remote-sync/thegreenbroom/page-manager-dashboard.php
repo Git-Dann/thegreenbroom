@@ -210,6 +210,13 @@ if (isset($_POST['gb_save_action'])) {
             }
             wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $pid . '&msg=' . $gb_vet_msg . '#verification'));
             exit;
+        case 'photo_seen':
+            // "Looks fine" on the dashboard's Needs you today card.
+            if ($pid && get_post_type($pid) === 'gb_cleaner') {
+                delete_post_meta($pid, '_gb_photo_new');
+            }
+            wp_redirect(home_url('/manager-dashboard?tab=overview'));
+            exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
                 wp_die('Invalid booking target.');

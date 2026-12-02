@@ -108,6 +108,9 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const amy = await cleanerId(amyP, 'amy');
   const nick = await page(1440, 900);
   await nick.goto(`${B}/fw-login?u=${admin}&to=${encodeURIComponent('/manager-dashboard/?tab=cleaners&action=edit&id=' + amy)}`);
+  const todo = async () => { await nick.goto(`${B}/manager-dashboard/?tab=overview`); return nick.locator('.gb-todo').innerText(); };
+  check(/email their referees/i.test(await todo()), 'Dashboard lists the new application under Needs you today');
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}`);
   await nick.selectOption('select[name=post_status]', 'publish');
   await go(nick, 'button:has-text("Save Changes")');
   check(/not made live/.test(await notices(nick)), 'Going live is blocked until the checks are done');
@@ -131,6 +134,7 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const teamRef = (await mails(nick)).filter((m) => /^Reference (received|needs a look)/.test(m.subject)).map((m) => m.subject);
   check(teamRef.some((s) => /needs a look/.test(s)), 'A referee concern is flagged to the team');
 
+  check(/read the referee replies/i.test(await todo()), 'Dashboard asks for the referee replies to be read');
   await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}#verification`);
   await nick.fill('#gb-dbs-number', '001234567890');
   for (const k of ['_gb_check_id', '_gb_check_dbs', '_gb_check_refs']) await nick.check(`input[type=checkbox][name=${k}]`);
@@ -138,6 +142,7 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await go(nick, 'button:has-text("Save Changes")');
   check((await meta(nick, amy)).post.post_status === 'publish', 'Cleaner goes live once checks are ticked');
   check((await mails(nick)).some((m) => m.to === 'amy@example.com' && m.subject === 'You are live on The Green Broom'), 'Live email sent');
+  check(!/Amy/.test(await todo()), 'A live cleaner drops off Needs you today');
 
   const ben = await cleanerId(nick, 'ben');
   await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${ben}#verification`);

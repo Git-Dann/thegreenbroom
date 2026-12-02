@@ -216,7 +216,7 @@
 
     <?php $gb_wait = function_exists('gb_waitlist_get') ? gb_waitlist_get() : []; ?>
     <?php if ($gb_wait): ?>
-        <div class="gb-os-card" style="padding:0; overflow:hidden; margin-top:24px;">
+        <div class="gb-os-card" id="gb-waitlist" style="padding:0; overflow:hidden; margin-top:24px;">
             <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Waiting list: outside your areas (<?php echo count($gb_wait); ?>)</div></div></div>
             <div style="padding:12px 18px 0; font-size:12.5px; color:#64748b;">Cleaners who asked to join somewhere you are not recruiting yet. Add their area under Settings &gt; Website &gt; Contact &amp; social &gt; Recruitment areas and they are emailed an invitation automatically. Removed after a year.</div>
             <div class="gb-table-scroll">
