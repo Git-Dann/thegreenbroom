@@ -246,6 +246,12 @@ $active_services_count = (int) $service_post_counts->publish;
     .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
     .gb-todo-row + .gb-todo-row { border-top: 1px solid #f1f5f9; }
     .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 14px; }
+    .gb-todo-more > summary { list-style: none; cursor: pointer; padding: 8px 16px 14px; font-size: 13px; font-weight: 700; color: #2e7d32; }
+    .gb-todo-more > summary::-webkit-details-marker { display: none; }
+    .gb-todo-more > summary:hover { text-decoration: underline; }
+    .gb-todo-more .gb-more-less, .gb-todo-more[open] .gb-more-show { display: none; }
+    .gb-todo-more[open] .gb-more-less { display: inline; }
+    .gb-todo-more > .gb-todo-row { border-top: 1px solid #f1f5f9; }
     .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
     .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
     .gb-todo-actions { display: flex; gap: 6px; flex: 0 0 auto; }
@@ -291,7 +297,19 @@ $active_services_count = (int) $service_post_counts->publish;
                     <?php echo esc_html($gb_g['label']); ?>
                     <span class="gb-todo-count"><?php echo count($gb_todo_by[$gb_gk]); ?></span>
                 </div>
-                <?php foreach ($gb_todo_by[$gb_gk] as $gb_t): ?>
+                <?php
+                // The first three show; the rest open in place, so fifty
+                // applications is still a short card.
+                $gb_rows  = $gb_todo_by[$gb_gk];
+                // Overdue and ready-to-go-live first, then oldest first.
+                $gb_rank  = ['warn' => 0, 'ok' => 1];
+                uasort($gb_rows, static function ($a, $b) use ($gb_rank) {
+                    return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2);
+                });
+                $gb_rows  = array_values($gb_rows);
+                $gb_shown = array_slice($gb_rows, 0, 3);
+                $gb_more  = array_slice($gb_rows, 3);
+                $gb_row = static function ($gb_t) { ?>
                     <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
                         <div class="gb-todo-text"><?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><?php endif; ?><?php echo esc_html($gb_t['what']); ?></div>
                         <div class="gb-todo-actions">
@@ -306,7 +324,15 @@ $active_services_count = (int) $service_post_counts->publish;
                             <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
                         </div>
                     </div>
-                <?php endforeach; ?>
+                <?php };
+                foreach ($gb_shown as $gb_t) { $gb_row($gb_t); }
+                ?>
+                <?php if ($gb_more): ?>
+                    <details class="gb-todo-more">
+                        <summary><span class="gb-more-show">Show <?php echo count($gb_more); ?> more</span><span class="gb-more-less">Show fewer</span></summary>
+                        <?php foreach ($gb_more as $gb_t) { $gb_row($gb_t); } ?>
+                    </details>
+                <?php endif; ?>
             </section>
         <?php endforeach; ?>
     </div>

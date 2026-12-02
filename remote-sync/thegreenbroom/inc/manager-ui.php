@@ -60,7 +60,7 @@ function gb_manager_todo_items() {
     $now   = current_time( 'timestamp' );
 
     // Submitted applications: what the team still has to do for each.
-    $pending = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'pending', 'posts_per_page' => 100, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'ASC' ) );
+    $pending = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'pending', 'posts_per_page' => -1, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'ASC' ) );
     foreach ( $pending as $id ) {
         if ( function_exists( 'gb_cleaner_is_declined' ) && gb_cleaner_is_declined( $id ) ) {
             continue;
