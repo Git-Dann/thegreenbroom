@@ -123,6 +123,7 @@ $cta_link  = get_post_meta(get_the_ID(), '_gb_join_cta_link', true)  ?: '/regist
             </div>
         </div>
     </section>
+    <p style="padding:16px 20px; text-align:center; background:#fffbeb; margin:0;">Currently recruiting cleaners serving <strong><?php echo esc_html(implode(' and ', gb_application_areas())); ?></strong>. Please check you cover one of these areas before applying.</p>
     <?php get_template_part('template-parts/service-discovery', null, ['recruiting'=>true]); ?>
 
     <?php if($trust_banner): ?>

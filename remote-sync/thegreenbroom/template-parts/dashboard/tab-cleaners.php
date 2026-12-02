@@ -85,6 +85,7 @@
     $pid = intval($_GET['id']);
     $post = $pid ? get_post($pid) : (object)['ID'=>0, 'post_title'=>'', 'post_content'=>'', 'post_status'=>'draft'];
     
+    $gb_applicant = $pid ? get_user_by('id', (int)get_post_field('post_author', $pid)) : null;
     // Core Data
     $rate = get_post_meta($pid, 'hourly_rate', true);
     $loc = gb_get_cleaner_location($pid);
@@ -132,6 +133,10 @@
         <input type="hidden" name="gb_save_action" value="save_cleaner">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
 
+        <?php if ($gb_applicant): ?>
+            <p><strong>Service area to review:</strong> <?php echo esc_html($loc ?: 'Not supplied'); ?>. Recruitment areas: <?php echo esc_html(implode(', ', gb_application_areas())); ?>.</p>
+            <p><strong>Applicant email:</strong> <a href="<?php echo esc_url('mailto:' . $gb_applicant->user_email); ?>"><?php echo esc_html($gb_applicant->user_email); ?></a></p>
+        <?php endif; ?>
         <?php if (isset($_GET['msg']) && $_GET['msg'] === 'incomplete'): ?>
             <?php $gb_still_missing = function_exists('gb_cleaner_verification_missing') ? gb_cleaner_verification_missing($pid) : []; ?>
             <div class="gb-card" style="margin-bottom:16px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:12px 14px;">
@@ -234,7 +239,7 @@
                             </label>
                         <?php endforeach; ?>
                         <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">
-                            Never ticked before? The badge falls back to how it worked previously, so nobody already approved loses it unexpectedly. Saving this panel makes the record explicit.
+                            Reference details being supplied does not mean they have been verified. Only tick references after contacting both referees and recording their replies.
                         </p>
                     </div>
                 </div>
@@ -651,6 +656,9 @@
                         <button type="button" class="gb-fleet-detail" data-fleet-detail="<?php echo esc_attr($gb_profile_detail); ?>" aria-label="<?php echo esc_attr(get_the_title() . ': ' . $gb_profile_detail); ?>">
                             <strong style="color:#1b5e20; font-size:14px;"><?php the_title(); ?></strong><?php if ($gb_identity_detail !== ''): ?> <span style="color:#b45309;">ⓘ</span><?php endif; ?>
                         </button>
+                        <?php $gb_email_user = get_user_by('id', (int)get_post_field('post_author', $cid)); if ($gb_email_user): ?>
+                            <a href="<?php echo esc_url('mailto:' . $gb_email_user->user_email); ?>" style="margin-left:8px; font-size:12px;" title="<?php echo esc_attr($gb_email_user->user_email); ?>">Email</a>
+                        <?php endif; ?>
                     </td>
                     <td>
                         <?php
