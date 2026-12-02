@@ -539,8 +539,9 @@ if (isset($_POST['gb_save_action'])) {
          * above: that only picks up _gb_ keys, and an all-unticked grid submits
          * nothing at all, so it could never be cleared.
          */
-        if (function_exists('gb_save_availability_slots')) {
-            gb_save_availability_slots($pid, isset($_POST['gb_availability_slots']) ? $_POST['gb_availability_slots'] : []);
+        if (!empty($_POST['gb_schedule_present']) && function_exists('gb_save_cleaner_schedule')) {
+            // The working week, which also sets the availability grid on the profile.
+            gb_save_cleaner_schedule($pid, isset($_POST['gb_schedule']) ? $_POST['gb_schedule'] : []);
         }
 
         $hourly_rate = isset($_POST['hourly_rate']) ? sanitize_text_field(wp_unslash($_POST['hourly_rate'])) : '';

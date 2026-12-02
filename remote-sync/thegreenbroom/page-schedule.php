@@ -16,55 +16,19 @@ if (!$cleaner_id) {
     exit;
 }
 
-$days = [
-    'monday'    => 'Monday',
-    'tuesday'   => 'Tuesday',
-    'wednesday' => 'Wednesday',
-    'thursday'  => 'Thursday',
-    'friday'    => 'Friday',
-    'saturday'  => 'Saturday',
-    'sunday'    => 'Sunday',
-];
-
-// 2. Save logic
+// 2. Save. The shared saver also updates the availability grid on the
+// public profile, so what the cleaner sets here is what customers see.
 $msg = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save_schedule'])) {
     if (empty($_POST['gb_schedule_nonce']) || !wp_verify_nonce($_POST['gb_schedule_nonce'], 'gb_save_schedule')) {
         $msg = '<div class="gb-membership-notice gb-membership-notice-error">Security check failed. Please refresh and try again.</div>';
     } else {
-        $posted = isset($_POST['availability']) && is_array($_POST['availability']) ? wp_unslash($_POST['availability']) : [];
-        $schedule = [];
-        foreach ($days as $key => $label) {
-            $row     = isset($posted[$key]) && is_array($posted[$key]) ? $posted[$key] : [];
-            $enabled = !empty($row['enabled']);
-            $start   = isset($row['start']) ? sanitize_text_field($row['start']) : '09:00';
-            $end     = isset($row['end'])   ? sanitize_text_field($row['end'])   : '17:00';
-            // Keep only HH:MM (24h) values, fall back to defaults if malformed.
-            if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $start)) { $start = '09:00'; }
-            if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $end))   { $end   = '17:00'; }
-            $schedule[$key] = [
-                'enabled' => $enabled ? 1 : 0,
-                'start'   => $start,
-                'end'     => $end,
-            ];
-        }
-        update_post_meta($cleaner_id, '_gb_cleaner_schedule', $schedule);
-        $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Your schedule is saved.</div>';
+        gb_save_cleaner_schedule($cleaner_id, isset($_POST['availability']) ? $_POST['availability'] : []);
+        $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Your schedule is saved and now shows on your profile.</div>';
     }
 }
-
-// 3. Load current schedule (with sensible defaults: Mon–Fri 09:00–17:00, weekend off)
-$saved = get_post_meta($cleaner_id, '_gb_cleaner_schedule', true);
-if (!is_array($saved)) { $saved = []; }
-$schedule = [];
-foreach ($days as $key => $label) {
-    $default_enabled = !in_array($key, ['saturday', 'sunday'], true);
-    $schedule[$key] = [
-        'enabled' => isset($saved[$key]['enabled']) ? (int) $saved[$key]['enabled'] : ($default_enabled ? 1 : 0),
-        'start'   => isset($saved[$key]['start']) ? $saved[$key]['start'] : '09:00',
-        'end'     => isset($saved[$key]['end'])   ? $saved[$key]['end']   : '17:00',
-    ];
-}
+$gb_schedule = gb_get_cleaner_schedule($cleaner_id);
+$gb_summary  = gb_schedule_summary($cleaner_id);
 
 get_header();
 gb_cleaner_preview_toolbar($gb_preview);
@@ -75,41 +39,33 @@ gb_cleaner_preview_toolbar($gb_preview);
 
     <div class="gb-container gb-subpage-body">
         <?php echo $msg; ?>
-        <form class="gb-card" method="post" action="">
-            <fieldset <?php disabled((bool)$gb_preview); ?>>
-            <?php wp_nonce_field('gb_save_schedule', 'gb_schedule_nonce'); ?>
-            <?php foreach ($days as $key => $label):
-                $row = $schedule[$key];
-            ?>
-            <div class="gb-day-row">
-                <label class="gb-day-toggle">
-                    <input type="checkbox" class="gb-switch-input" data-gb-day name="availability[<?php echo esc_attr($key); ?>][enabled]" value="1" <?php checked($row['enabled'], 1); ?>>
-                    <span class="gb-switch" aria-hidden="true"></span>
-                    <?php echo esc_html($label); ?>
-                </label>
-                <div class="gb-day-times <?php echo $row['enabled'] ? '' : 'is-off'; ?>">
-                    <input type="time" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr($label); ?> start" name="availability[<?php echo esc_attr($key); ?>][start]" value="<?php echo esc_attr($row['start']); ?>">
-                    <span>to</span>
-                    <input type="time" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr($label); ?> finish" name="availability[<?php echo esc_attr($key); ?>][end]" value="<?php echo esc_attr($row['end']); ?>">
+        <div class="gb-subpage-layout">
+            <form class="gb-card" method="post" action="">
+                <fieldset <?php disabled((bool)$gb_preview); ?>>
+                <div class="gb-card-head"><h2 class="gb-card-title">Your working week</h2><?php if (!$gb_schedule['saved']): ?><span class="gb-badge gb-badge-warning">Not saved yet</span><?php endif; ?></div>
+                <?php wp_nonce_field('gb_save_schedule', 'gb_schedule_nonce'); ?>
+                <?php gb_render_schedule_editor($cleaner_id, 'availability'); ?>
+                <div class="gb-form-actions" style="margin-top:20px;">
+                    <button type="submit" name="gb_save_schedule" value="1" class="gb-btn gb-btn-primary">Save schedule</button>
                 </div>
-            </div>
-            <?php endforeach; ?>
+                </fieldset>
+            </form>
 
-            <div class="gb-form-actions" style="margin-top:20px;">
-                <button type="submit" name="gb_save_schedule" value="1" class="gb-btn gb-btn-primary">Save schedule</button>
-            </div>
-            </fieldset>
-        </form>
+            <aside class="gb-subpage-aside">
+                <div class="gb-card">
+                    <div class="gb-card-head"><h2 class="gb-card-title">What customers see</h2></div>
+                    <?php if ($gb_summary !== ''): ?>
+                        <p style="margin:0 0 12px; font-weight:600;"><?php echo esc_html($gb_summary); ?></p>
+                        <p class="gb-hint" style="margin:0;">Your profile shows these hours and which mornings, afternoons and evenings you are free. Customers still message you to agree a time.</p>
+                    <?php elseif ($gb_schedule['saved']): ?>
+                        <p class="gb-hint" style="margin:0;">Every day is switched off, so your profile does not show any availability.</p>
+                    <?php else: ?>
+                        <p class="gb-hint" style="margin:0;">Nothing yet. Set your days and hours, then press Save schedule and they will show on your profile.</p>
+                    <?php endif; ?>
+                </div>
+            </aside>
+        </div>
     </div>
 </div>
-
-<script>
-document.querySelectorAll('[data-gb-day]').forEach(function (t) {
-    t.addEventListener('change', function () {
-        var times = this.closest('.gb-day-row').querySelector('.gb-day-times');
-        if (times) { times.classList.toggle('is-off', !this.checked); }
-    });
-});
-</script>
 
 <?php get_footer(); ?>

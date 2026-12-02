@@ -2749,7 +2749,7 @@ require_once get_template_directory() . '/inc/identity-guard.php';
    also makes the run order explicit rather than an accident of hook priority.
    ========================================================================== */
 
-const GB_MIGRATION_VERSION = 25;
+const GB_MIGRATION_VERSION = 26;
 
 function gb_run_one_time_migrations() {
     if ( (int) get_option( 'gb_migration_version', 0 ) >= GB_MIGRATION_VERSION ) {
@@ -2804,7 +2804,8 @@ function gb_run_one_time_migrations() {
         'gb_refresh_cookie_bar_wording',
         'gb_analytics_remove_deploy_checks',
         'gb_reset_inferred_reference_checks',
-        'gb_tidy_existing_names'
+        'gb_tidy_existing_names',
+        'gb_sync_saved_schedules'
     );
 
     foreach ( $migrations as $migration ) {

@@ -433,10 +433,14 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 </div>
             </div>
 
-            <?php if (function_exists('gb_render_availability_editor')): ?>
+            <?php if (function_exists('gb_render_schedule_editor')): ?>
                 <div class="gb-os-card">
-                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Usual Availability</div></div></div>
-                    <div class="gb-os-body gb-avail-editor"><?php gb_render_availability_editor($pid); ?></div>
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Working week</div></div></div>
+                    <div class="gb-os-body">
+                        <p style="margin:0 0 14px; color:#64748b; font-size:13px;">The same schedule the cleaner sets on their own Schedule page. It sets the hours and availability on their profile.</p>
+                        <input type="hidden" name="gb_schedule_present" value="1">
+                        <?php gb_render_schedule_editor($pid, 'gb_schedule'); ?>
+                    </div>
                 </div>
             <?php endif; ?>
         </div>

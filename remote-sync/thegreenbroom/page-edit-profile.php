@@ -65,14 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
             : [];
         update_post_meta($cleaner_id, 'gb_services', array_values(array_intersect($gb_catalogue, $gb_chosen))); 
 
-        /*
-         * Availability. Passed through unconditionally, including when nothing
-         * is ticked: a cleaner who has stopped working Saturdays has to be able
-         * to say so, and unchecked boxes submit nothing at all.
-         */
-        if (function_exists('gb_save_availability_slots')) {
-            gb_save_availability_slots($cleaner_id, isset($_POST['gb_availability_slots']) ? $_POST['gb_availability_slots'] : []);
-        }
+        // Availability is set on the Schedule page now, which keeps the
+        // public grid in step with the hours. Nothing to save here.
 
         /*
          * Profile photo. Optional, and only touched when a file was chosen, so
@@ -186,11 +180,18 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                     </div>
                     <?php endif; ?>
 
-                    <?php if (function_exists('gb_render_availability_editor')): ?>
+                    <?php if (function_exists('gb_schedule_summary')): $gb_hours = gb_schedule_summary($cleaner_id); ?>
                     <div class="gb-card">
-                        <div class="gb-card-head"><h2 class="gb-card-title">When you are usually free</h2></div>
-                        <p class="gb-hint">Shown on your profile. Leave it all unticked and it will not show.</p>
-                        <?php gb_render_availability_editor($cleaner_id); ?>
+                        <div class="gb-card-head">
+                            <h2 class="gb-card-title">When you work</h2>
+                            <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/schedule/'), $gb_preview)); ?>" class="gb-btn gb-btn-secondary gb-btn-sm">Change my schedule</a>
+                        </div>
+                        <?php if ($gb_hours !== ''): ?>
+                            <p style="margin:0 0 6px; font-weight:600;"><?php echo esc_html($gb_hours); ?></p>
+                            <p class="gb-hint" style="margin:0;">Shown on your profile. Change your days and hours on your Schedule.</p>
+                        <?php else: ?>
+                            <p class="gb-hint" style="margin:0;">You have not set your working days yet. Add them on your Schedule and customers will see when you are usually free.</p>
+                        <?php endif; ?>
                     </div>
                     <?php endif; ?>
 

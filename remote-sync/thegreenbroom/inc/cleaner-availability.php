@@ -184,3 +184,216 @@ function gb_render_availability_summary( $cleaner_id ) {
     </div>
     <?php
 }
+
+/* --------------------------------------------------------------------------
+ * WORKING SCHEDULE
+ *
+ * The cleaner's Schedule page (days on or off, and their hours) is the one
+ * place availability is set. Saving it also fills in the morning, afternoon
+ * and evening grid above, which is what the public profile shows, so the two
+ * can no longer disagree. Before this the Schedule page saved hours that
+ * nothing on the site ever read.
+ * ------------------------------------------------------------------------ */
+
+function gb_schedule_days() {
+    return array(
+        'monday'    => 'Monday',
+        'tuesday'   => 'Tuesday',
+        'wednesday' => 'Wednesday',
+        'thursday'  => 'Thursday',
+        'friday'    => 'Friday',
+        'saturday'  => 'Saturday',
+        'sunday'    => 'Sunday',
+    );
+}
+
+/** Hours each part of the day covers, matching the hints on the grid. */
+function gb_availability_period_hours() {
+    return array(
+        'morning'   => array( '08:00', '12:00' ),
+        'afternoon' => array( '12:00', '17:00' ),
+        'evening'   => array( '17:00', '21:00' ),
+    );
+}
+
+function gb_schedule_time_ok( $t ) {
+    return is_string( $t ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $t );
+}
+
+/** Clean a submitted schedule: every day present, times as HH:MM. */
+function gb_sanitize_schedule( $posted ) {
+    $posted = is_array( $posted ) ? $posted : array();
+    $days   = array();
+    foreach ( gb_schedule_days() as $key => $label ) {
+        $row   = isset( $posted[ $key ] ) && is_array( $posted[ $key ] ) ? $posted[ $key ] : array();
+        $start = isset( $row['start'] ) ? sanitize_text_field( wp_unslash( $row['start'] ) ) : '09:00';
+        $end   = isset( $row['end'] ) ? sanitize_text_field( wp_unslash( $row['end'] ) ) : '17:00';
+        $start = gb_schedule_time_ok( $start ) ? $start : '09:00';
+        $end   = gb_schedule_time_ok( $end ) ? $end : '17:00';
+        if ( strcmp( $end, $start ) <= 0 ) {
+            // Finish before start: keep the day but correct the hours rather than lose it.
+            $end = $start < '20:00' ? sprintf( '%02d:00', (int) substr( $start, 0, 2 ) + 1 ) : '23:59';
+        }
+        $days[ $key ] = array( 'enabled' => empty( $row['enabled'] ) ? 0 : 1, 'start' => $start, 'end' => $end );
+    }
+    return $days;
+}
+
+/** Which parts of the day a set of working hours touches. */
+function gb_schedule_to_slots( $days ) {
+    $slots = array();
+    foreach ( $days as $key => $row ) {
+        if ( empty( $row['enabled'] ) ) {
+            continue;
+        }
+        foreach ( gb_availability_period_hours() as $period => $span ) {
+            if ( strcmp( $row['start'], $span[1] ) < 0 && strcmp( $row['end'], $span[0] ) > 0 ) {
+                $slots[] = substr( $key, 0, 3 ) . '_' . $period;
+            }
+        }
+    }
+    return $slots;
+}
+
+/**
+ * The schedule to show or edit. 'saved' is false until the cleaner (or the
+ * team) has saved one; until then it is worked out from the old grid if that
+ * was filled in, or starts as weekdays 9 to 5.
+ */
+function gb_get_cleaner_schedule( $cleaner_id ) {
+    $stored = get_post_meta( (int) $cleaner_id, '_gb_cleaner_schedule', true );
+    if ( is_array( $stored ) && $stored ) {
+        return array( 'saved' => true, 'days' => gb_sanitize_schedule( $stored ) );
+    }
+
+    $slots = gb_get_availability_slots( $cleaner_id );
+    $hours = gb_availability_period_hours();
+    $days  = array();
+    foreach ( gb_schedule_days() as $key => $label ) {
+        if ( $slots ) {
+            $start = '';
+            $end   = '';
+            foreach ( $hours as $period => $span ) {
+                if ( in_array( substr( $key, 0, 3 ) . '_' . $period, $slots, true ) ) {
+                    $start = $start === '' ? $span[0] : $start;
+                    $end   = $span[1];
+                }
+            }
+            $days[ $key ] = $start === ''
+                ? array( 'enabled' => 0, 'start' => '09:00', 'end' => '17:00' )
+                : array( 'enabled' => 1, 'start' => $start, 'end' => $end );
+        } else {
+            $weekend      = in_array( $key, array( 'saturday', 'sunday' ), true );
+            $days[ $key ] = array( 'enabled' => $weekend ? 0 : 1, 'start' => '09:00', 'end' => '17:00' );
+        }
+    }
+    return array( 'saved' => false, 'days' => $days );
+}
+
+/** Save the schedule and bring the public grid into line with it. */
+function gb_save_cleaner_schedule( $cleaner_id, $posted ) {
+    $days = gb_sanitize_schedule( $posted );
+    update_post_meta( (int) $cleaner_id, '_gb_cleaner_schedule', $days );
+    gb_save_availability_slots( $cleaner_id, gb_schedule_to_slots( $days ) );
+    return $days;
+}
+
+function gb_format_schedule_time( $t ) {
+    $ts = strtotime( '2000-01-01 ' . $t );
+    return $ts ? str_replace( ':00', '', date( 'g:ia', $ts ) ) : $t;
+}
+
+/**
+ * The hours in a line of plain English, with days that share the same hours
+ * run together: "Mon to Fri 9am to 5pm, Sat 10am to 2pm". Empty when no
+ * schedule has been saved or no day is switched on.
+ */
+function gb_schedule_summary( $cleaner_id ) {
+    $schedule = gb_get_cleaner_schedule( $cleaner_id );
+    if ( ! $schedule['saved'] ) {
+        return '';
+    }
+    $short  = array_combine( array_keys( gb_schedule_days() ), array_values( gb_availability_days() ) );
+    $groups = array();
+    $prev   = null;
+    foreach ( $schedule['days'] as $key => $row ) {
+        $hours = $row['enabled'] ? $row['start'] . '-' . $row['end'] : null;
+        if ( $hours !== null && $prev !== null && $groups && end( $groups )['hours'] === $hours && end( $groups )['last'] === $prev ) {
+            $groups[ count( $groups ) - 1 ]['last'] = $key;
+        } elseif ( $hours !== null ) {
+            $groups[] = array( 'first' => $key, 'last' => $key, 'hours' => $hours, 'row' => $row );
+        }
+        $prev = $key;
+    }
+    $parts = array();
+    foreach ( $groups as $g ) {
+        $label   = $g['first'] === $g['last'] ? $short[ $g['first'] ] : $short[ $g['first'] ] . ' to ' . $short[ $g['last'] ];
+        $parts[] = $label . ' ' . gb_format_schedule_time( $g['row']['start'] ) . ' to ' . gb_format_schedule_time( $g['row']['end'] );
+    }
+    return implode( ', ', $parts );
+}
+
+/**
+ * The day-by-day editor: an on/off switch and the hours for each day. Used
+ * on the cleaner's Schedule page and on the cleaner's page in Manager OS.
+ */
+function gb_render_schedule_editor( $cleaner_id, $field_name = 'availability' ) {
+    $schedule = gb_get_cleaner_schedule( $cleaner_id );
+    foreach ( gb_schedule_days() as $key => $label ) :
+        $row  = $schedule['days'][ $key ];
+        $name = $field_name . '[' . $key . ']';
+        ?>
+        <div class="gb-day-row">
+            <label class="gb-day-toggle">
+                <input type="checkbox" class="gb-switch-input" data-gb-day name="<?php echo esc_attr( $name ); ?>[enabled]" value="1" <?php checked( $row['enabled'], 1 ); ?>>
+                <span class="gb-switch" aria-hidden="true"></span>
+                <?php echo esc_html( $label ); ?>
+            </label>
+            <div class="gb-day-times <?php echo $row['enabled'] ? '' : 'is-off'; ?>">
+                <input type="time" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr( $label ); ?> start" name="<?php echo esc_attr( $name ); ?>[start]" value="<?php echo esc_attr( $row['start'] ); ?>">
+                <span>to</span>
+                <input type="time" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr( $label ); ?> finish" name="<?php echo esc_attr( $name ); ?>[end]" value="<?php echo esc_attr( $row['end'] ); ?>">
+            </div>
+        </div>
+        <?php
+    endforeach;
+    static $script_done = false;
+    if ( ! $script_done ) :
+        $script_done = true;
+        ?>
+        <script>
+        document.addEventListener('change', function (e) {
+            if (!e.target.matches || !e.target.matches('[data-gb-day]')) { return; }
+            var times = e.target.closest('.gb-day-row').querySelector('.gb-day-times');
+            if (times) { times.classList.toggle('is-off', !e.target.checked); }
+        });
+        </script>
+        <?php
+    endif;
+}
+
+/**
+ * One-off: schedules saved before the Schedule page was linked up. Where a
+ * cleaner saved hours but never ticked the old grid, their profile showed no
+ * availability at all; fill the grid in from their hours. Where both exist,
+ * the grid the customers have been seeing is left alone until they next save.
+ */
+function gb_sync_saved_schedules() {
+    if ( get_option( 'gb_schedules_synced_v1' ) ) {
+        return;
+    }
+    $ids = get_posts( array(
+        'post_type'      => 'gb_cleaner',
+        'post_status'    => array( 'publish', 'pending', 'draft' ),
+        'posts_per_page' => -1,
+        'fields'         => 'ids',
+        'meta_key'       => '_gb_cleaner_schedule',
+    ) );
+    foreach ( $ids as $id ) {
+        $saved = get_post_meta( $id, '_gb_cleaner_schedule', true );
+        if ( is_array( $saved ) && $saved && ! gb_get_availability_slots( $id ) ) {
+            gb_save_availability_slots( $id, gb_schedule_to_slots( gb_sanitize_schedule( $saved ) ) );
+        }
+    }
+    update_option( 'gb_schedules_synced_v1', 1, false );
+}

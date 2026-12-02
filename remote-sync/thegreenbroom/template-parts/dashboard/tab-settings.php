@@ -49,27 +49,32 @@ $reply_to = get_post_meta($settings_id, '_gb_email_reply_to', true) ?: 'info@the
  */
 $gb_settings_groups = [
     'Payments' => [
-        ['stripe',       '🔑', 'Stripe credentials', 'Mode, keys and webhooks'],
-        ['pricing',      '£',  'Membership pricing', 'What the public site shows'],
-        ['stripe-plans', '🎟', 'Membership plans',   'Products in Stripe'],
-        ['monetisation', '%',  'Tax & fees',         'VAT settings'],
-        ['stripe-tools', '🛒', 'Stripe tools',       'Storefront preview'],
+        ['stripe',       '', 'Mode & switches',  'Live or test, pauses, refunds'],
+        ['stripe-keys',  '', 'Stripe keys',      'Keys and webhooks'],
+        ['monetisation', '', 'Tax & fees',       'VAT settings'],
+        ['stripe-tools', '', 'Stripe tools',     'Storefront preview'],
     ],
-    'Members & cleaners' => [
-        ['membership',   '🔑', 'Customer access',    'Who can browse cleaners'],
-        ['safeguarding', '🛡', 'Safeguarding',       'Booking rules'],
-        ['agreement',    '▤',  'Cleaner agreement',  'Terms and signature'],
+    'Memberships' => [
+        ['membership',   '', 'Customer access',  'Who can browse cleaners'],
+        ['pricing',      '', 'Pricing',          'What the public site shows'],
+        ['stripe-plans', '', 'Plans in Stripe',  'Products in Stripe'],
     ],
-    'Site & content' => [
-        ['social',       '↗',  'Contact & social',   'Public details'],
-        ['cookies',      '🍪', 'Cookies & consent',  'Banner wording'],
-        ['documents',    '▦',  'Documents',          'Downloadable PDFs'],
-        ['email',        '✉',  'Email & delivery',   'Brevo and sender'],
-        ['email-log',    '▤',  'Email log',          'Recipients, delivery and failures'],
+    'Cleaners' => [
+        ['safeguarding', '', 'Safeguarding',     'Booking rules'],
+        ['agreement',    '', 'Cleaner agreement', 'Terms and signature'],
+        ['documents',    '', 'Documents',        'Downloadable PDFs'],
+    ],
+    'Website' => [
+        ['social',       '', 'Contact & social', 'Public details'],
+        ['cookies',      '', 'Cookies & consent', 'Banner wording'],
+    ],
+    'Email' => [
+        ['email',        '', 'Sending & delivery', 'Brevo and sender'],
+        ['email-log',    '', 'Email log',        'Recipients, delivery and failures'],
     ],
     'Data & account' => [
-        ['retention',    '🗄', 'Data retention',     'How long records are kept'],
-        ['account',      '●',  'Your account',       'Password'],
+        ['retention',    '', 'Data retention',   'How long records are kept'],
+        ['account',      '', 'Your account',     'Password'],
     ],
 ];
 
@@ -102,6 +107,11 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     .gb-settings-summary .is-good::before { background:#16a34a; }
     .gb-settings-summary .is-warn::before { background:#d97706; }
     .gb-settings-tabs { flex-wrap: wrap; }
+    /* Second row: the sections inside the chosen tab, one shown at a time.
+       Same small buttons and dark "on" state as Inbox / Archived. */
+    .gb-settings-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 20px; }
+    .gb-settings-subtabs [hidden] { display: none !important; }
+    .gb-main:not(.gb-tab-overview) .gb-settings-subtabs .gb-btn-small-os.is-active { background: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
     .gb-settings-tabs .gb-settings-tab-count { opacity: .7; font-weight: 600; }
     .gb-settings-content > form { display: flex; flex-direction: column; }
     .gb-settings-content .gb-settings-panel { margin-bottom: 20px; }
@@ -116,7 +126,8 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
 
 <?php ob_start(); ?>
     <div class="gb-settings-summary" aria-label="Settings status">
-            <span class="<?php echo $stripe_mode === 'live' ? 'is-warn' : 'is-good'; ?>">Stripe: <?php echo esc_html($stripe_mode_label); ?></span>
+            <?php // Live is where the site should be, so it is the good state; test mode means nobody can really pay. ?>
+            <span class="<?php echo $stripe_mode === 'live' && empty($stripe_missing) ? 'is-good' : 'is-warn'; ?>">Stripe: <?php echo esc_html($stripe_mode_label); ?></span>
             <?php $gb_mail_attention = function_exists('gb_outbox_needs_attention') ? gb_outbox_needs_attention() : ['any' => false]; ?>
             <span class="<?php echo $brevo_enabled && $brevo_key_present && empty($gb_mail_attention['any']) ? 'is-good' : 'is-warn'; ?>">Email: <?php echo !($brevo_enabled && $brevo_key_present) ? 'Needs setup' : (empty($gb_mail_attention['any']) ? 'Healthy' : 'Needs a look'); ?></span>
             <span class="<?php echo empty($stripe_missing) ? 'is-good' : 'is-warn'; ?>">Stripe keys: <?php echo empty($stripe_missing) ? 'Complete' : 'Action needed'; ?></span>
@@ -130,6 +141,13 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     <div class="gb-filter-bar gb-settings-tabs" role="tablist" aria-label="Settings sections">
         <?php foreach ($gb_settings_tabs as $gb_tab_slug => $gb_tab): ?>
             <button type="button" class="btn-os" role="tab" data-settings-group="<?php echo esc_attr($gb_tab_slug); ?>" data-settings-sections="<?php echo esc_attr(implode(' ', $gb_tab['sections'])); ?>"><?php echo esc_html($gb_tab['label']); ?></button>
+        <?php endforeach; ?>
+    </div>
+    <div class="gb-settings-subtabs" aria-label="Sections">
+        <?php foreach ($gb_settings_groups as $gb_group_label => $gb_group_items): ?>
+            <?php foreach ($gb_group_items as $gb_item): ?>
+                <a href="#<?php echo esc_attr($gb_item[0]); ?>" class="gb-btn-small-os" data-settings-sub="<?php echo esc_attr($gb_item[0]); ?>" data-settings-in="<?php echo esc_attr(sanitize_title($gb_group_label)); ?>" title="<?php echo esc_attr($gb_item[3]); ?>"><?php echo esc_html($gb_item[2]); ?></a>
+            <?php endforeach; ?>
         <?php endforeach; ?>
     </div>
 
@@ -656,16 +674,84 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                 <div class="gb-editor-header"><span class="dashicons dashicons-share"></span> Social Media & Notifications</div>
                 <div class="gb-editor-body">
                     <div class="gb-form-row" style="margin-bottom:22px;">
-                        <label class="gb-label">Support Notification Email</label>
-                        <input type="email" name="_gb_support_email" class="gb-input" value="<?php echo esc_attr($support_email); ?>
-                        <label class="gb-label" style="margin-top:16px;">Cleaner recruitment areas</label>
-                        <textarea name="_gb_application_areas" class="gb-input" rows="3"><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
-                        <p style="font-size:12px; color:#64748b;">One area per line. New cleaners must select where they will provide cleaning. Existing applicants still need a location review.</p>
-                        <label class="gb-label" style="margin-top:16px;">New cleaner application alerts</label>
-                        <input type="email" name="_gb_application_alert_email" class="gb-input" value="<?php echo esc_attr(get_post_meta($settings_id, '_gb_application_alert_email', true)); ?>" placeholder="<?php echo esc_attr($support_email); ?>">
-                        <p style="font-size:12px; color:#64748b;">Receives an email when a cleaner creates an application. Leave blank to use the support email above.</p>
-" placeholder="info@thegreenbroom.co.uk">
+                        <label class="gb-label" for="gb-support-email">Support notification email</label>
+                        <input type="email" id="gb-support-email" name="_gb_support_email" class="gb-input" value="<?php echo esc_attr($support_email); ?>" placeholder="info@thegreenbroom.co.uk">
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">New contact &amp; support messages are emailed here.</p>
+                    </div>
+                    <div class="gb-form-row" style="margin-bottom:22px;">
+                        <label class="gb-label" for="gb-application-alert-email">New cleaner application alerts</label>
+                        <input type="email" id="gb-application-alert-email" name="_gb_application_alert_email" class="gb-input" value="<?php echo esc_attr(get_post_meta($settings_id, '_gb_application_alert_email', true)); ?>" placeholder="<?php echo esc_attr($support_email); ?>">
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Emailed when a cleaner starts an application. Leave blank to use the support email above.</p>
+                    </div>
+                    <div class="gb-form-row" style="margin-bottom:22px;">
+                        <label class="gb-label" for="gb-area-new">Cleaner recruitment areas</label>
+                        <?php
+                        /*
+                         * Each area is a tag: these are the choices in the
+                         * "Where will you provide cleaning?" drop-down on the
+                         * sign-up form. The hidden box underneath is what is
+                         * saved (one area per line); without JavaScript it
+                         * simply shows as that box instead.
+                         */
+                        ?>
+                        <div class="gb-area-tags" data-gb-area-tags hidden>
+                            <div class="gb-area-tag-list" data-gb-area-list aria-live="polite"></div>
+                            <div style="display:flex; gap:8px; margin-top:10px; max-width:420px;">
+                                <input type="text" id="gb-area-new" class="gb-input" placeholder="Add an area, e.g. St Helens" data-gb-area-new autocomplete="off">
+                                <button type="button" class="gb-btn-small-os" data-gb-area-add>Add</button>
+                            </div>
+                        </div>
+                        <textarea id="gb-application-areas" name="_gb_application_areas" class="gb-input" rows="5" style="resize:vertical; line-height:1.6;" data-gb-area-source><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">These are the areas new cleaners can choose when they sign up. Anyone outside them is paused until you add their area. Press <strong>Update Settings</strong> to save.</p>
+                        <style>
+                            .gb-area-tag-list { display:flex; flex-wrap:wrap; gap:8px; }
+                            .gb-area-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 6px 6px 12px; border-radius:999px; background:#dcfce7; color:#166534; font-size:13px; font-weight:700; }
+                            .gb-area-tag button { width:22px; height:22px; border:0; border-radius:50%; background:transparent; color:#166534; font-size:16px; line-height:1; cursor:pointer; }
+                            .gb-area-tag button:hover, .gb-area-tag button:focus-visible { background:#bbf7d0; }
+                            .gb-area-empty { color:#94a3b8; font-size:13px; }
+                        </style>
+                        <script>
+                        (function () {
+                            var wrap = document.querySelector('[data-gb-area-tags]');
+                            var source = document.querySelector('[data-gb-area-source]');
+                            if (!wrap || !source) { return; }
+                            var list = wrap.querySelector('[data-gb-area-list]');
+                            var input = wrap.querySelector('[data-gb-area-new]');
+                            function areas() { return source.value.split('\n').map(function (a) { return a.trim(); }).filter(Boolean); }
+                            function save(next) { source.value = next.join('\n'); draw(); }
+                            function draw() {
+                                list.innerHTML = '';
+                                var all = areas();
+                                if (!all.length) { list.innerHTML = '<span class="gb-area-empty">No areas yet. Cleaners will not be able to sign up until you add one.</span>'; }
+                                all.forEach(function (area, i) {
+                                    var tag = document.createElement('span');
+                                    tag.className = 'gb-area-tag';
+                                    tag.textContent = area;
+                                    var x = document.createElement('button');
+                                    x.type = 'button';
+                                    x.setAttribute('aria-label', 'Remove ' + area);
+                                    x.textContent = '\u00d7';
+                                    x.addEventListener('click', function () { var n = areas(); n.splice(i, 1); save(n); });
+                                    tag.appendChild(x);
+                                    list.appendChild(tag);
+                                });
+                            }
+                            function add() {
+                                var v = input.value.trim().replace(/\s+/g, ' ');
+                                if (!v) { return; }
+                                var all = areas();
+                                if (!all.some(function (a) { return a.toLowerCase() === v.toLowerCase(); })) { all.push(v); }
+                                input.value = '';
+                                save(all);
+                                input.focus();
+                            }
+                            wrap.querySelector('[data-gb-area-add]').addEventListener('click', add);
+                            input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+                            source.hidden = true; source.style.display = 'none';
+                            wrap.hidden = false;
+                            draw();
+                        })();
+                        </script>
                     </div>
                     <div class="gb-form-row" style="margin-bottom:22px;">
                         <label class="gb-label">Customer Support Phone</label>
@@ -1010,7 +1096,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
             </div>
 
             <div id="stripe" class="gb-editor-section gb-settings-panel">
-                <div class="gb-editor-header"><span class="dashicons dashicons-shield"></span> Stripe Credentials</div>
+                <div class="gb-editor-header"><span class="dashicons dashicons-shield"></span> Payment Mode &amp; Switches</div>
                 <div class="gb-editor-body">
                     <?php
                     /*
@@ -1061,8 +1147,12 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <?php endforeach; ?>
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Changes take effect when you press <strong>Update Settings</strong>.</p>
                     </div>
-                    <hr style="border:none; border-top:1px solid #e2e8f0; margin:22px 0;">
+                </div>
+            </div>
 
+            <div id="stripe-keys" class="gb-editor-section gb-settings-panel">
+                <div class="gb-editor-header"><span class="dashicons dashicons-admin-network"></span> Stripe Keys</div>
+                <div class="gb-editor-body">
                     <?php if (!empty($stripe_missing)): ?>
                         <div style="margin:0 0 14px; padding:10px 12px; border:1px solid #fecaca; border-radius:8px; background:#fef2f2; color:#991b1b; font-size:13px;">
                             Stripe setup incomplete for current mode. Fill in: <?php echo esc_html(implode(', ', $stripe_missing)); ?>.
@@ -1381,52 +1471,53 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     var sectionInput = shell.querySelector('input[name="_gb_settings_section"]');
     var defaultSection = <?php echo wp_json_encode($active_settings_section); ?>;
 
+    var subs = Array.prototype.slice.call(shell.querySelectorAll('[data-settings-sub]'));
+
     function sectionsOf(tab) { return tab.getAttribute('data-settings-sections').split(' '); }
     function tabFor(section) {
         return tabs.find(function (tab) { return sectionsOf(tab).indexOf(section) !== -1; }) || tabs[0];
     }
 
-    // Show one group's sections, in the order the group lists them. A
-    // section asked for by link is scrolled to; a tab click starts at the top.
-    function activate(tab, section, updateUrl) {
-        var wanted = sectionsOf(tab);
-        panels.forEach(function (panel) {
-            var at = wanted.indexOf(panel.id);
-            panel.classList.toggle('is-active', at !== -1);
-            panel.style.order = at === -1 ? '' : String(at);
-        });
+    // One section on screen at a time: the tab picks the group, the second
+    // row picks the section within it.
+    function activate(section, updateUrl) {
+        var tab = tabFor(section);
+        var group = tab.getAttribute('data-settings-group');
+        if (sectionsOf(tab).indexOf(section) === -1) { section = sectionsOf(tab)[0]; }
+        panels.forEach(function (panel) { panel.classList.toggle('is-active', panel.id === section); });
         tabs.forEach(function (t) {
             var on = t === tab;
             t.classList.toggle('active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        var first = section && wanted.indexOf(section) !== -1 ? section : wanted[0];
-        if (sectionInput) { sectionInput.value = first; }
+        subs.forEach(function (link) {
+            link.hidden = link.getAttribute('data-settings-in') !== group;
+            var on = link.getAttribute('data-settings-sub') === section;
+            link.classList.toggle('is-active', on);
+            if (on) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+        });
+        if (sectionInput) { sectionInput.value = section; }
         if (updateUrl) {
-            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(first));
-        }
-        if (section && section !== wanted[0]) {
-            var target = document.getElementById(section);
-            if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(section));
         }
     }
 
     tabs.forEach(function (tab) {
-        tab.addEventListener('click', function () { activate(tab, null, true); });
+        tab.addEventListener('click', function () { activate(sectionsOf(tab)[0], true); });
     });
 
-    // Links inside a panel that point at another section (#email, #stripe...).
+    // The second row, and any link in a panel that points at another
+    // section (#email, #stripe-keys...).
     document.addEventListener('click', function (event) {
         var link = event.target.closest && event.target.closest('a[href^="#"]');
         if (!link) return;
         var id = link.getAttribute('href').slice(1);
         if (!panels.some(function (p) { return p.id === id; })) return;
         event.preventDefault();
-        activate(tabFor(id), id, true);
+        activate(id, true);
     });
 
-    var wanted = window.location.hash ? window.location.hash.slice(1) : defaultSection;
-    activate(tabFor(wanted), wanted, false);
+    activate(window.location.hash ? window.location.hash.slice(1) : defaultSection, false);
 })();
 </script>
 
