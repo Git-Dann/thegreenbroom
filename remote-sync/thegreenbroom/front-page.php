@@ -230,6 +230,7 @@ $split_image = $gb_image_source( $split_img, 'large', 600, 900 );
             </div>
         </div>
     </section>
+    <?php get_template_part('template-parts/service-discovery', null, ['recruiting'=>false]); ?>
 
     <?php if ($trust_text !== ''): ?>
     <div class="gb-trust-bar"><span class="gb-trust-text"><?php echo esc_html($trust_text); ?></span></div>

@@ -123,6 +123,7 @@ $cta_link  = get_post_meta(get_the_ID(), '_gb_join_cta_link', true)  ?: '/regist
             </div>
         </div>
     </section>
+    <?php get_template_part('template-parts/service-discovery', null, ['recruiting'=>true]); ?>
 
     <?php if($trust_banner): ?>
     <div class="gb-trust-bar"><span class="gb-trust-text"><?php echo esc_html($trust_banner); ?></span></div>

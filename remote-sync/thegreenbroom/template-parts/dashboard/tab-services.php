@@ -211,7 +211,7 @@ $connected_cleaners = get_posts([
     <div class="gb-services-toolbar">
         <div>
             <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;">Service Configuration</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Your services are your product catalog. Add, hide, and sync products here.</p>
+            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Add, edit or remove services here. Live services appear on the homepage, cleaner sign-up page and service filters. Hide a service to remove it from those places.</p>
             <div class="gb-services-summary" aria-label="Service catalog summary">
                 <span><strong><?php echo esc_html($service_live_total); ?></strong> live</span>
                 <span><strong><?php echo esc_html($service_total - $service_live_total); ?></strong> hidden</span>
