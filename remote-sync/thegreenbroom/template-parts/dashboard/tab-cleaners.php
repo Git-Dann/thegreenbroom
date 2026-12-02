@@ -61,6 +61,8 @@
 
     /* Keep profile fields roomy and verification controls together. */
     .gb-profile-editor { container-type: inline-size; }
+    /* Tabs on a cleaner's page: the grid's display would otherwise beat [hidden]. */
+    .gb-profile-editor [data-gb-panel][hidden] { display: none !important; }
     .gb-profile-editor .gb-os-grid { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
     .gb-profile-editor .gb-os-main, .gb-profile-editor .gb-os-sidebar { min-width: 0; }
     .gb-profile-editor .gb-os-input { box-sizing: border-box; max-width: 100%; }

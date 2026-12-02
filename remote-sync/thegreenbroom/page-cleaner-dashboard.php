@@ -116,6 +116,8 @@ $is_verified  = function_exists('gb_cleaner_is_fully_verified')
 $listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false];
 $sub_label = $listing_state['label'];
 $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
+// Outside the areas we cover: nothing is being reviewed, so say paused.
+$gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && gb_cleaner_pilot_paused($cleaner_id);
 ?>
 
 <div class="gb-page-wrapper" style="padding-top:0;">
@@ -123,17 +125,19 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
     <div class="gb-hero-sm">
         <div class="gb-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
             <div style="text-align:left;">
-                <div style="display:flex; align-items:center; gap:12px;">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
                     <h1 style="margin:0;">Hello, <?php echo esc_html($first_name); ?>!</h1>
                     <span class="gb-badge <?php echo $sub_class; ?>" style="margin-top:5px;"><?php echo $sub_label; ?></span>
+                    <?php if (!$is_live): ?>
+                        <?php // Sits beside the subscription pill so the two read as one status line. ?>
+                        <span class="gb-badge gb-badge-warning" style="margin-top:5px;"><?php echo $gb_pilot_paused ? 'Paused' : ($profile_status === 'pending' ? 'In review' : 'Setup incomplete'); ?></span>
+                    <?php endif; ?>
                 </div>
                 <p>Here is what's happening with your business today.</p>
             </div>
             <?php if($is_live): ?>
                 <?php // Live means the profile exists and is bookable; the badge is separate. ?>
                 <a href="<?php echo esc_url($profile_link); ?>" target="_blank" class="gb-btn gb-btn-secondary">View Public Profile ↗</a>
-            <?php else: ?>
-                <span class="gb-badge gb-badge-warning"><?php echo $profile_status === 'pending' ? 'In review' : 'Setup incomplete'; ?></span>
             <?php endif; ?>
         </div>
     </div>
@@ -153,7 +157,6 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
      * the internal reason - "Stripe onboarding incomplete" is our vocabulary,
      * not theirs.
      */
-    $gb_pilot_paused = gb_cleaner_pilot_paused($cleaner_id);
     $gb_block = function_exists('gb_cleaner_booking_block_reason')
         ? gb_cleaner_booking_block_reason($cleaner_id)
         : true;
@@ -278,6 +281,8 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                         <span class="gb-badge gb-badge-success">Verified</span>
                     <?php elseif($is_live): ?>
                         <span class="gb-badge" style="background:#fffbeb; color:#92400e; border:1px solid #fde68a;">Checks due</span>
+                    <?php elseif ($gb_pilot_paused): ?>
+                        <span class="gb-badge gb-badge-warning">Paused</span>
                     <?php elseif ($profile_status === 'pending'): ?>
                         <span class="gb-badge gb-badge-warning">In review</span>
                     <?php else: ?>
