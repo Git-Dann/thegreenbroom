@@ -21,8 +21,24 @@ add_action('gb_retry_application_alert', 'gb_notify_application_started', 10, 2)
 /** Recruitment areas can be maintained alongside the notification settings. */
 function gb_application_areas() {
     $raw = trim((string)get_post_meta((int)get_option('page_on_front'), '_gb_application_areas', true));
-    return $raw === '' ? ['Merseyside', 'West Lancashire'] : array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $raw))));
+    return $raw === '' ? ['Merseyside', 'West Lancashire', 'Wirral', 'Ellesmere Port'] : array_values(array_filter(array_map(function($area) { return preg_replace_callback('/(^|[\s-])(\p{Ll})/u', function($m) { return $m[1] . (function_exists('mb_strtoupper') ? mb_strtoupper($m[2], 'UTF-8') : strtoupper($m[2])); }, trim($area)); }, preg_split('/\r?\n/', $raw))));
 }
 function gb_application_area_allowed($area) {
     return in_array($area, gb_application_areas(), true);
 }
+
+/** Explicit area expansion, applied once so later manager removals are respected. */
+function gb_expand_recruitment_areas_20261202() {
+    if (get_option('gb_recruitment_wirral_ellesmere_added')) { return; }
+    $id = (int)get_option('page_on_front');
+    $raw = trim((string)get_post_meta($id, '_gb_application_areas', true));
+    if ($id && $raw !== '') {
+        $areas = gb_application_areas();
+        foreach (['Wirral', 'Ellesmere Port'] as $area) {
+            if (!in_array(strtolower($area), array_map('strtolower', $areas), true)) { $areas[] = $area; }
+        }
+        update_post_meta($id, '_gb_application_areas', implode("\n", $areas));
+    }
+    update_option('gb_recruitment_wirral_ellesmere_added', 1, false);
+}
+add_action('init', 'gb_expand_recruitment_areas_20261202', 20);

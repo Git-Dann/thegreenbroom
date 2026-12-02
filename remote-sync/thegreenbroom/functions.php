@@ -1743,6 +1743,7 @@ function gb_load_assets() {
     }
 
     // 1. Load Main Styles with file-based cache busting.
+    wp_enqueue_script('gb-field-capitalisation', get_template_directory_uri() . '/field-capitalisation.js', [], filemtime(get_template_directory() . '/field-capitalisation.js'), true);
     wp_enqueue_style( 'gb-main-style', get_stylesheet_uri(), array(), $style_version );
     
     // 2. Dashboard icons are not needed by public visitors.
