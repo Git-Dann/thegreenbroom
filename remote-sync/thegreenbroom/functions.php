@@ -2810,3 +2810,5 @@ function gb_run_one_time_migrations() {
     update_option( 'gb_migration_version', GB_MIGRATION_VERSION );
 }
 add_action( 'init', 'gb_run_one_time_migrations', 9 );
+
+require_once get_template_directory() . '/inc/catalogue-update.php';
