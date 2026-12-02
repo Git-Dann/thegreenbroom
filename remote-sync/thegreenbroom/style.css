@@ -1155,7 +1155,9 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
 .gb-edit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
 
 /* Forms. */
-.gb-label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+/* #64748b, not #94a3b8: small capitals in the lighter grey failed the
+   contrast check on every form (2.6:1 against the 4.5:1 needed). */
+.gb-label { display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
 .gb-link-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 
 /* Filter and search bars. */

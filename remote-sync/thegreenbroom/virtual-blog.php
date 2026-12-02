@@ -84,6 +84,8 @@ get_header();
                             <?php the_post_thumbnail( 'medium_large', array(
                                 'alt'     => '',
                                 'loading' => $gb_card_n <= 3 ? 'eager' : 'lazy',
+                                // The first picture is the largest thing on the page on a phone.
+                                'fetchpriority' => $gb_card_n === 1 ? 'high' : 'auto',
                                 'sizes'   => '(max-width: 720px) 100vw, 360px',
                             ) ); ?>
                         <?php endif; ?>
