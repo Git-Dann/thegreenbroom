@@ -40,6 +40,9 @@ function gb_onboarding_stage($cleaner_id) {
         $stage = ['label'=>'4 · Approved', 'tone'=>'active', 'detail'=>'Professional checks approved. Listing subscription is shown separately.'];
     } elseif ($status === 'publish') {
         $stage = ['label'=>'Live · checks due', 'tone'=>'trial', 'detail'=>'Existing live profile; outstanding checks: ' . implode(', ', $gaps)];
+    } elseif (function_exists('gb_cleaner_pilot_paused') && gb_cleaner_pilot_paused($cleaner_id)) {
+        // Outside the areas we cover: setup is paused, so nothing is in review.
+        $stage = ['label'=>'Paused · outside our areas', 'tone'=>'trial', 'detail'=>'Outside the areas we cover, so their setup is paused and they see the "rolling out gradually" message. Allow them from Area on their profile if you want to take them on.'];
     } elseif ($verified === '0' && gb_is_email_verification_enabled()) {
         $expires = (int)get_user_meta($uid, 'gb_email_verification_expires', true);
         $stage = ['label'=>'1 · Verify email', 'tone'=>'trial', 'detail'=>$expires && $expires < time() ? 'Email not verified. The link has expired; the cleaner can log in and request a fresh one.' : 'Waiting for email verification.'];

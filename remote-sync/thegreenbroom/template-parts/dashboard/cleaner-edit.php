@@ -111,433 +111,475 @@ if (!$pid) {
     $gb_next = ['todo', 'Ready to go live', 'All three checks are ticked. Change the status at the top to "Live" and press Save.'];
 }
 
-$gb_chip = static function ($label, $value, $tone, $tab) {
-    printf(
-        '<button type="button" class="gb-cp-chip is-%s" data-gb-tab="%s"><span>%s</span><strong>%s</strong></button>',
-        esc_attr($tone), esc_attr($tab), esc_html($label), esc_html($value)
-    );
+
+// Locations are typed by applicants, sometimes all in lower case.
+$gb_nice = static function ($text) {
+    $text = trim((string) $text);
+    return $text !== '' && $text === strtolower($text) ? ucwords($text) : $text;
+};
+$gb_area_label = $gb_area === 'outside' ? 'Outside our areas' : ($gb_area !== '' ? $gb_area : ($loc ? $gb_nice($loc) : 'Not given'));
+
+/*
+ * One status row: label on the left, the same pills the cleaners list uses on
+ * the right. ok = green, todo = amber, off = grey.
+ */
+$gb_status_row = static function ($label, $value, $tone, $tab = '') {
+    $class = $tone === 'ok' ? 'pill-active' : 'pill-trial';
+    $style = $tone === 'off' ? ' style="background:#f1f5f9; color:#64748b;"' : '';
+    ?>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #f1f5f9;">
+        <?php if ($tab !== ''): ?>
+            <a href="#<?php echo esc_attr($tab); ?>" data-gb-tab="<?php echo esc_attr($tab); ?>" style="font-size:13px; color:#475569; text-decoration:none;"><?php echo esc_html($label); ?></a>
+        <?php else: ?>
+            <span style="font-size:13px; color:#475569;"><?php echo esc_html($label); ?></span>
+        <?php endif; ?>
+        <span class="<?php echo esc_attr($class); ?>"<?php echo $style; ?>><?php echo esc_html($value); ?></span>
+    </div>
+    <?php
 };
 ?>
-<form method="post" class="gb-profile-editor gb-cp" id="gb-cleaner-form" data-cleaner="<?php echo (int) $pid; ?>">
+<form method="post" class="gb-profile-editor" id="gb-cleaner-form" data-cleaner="<?php echo (int) $pid; ?>">
     <input type="hidden" name="post_id" value="<?php echo (int) $pid; ?>">
     <input type="hidden" name="gb_save_action" value="save_cleaner">
     <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
 
-    <div class="gb-cp-bar">
-        <div class="gb-cp-who">
-            <a href="?tab=cleaners" class="gb-cp-back">&larr; All cleaners</a>
-            <div class="gb-cp-id">
-                <?php if ($image_url): ?>
-                    <img src="<?php echo esc_url($image_url); ?>" alt="" class="gb-cp-avatar">
-                <?php else: ?>
-                    <span class="gb-cp-avatar gb-cp-avatar-empty" aria-hidden="true"><?php echo esc_html(strtoupper(substr((string) $post->post_title, 0, 1)) ?: '?'); ?></span>
-                <?php endif; ?>
-                <div>
-                    <h1><?php echo esc_html($post->post_title ?: 'New cleaner'); ?></h1>
-                    <div class="gb-cp-contact">
-                        <span class="gb-cp-status is-<?php echo esc_attr($gb_status); ?>"><?php echo esc_html($gb_status_labels[$gb_status]); ?></span>
-                        <?php if ($gb_applicant): ?>
-                            <a href="<?php echo esc_url('mailto:' . $gb_applicant->user_email); ?>"><?php echo esc_html($gb_applicant->user_email); ?></a>
-                        <?php endif; ?>
-                        <?php if ($v_phone): ?>
-                            <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $v_phone)); ?>"><?php echo esc_html($v_phone); ?></a>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="gb-cp-save">
-            <label class="screen-reader-text" for="gb-cp-status">Status</label>
-            <?php // A new or draft profile starts on Pending, never on Live. ?>
-            <select name="post_status" id="gb-cp-status" class="gb-os-input">
-                <option value="pending" <?php selected($gb_status, 'pending'); ?>>Pending approval</option>
-                <option value="draft" <?php selected($gb_status, 'draft'); ?>>Not applied yet</option>
-                <option value="publish" <?php selected($gb_status, 'publish'); ?>>Live (verified)</option>
-            </select>
-            <button type="submit" class="gb-cp-btn">Save</button>
-            <span class="gb-cp-dirty" hidden>Unsaved changes</span>
-        </div>
-    </div>
-
     <?php if (isset($_GET['msg']) && $_GET['msg'] === 'incomplete'): ?>
         <?php $gb_still_missing = function_exists('gb_cleaner_verification_missing') ? gb_cleaner_verification_missing($pid) : []; ?>
-        <div class="gb-cp-alert is-warn">
+        <div class="gb-card" style="margin-bottom:16px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:12px 14px;">
             Saved, but <strong>not made live</strong>: this cleaner cannot go live until everything is on file.
             <?php if (!empty($gb_still_missing)): ?>Still missing: <?php echo esc_html(implode(', ', $gb_still_missing)); ?>.<?php endif; ?>
         </div>
     <?php endif; ?>
     <?php if ($connect_notice === 'error' && $connect_notice_msg !== ''): ?>
-        <div class="gb-cp-alert is-error">Stripe: <?php echo esc_html($connect_notice_msg); ?></div>
+        <div class="gb-card" style="margin-bottom:16px; background:#fef2f2; border-color:#fee2e2; color:#991b1b; padding:12px 14px;">Stripe: <?php echo esc_html($connect_notice_msg); ?></div>
     <?php elseif (in_array($connect_notice, ['returned', 'synced'], true)): ?>
-        <div class="gb-cp-alert is-ok">Stripe <?php echo $connect_notice === 'synced' ? 'status updated.' : 'setup returned successfully.'; ?></div>
+        <div class="gb-card" style="margin-bottom:16px; background:#f0fdf4; border-color:#dcfce7; color:#166534; padding:12px 14px;">Stripe <?php echo $connect_notice === 'synced' ? 'status updated.' : 'setup returned successfully.'; ?></div>
     <?php endif; ?>
     <?php if ($gb_refs_confirm): ?>
-        <div class="gb-cp-alert is-warn">
-            <strong>Please confirm this cleaner's references.</strong> Before 2 December the references box ticked itself when referee names were filled in, so it may not reflect a real check. If you have spoken to both referees, leave it ticked and press Save. If not, untick it and save.
-            <button type="button" class="gb-cp-link" data-gb-tab="verification">Go to references</button>
+        <div class="gb-card" style="margin-bottom:16px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:12px 14px;">
+            <strong>Please confirm this cleaner's references.</strong> Before 2 December the references box ticked itself when referee names were filled in. If you have spoken to both referees, leave it ticked and press Save. If not, untick it and save.
+            <a href="#verification" data-gb-tab="verification" style="color:inherit; font-weight:700;">Go to references</a>
         </div>
     <?php endif; ?>
 
-    <?php if ($pid): ?>
-        <div class="gb-cp-chips" aria-label="Summary">
-            <?php
-            $gb_chip('Stage', $gb_stage['label'], 'info', 'overview');
-            $gb_chip('Area', $gb_area_paused ? $gb_area_label . ' (paused)' : $gb_area_label, $gb_area_paused ? 'warn' : 'ok', 'overview');
-            $gb_chip('Photo ID', $gb_checks['id'] ? 'Verified' : ($gb_doc_on_file('doc_id') ? 'To check' : 'Not uploaded'), $gb_checks['id'] ? 'ok' : ($gb_doc_on_file('doc_id') ? 'todo' : 'off'), 'verification');
-            $gb_chip('DBS', $gb_checks['dbs'] ? 'Verified' : ($gb_doc_on_file('doc_dbs') ? 'To check' : 'Not uploaded'), $gb_checks['dbs'] ? 'ok' : ($gb_doc_on_file('doc_dbs') ? 'todo' : 'off'), 'verification');
-            $gb_chip('References', $gb_checks['refs'] ? ($gb_refs_confirm ? 'Please confirm' : 'Verified') : ($gb_has_refs ? 'To contact' : 'Not given'), $gb_checks['refs'] ? ($gb_refs_confirm ? 'todo' : 'ok') : ($gb_has_refs ? 'todo' : 'off'), 'verification');
-            $gb_chip('Terms', $toa_signed ? 'Signed' : 'Not signed', $toa_signed ? 'ok' : 'off', 'overview');
-            $gb_chip('Badge', $gb_badge_shown ? 'Shown' : 'Hidden', $gb_badge_shown ? 'ok' : 'off', 'verification');
-            $gb_chip('Payouts', $connect_status_label, $stripe_connect_status === 'active' ? 'ok' : 'off', 'billing');
-            $gb_chip('Listing', ['trial' => 'Free trial', 'active' => 'Paying', 'cancelled' => 'Cancelled'][$sub_st] ?? ucfirst($sub_st), $sub_st === 'cancelled' ? 'warn' : 'ok', 'billing');
-            ?>
+    <div class="gb-edit-header" style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:24px;">
+        <div>
+            <a href="?tab=cleaners" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:12px;">&larr; BACK TO PROFESSIONALS</a>
+            <h1 class="gb-title" style="margin:8px 0 0; font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.8px;"><?php echo esc_html($post->post_title ?: 'New cleaner'); ?></h1>
+            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">
+                <?php if ($gb_applicant): ?><a href="<?php echo esc_url('mailto:' . $gb_applicant->user_email); ?>" style="color:#2e7d32;"><?php echo esc_html($gb_applicant->user_email); ?></a><?php endif; ?>
+                <?php if ($v_phone): ?> &middot; <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $v_phone)); ?>" style="color:#2e7d32;"><?php echo esc_html($v_phone); ?></a><?php endif; ?>
+                <?php if (!$gb_applicant && !$v_phone): ?>Add the cleaner's details below.<?php endif; ?>
+            </p>
         </div>
-    <?php endif; ?>
+        <div style="display:flex; gap:12px;">
+            <?php // A new or draft profile starts on Pending, never on Live. ?>
+            <select name="post_status" class="gb-os-input" style="width:170px;" aria-label="Status">
+                <option value="pending" <?php selected($gb_status, 'pending'); ?>>Pending Approval</option>
+                <option value="draft" <?php selected($gb_status, 'draft'); ?>>Draft (not applied)</option>
+                <option value="publish" <?php selected($gb_status, 'publish'); ?>>Verified (Live)</option>
+            </select>
+            <button type="submit" class="gb-header-btn" style="background:#2e7d32; color:#fff; border:none; padding:0 24px; height:42px; border-radius:8px; font-weight:700; cursor:pointer;">Save Changes</button>
+        </div>
+    </div>
 
-    <nav class="gb-cp-tabs" role="tablist" aria-label="Cleaner sections">
-        <button type="button" role="tab" data-gb-tab="overview" id="gb-cp-tab-overview" aria-controls="gb-cp-overview">Overview</button>
-        <button type="button" role="tab" data-gb-tab="verification" id="gb-cp-tab-verification" aria-controls="gb-cp-verification">
-            Verification<?php if ($pid && $gb_outstanding): ?> <span class="gb-cp-count"><?php echo (int) $gb_outstanding; ?></span><?php endif; ?>
-        </button>
-        <button type="button" role="tab" data-gb-tab="profile" id="gb-cp-tab-profile" aria-controls="gb-cp-profile">Profile</button>
-        <button type="button" role="tab" data-gb-tab="billing" id="gb-cp-tab-billing" aria-controls="gb-cp-billing">Billing &amp; payouts</button>
-    </nav>
+    <div class="gb-filter-bar" role="tablist" aria-label="Cleaner sections">
+        <button type="button" class="btn-os" role="tab" data-gb-tab="overview">Overview</button>
+        <button type="button" class="btn-os" role="tab" data-gb-tab="verification">Verification<?php echo ($pid && $gb_outstanding) ? ' (' . (int) $gb_outstanding . ' to do)' : ''; ?></button>
+        <button type="button" class="btn-os" role="tab" data-gb-tab="profile">Profile</button>
+        <button type="button" class="btn-os" role="tab" data-gb-tab="billing">Billing &amp; Payouts</button>
+    </div>
 
     <!-- OVERVIEW -->
-    <section class="gb-cp-panel" id="gb-cp-overview" role="tabpanel" aria-labelledby="gb-cp-tab-overview" data-gb-panel="overview">
-        <div class="gb-cp-next is-<?php echo esc_attr($gb_next[0]); ?>">
-            <span class="gb-cp-next-kicker">What to do next</span>
-            <strong><?php echo esc_html($gb_next[1]); ?></strong>
-            <p><?php echo esc_html($gb_next[2]); ?></p>
-        </div>
-
-        <div class="gb-cp-grid">
+    <div class="gb-os-grid" data-gb-panel="overview" role="tabpanel">
+        <div class="gb-os-main">
             <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Area</div></div></div>
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-flag"></span> What to do next</div></div></div>
                 <div class="gb-os-body">
-                    <dl class="gb-cp-dl">
-                        <dt>Chose at sign-up</dt><dd><?php echo esc_html($gb_area === 'outside' ? 'Outside our areas' : ($gb_area ?: 'Not asked (signed up before 2 December)')); ?></dd>
-                        <dt>Location on profile</dt><dd><?php echo esc_html($loc ?: 'Not given'); ?></dd>
-                        <dt>Areas we cover</dt><dd><?php echo esc_html(implode(', ', $gb_area_list)); ?></dd>
-                        <dt>Setup</dt><dd><strong style="color:<?php echo $gb_area_paused ? '#b45309' : '#166534'; ?>;"><?php echo $gb_area_paused ? 'Paused: outside the pilot' : 'Allowed'; ?></strong></dd>
+                    <div style="font-size:15px; font-weight:700; color:#0f172a;"><?php echo esc_html($gb_next[1]); ?></div>
+                    <p style="margin:6px 0 0; font-size:13px; color:#475569; line-height:1.6;"><?php echo esc_html($gb_next[2]); ?></p>
+                </div>
+            </div>
+
+            <div class="gb-os-card">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-location"></span> Area</div></div></div>
+                <div class="gb-os-body">
+                    <dl style="display:grid; grid-template-columns:150px minmax(0,1fr); gap:8px; margin:0; font-size:13px;">
+                        <dt style="color:#64748b;">Chose at sign-up</dt><dd style="margin:0;"><?php echo esc_html($gb_area === 'outside' ? 'Outside our areas' : ($gb_area ?: 'Not asked (signed up before 2 December)')); ?></dd>
+                        <dt style="color:#64748b;">Location on profile</dt><dd style="margin:0;"><?php echo esc_html($loc ? $gb_nice($loc) : 'Not given'); ?></dd>
+                        <dt style="color:#64748b;">Areas we cover</dt><dd style="margin:0;"><?php echo esc_html(implode(', ', $gb_area_list)); ?></dd>
                     </dl>
                     <?php if ($pid && function_exists('gb_cleaner_pilot_paused')): ?>
-                        <label class="gb-os-label" for="gb-pilot-status" style="margin-top:14px;">Area decision</label>
-                        <select id="gb-pilot-status" name="_gb_pilot_area_status" class="gb-os-input">
-                            <?php foreach (['' => 'Decide from their area (automatic)', 'allowed' => 'Area confirmed, allow setup', 'outside' => 'Outside the pilot, pause setup'] as $gb_v => $gb_l): ?>
-                                <option value="<?php echo esc_attr($gb_v); ?>" <?php selected($gb_pilot_state, $gb_v); ?>><?php echo esc_html($gb_l); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <p class="gb-cp-hint">Live cleaners are never paused automatically. Areas we cover are set in Settings.</p>
+                        <div style="margin-top:15px;">
+                            <label class="gb-os-label" for="gb-pilot-status">Area decision</label>
+                            <select id="gb-pilot-status" name="_gb_pilot_area_status" class="gb-os-input">
+                                <?php foreach (['' => 'Decide from their area (automatic)', 'allowed' => 'Area confirmed, allow setup', 'outside' => 'Outside the pilot, pause setup'] as $gb_v => $gb_l): ?>
+                                    <option value="<?php echo esc_attr($gb_v); ?>" <?php selected($gb_pilot_state, $gb_v); ?>><?php echo esc_html($gb_l); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8;">Live cleaners are never paused automatically. The areas we cover are set in Settings.</p>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($pid) { include get_template_directory() . '/template-parts/dashboard/cleaner-onboarding.php'; } ?>
+        </div>
+
+        <div class="gb-os-sidebar">
+            <?php if ($pid): ?>
+                <div class="gb-os-card" style="border-top: 3px solid #10b981;">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Status</div></div></div>
+                    <div class="gb-os-body" style="padding-top:8px; padding-bottom:8px;">
+                        <?php
+                        $gb_status_row('Stage', $gb_stage['label'], (isset($gb_stage['tone']) && $gb_stage['tone'] === 'active') ? 'ok' : 'todo');
+                        $gb_status_row('Area', $gb_area_paused ? 'Paused' : $gb_area_label, $gb_area_paused ? 'todo' : 'ok', 'overview');
+                        $gb_status_row('Photo ID', $gb_checks['id'] ? 'Verified' : ($gb_doc_on_file('doc_id') ? 'To check' : 'Not uploaded'), $gb_checks['id'] ? 'ok' : ($gb_doc_on_file('doc_id') ? 'todo' : 'off'), 'verification');
+                        $gb_status_row('Basic DBS', $gb_checks['dbs'] ? 'Verified' : ($gb_doc_on_file('doc_dbs') ? 'To check' : 'Not uploaded'), $gb_checks['dbs'] ? 'ok' : ($gb_doc_on_file('doc_dbs') ? 'todo' : 'off'), 'verification');
+                        $gb_status_row('References', $gb_checks['refs'] ? ($gb_refs_confirm ? 'Confirm' : 'Verified') : ($gb_has_refs ? 'To contact' : 'Not given'), $gb_checks['refs'] && !$gb_refs_confirm ? 'ok' : ($gb_has_refs ? 'todo' : 'off'), 'verification');
+                        $gb_status_row('Terms', $toa_signed ? 'Signed' : 'Not signed', $toa_signed ? 'ok' : 'off');
+                        $gb_status_row('Verified badge', $gb_badge_shown ? 'Shown' : 'Hidden', $gb_badge_shown ? 'ok' : 'off');
+                        $gb_status_row('Payouts', $connect_status_label, $stripe_connect_status === 'active' ? 'ok' : 'off', 'billing');
+                        $gb_status_row('Listing', ['trial' => 'Free trial', 'active' => 'Active', 'cancelled' => 'Cancelled'][$sub_st] ?? ucfirst($sub_st), $sub_st === 'cancelled' ? 'todo' : 'ok', 'billing');
+                        ?>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <div class="gb-os-card">
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Terms of Association</div></div></div>
                 <div class="gb-os-body">
                     <?php if ($toa_signed): ?>
-                        <div style="font-weight:700; color:#166534;">Signed</div>
-                        <div class="gb-cp-hint" style="margin-top:4px;">
-                            <?php echo esc_html($toa_name); ?><?php echo $toa_title ? ' (' . esc_html($toa_title) . ')' : ''; ?><?php echo $toa_date ? ', ' . esc_html(date_i18n('j M Y', strtotime($toa_date))) : ''; ?>
+                        <div style="font-weight:700; color:#166534;">&#10003; Signed</div>
+                        <div style="font-size:13px; color:#475569; margin-top:4px;">
+                            <?php echo esc_html($toa_name); ?><?php echo $toa_title ? ' (' . esc_html($toa_title) . ')' : ''; ?><?php echo $toa_date ? ' &middot; ' . esc_html(date_i18n('j M Y', strtotime($toa_date))) : ''; ?>
                         </div>
-                        <a href="<?php echo esc_url(add_query_arg('agreement_id', $pid, home_url('/manager-dashboard'))); ?>" target="_blank" rel="noopener" class="gb-btn-small-os" style="margin-top:12px;">Print or download</a>
+                        <a href="<?php echo esc_url(add_query_arg('agreement_id', $pid, home_url('/manager-dashboard'))); ?>" target="_blank" rel="noopener" class="gb-btn-small-os" style="margin-top:12px; justify-content:center;">Print / Download Agreement</a>
                     <?php else: ?>
-                        <div style="color:#b91c1c; font-weight:700;">Not signed yet</div>
-                        <div class="gb-cp-hint" style="margin-top:4px;">The cleaner must sign before they can go live.</div>
+                        <div style="color:#ef4444; font-weight:600; font-size:13px;">Not signed yet</div>
+                        <div style="font-size:12px; color:#94a3b8; margin-top:4px;">The cleaner must sign before they can be verified.</div>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
-
-        <?php if ($pid) { include get_template_directory() . '/template-parts/dashboard/cleaner-onboarding.php'; } ?>
-    </section>
+    </div>
 
     <!-- VERIFICATION -->
-    <section class="gb-cp-panel" id="gb-cp-verification" role="tabpanel" aria-labelledby="gb-cp-tab-verification" data-gb-panel="verification" hidden>
-        <div class="gb-cp-grid">
+    <div class="gb-os-grid" data-gb-panel="verification" role="tabpanel" hidden>
+        <div class="gb-os-main">
             <div class="gb-os-card">
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Green Broom Verified checks</div></div></div>
                 <div class="gb-os-body">
-                    <p class="gb-cp-hint" style="margin:0 0 6px;">
-                        Customers see the Verified badge only when all three are ticked. Tick each one once you have confirmed it yourself.
-                        <?php if (!$gb_all_checks): ?><strong style="color:#b45309;">The badge is hidden for now.</strong><?php endif; ?>
+                    <p style="margin:0 0 14px; font-size:12.5px; color:#64748b;">
+                        The badge shown to customers means all three of these are complete. Tick each one as you confirm it.
+                        <?php if (!$gb_all_checks): ?><strong style="color:#b45309;">The badge is currently hidden on this cleaner&rsquo;s profile and listing because at least one check is outstanding.</strong><?php endif; ?>
                     </p>
                     <?php foreach ([
-                        'id'   => ['_gb_check_id', 'Identity verified', 'Government-issued photo ID checked against the person'],
-                        'dbs'  => ['_gb_check_dbs', 'Basic DBS certificate verified', 'Basic DBS certificate checked; status reviewed from time to time'],
-                        'refs' => ['_gb_check_refs', '2 references verified', 'You have contacted both referees and have their replies on file'],
+                        'id'   => ['_gb_check_id', 'Identity verified', 'Government issued photo ID uploaded, checked and verified'],
+                        'dbs'  => ['_gb_check_dbs', 'Basic DBS certificate verified', 'Basic DBS certificate checked and verified; status periodically reviewed'],
+                        'refs' => ['_gb_check_refs', '2 references verified', 'Two character references supplied, referees contacted and replies on file'],
                     ] as $gb_ck => $gb_cfg): list($gb_meta, $gb_lbl, $gb_note) = $gb_cfg; ?>
-                        <label class="gb-cp-check<?php echo ($gb_ck === 'refs' && $gb_refs_confirm) ? ' is-flagged' : ''; ?>">
+                        <label style="display:flex; gap:11px; align-items:flex-start; padding:11px 0; border-bottom:1px solid #f1f5f9;">
                             <input type="hidden" name="<?php echo esc_attr($gb_meta); ?>" value="0">
-                            <input type="checkbox" name="<?php echo esc_attr($gb_meta); ?>" value="1" <?php checked($gb_checks[$gb_ck]); ?>>
+                            <input type="checkbox" name="<?php echo esc_attr($gb_meta); ?>" value="1" <?php checked($gb_checks[$gb_ck]); ?> style="margin-top:3px;">
                             <span>
-                                <strong><?php echo esc_html($gb_lbl); ?></strong>
-                                <small><?php echo esc_html($gb_note); ?></small>
-                                <?php if ($gb_ck === 'refs' && $gb_refs_confirm): ?><em>Ticked automatically before 2 December. Please confirm.</em><?php endif; ?>
+                                <span style="display:block; font-size:13px; font-weight:700; color:#0f172a;"><?php echo esc_html($gb_lbl); ?></span>
+                                <span style="display:block; font-size:11.5px; color:#64748b; margin-top:2px;"><?php echo esc_html($gb_note); ?></span>
+                                <?php if ($gb_ck === 'refs' && $gb_refs_confirm): ?>
+                                    <span style="display:block; font-size:11.5px; font-weight:700; color:#b45309; margin-top:4px;">Ticked automatically before 2 December. Please confirm.</span>
+                                <?php endif; ?>
                             </span>
                         </label>
                     <?php endforeach; ?>
-                    <p class="gb-cp-hint" style="margin:12px 0 0;">Referee details being filled in does not mean they have been checked.</p>
+                    <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">Reference details being supplied does not mean they have been verified. Only tick references after contacting both referees and recording their replies.</p>
                 </div>
             </div>
 
+            <?php
+            $gb_refs = [];
+            foreach (['1', '2'] as $rn) {
+                $gb_refs[$rn] = [
+                    'name'   => get_post_meta($pid, "_gb_ref{$rn}_name", true),
+                    'addr'   => get_post_meta($pid, "_gb_ref{$rn}_address", true),
+                    'email'  => get_post_meta($pid, "_gb_ref{$rn}_email", true),
+                    'rel'    => get_post_meta($pid, "_gb_ref{$rn}_relationship", true),
+                    // '1' confirmed, '0' not confirmed, '' asked before this question existed.
+                    'notrel' => (string) get_post_meta($pid, "_gb_ref{$rn}_not_relative", true),
+                ];
+            }
+            ?>
             <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Documents</div></div></div>
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Character References</div></div></div>
                 <div class="gb-os-body">
-                    <?php if ($post->post_status === 'publish'): ?>
-                        <p class="gb-cp-hint" style="margin:0;">This cleaner is live, so the ID and DBS files they uploaded have been deleted, as they should be. The audit trail below records what was checked and when.</p>
-                    <?php else: ?>
-                        <?php
-                        // Proof of address is no longer asked for; it is only listed
-                        // when an earlier applicant already uploaded one.
-                        $gb_doc_rows = ['doc_id' => 'Photo ID', 'doc_dbs' => 'Basic DBS certificate'];
-                        if (!empty($verification_docs['doc_address'])) {
-                            $gb_doc_rows['doc_address'] = 'Proof of address (no longer needed)';
-                        }
-                        foreach ($gb_doc_rows as $doc_key => $doc_label):
-                            $doc      = isset($verification_docs[$doc_key]) && is_array($verification_docs[$doc_key]) ? $verification_docs[$doc_key] : [];
-                            $doc_url  = function_exists('gb_get_cleaner_verification_document_url') ? gb_get_cleaner_verification_document_url($pid, $doc_key) : '';
-                            $uploaded = !empty($doc['uploaded_at']) ? date_i18n('j M Y, H:i', strtotime((string) $doc['uploaded_at'])) : '';
-                            $on_file  = !empty($doc['status']) && $doc['status'] === 'available';
-                            ?>
-                            <div class="gb-cp-row">
-                                <div>
-                                    <strong><?php echo esc_html($doc_label); ?></strong>
-                                    <small><?php echo $on_file ? 'Uploaded ' . esc_html($uploaded) : 'Not uploaded yet'; ?></small>
-                                </div>
-                                <?php if ($doc_url !== '' && $on_file): ?>
-                                    <a href="<?php echo esc_url($doc_url); ?>" target="_blank" rel="noopener" class="gb-btn-small-os">View</a>
-                                <?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
-                        <p class="gb-cp-hint" style="margin:10px 0 0;">Kept in private storage and deleted automatically when the cleaner goes live.</p>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <?php
-        $gb_refs = [];
-        foreach (['1', '2'] as $rn) {
-            $gb_refs[$rn] = [
-                'name'   => get_post_meta($pid, "_gb_ref{$rn}_name", true),
-                'addr'   => get_post_meta($pid, "_gb_ref{$rn}_address", true),
-                'email'  => get_post_meta($pid, "_gb_ref{$rn}_email", true),
-                'rel'    => get_post_meta($pid, "_gb_ref{$rn}_relationship", true),
-                // '1' confirmed, '0' not confirmed, '' asked before this question existed.
-                'notrel' => (string) get_post_meta($pid, "_gb_ref{$rn}_not_relative", true),
-            ];
-        }
-        ?>
-        <div class="gb-os-card" id="gb-cp-references">
-            <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">References to contact</div></div></div>
-            <div class="gb-os-body">
-                <p class="gb-cp-hint" style="margin:0 0 12px;">Referees must be contactable and must not be relatives. Contact both before ticking "2 references verified".</p>
-                <div class="gb-cp-grid">
+                    <p style="margin:0; font-size:11.5px; color:#94a3b8;">Referees must be verifiable and must not be relatives. Contact each one before ticking &ldquo;2 references verified&rdquo;.</p>
                     <?php foreach ($gb_refs as $rn => $r): ?>
-                        <div class="gb-cp-ref">
-                            <span class="gb-cp-ref-n">Reference <?php echo esc_html($rn); ?></span>
+                        <div style="padding:12px 0; border-bottom:1px solid #f1f5f9;">
+                            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:700; margin-bottom:6px;">Reference <?php echo esc_html($rn); ?></div>
                             <?php if ($r['name'] || $r['addr'] || $r['email']): ?>
-                                <strong><?php echo esc_html($r['name'] ?: 'Name not given'); ?></strong>
-                                <?php if ($r['email']): ?><a href="<?php echo esc_url('mailto:' . $r['email']); ?>"><?php echo esc_html($r['email']); ?></a><?php endif; ?>
-                                <?php if ($r['addr']): ?><span><?php echo esc_html($r['addr']); ?></span><?php endif; ?>
-                                <span>Knows them as: <?php echo $r['rel'] !== '' ? '<strong>' . esc_html($r['rel']) . '</strong>' : 'not given'; ?></span>
-                                <?php if ($r['notrel'] === '1'): ?>
-                                    <span class="gb-cp-ok">Cleaner confirmed they are not a relative</span>
-                                <?php elseif ($r['notrel'] === '0'): ?>
-                                    <span class="gb-cp-bad">Not confirmed as a non-relative</span>
-                                <?php else: ?>
-                                    <span class="gb-cp-warn">Given before we asked about relatives: check when you contact them</span>
-                                <?php endif; ?>
+                                <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($r['name'] ?: 'Name not given'); ?></div>
+                                <?php if ($r['email']): ?><div style="font-size:13px;"><a href="<?php echo esc_url('mailto:' . $r['email']); ?>" style="color:#2e7d32;"><?php echo esc_html($r['email']); ?></a></div><?php endif; ?>
+                                <?php if ($r['addr']): ?><div style="font-size:13px; color:#475569;"><?php echo esc_html($r['addr']); ?></div><?php endif; ?>
+                                <div style="font-size:13px; color:#475569; margin-top:4px;">How they know them: <?php echo $r['rel'] !== '' ? '<strong style="color:#0f172a;">' . esc_html($r['rel']) . '</strong>' : '<span style="color:#94a3b8;">Not given</span>'; ?></div>
+                                <div style="font-size:12px; margin-top:4px;">
+                                    <?php if ($r['notrel'] === '1'): ?>
+                                        <span style="color:#166534; font-weight:700;">&#10003; Cleaner confirmed this person is not a relative</span>
+                                    <?php elseif ($r['notrel'] === '0'): ?>
+                                        <span style="color:#b91c1c; font-weight:700;">Not confirmed as a non-relative</span>
+                                    <?php else: ?>
+                                        <span style="color:#b45309;">Submitted before we asked about relatives. Check this when you contact them.</span>
+                                    <?php endif; ?>
+                                </div>
                             <?php else: ?>
-                                <span class="gb-cp-bad">Not provided yet</span>
+                                <div style="color:#ef4444; font-size:13px; font-weight:600;">Not provided</div>
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
             </div>
+
+            <?php $gb_audit = ($pid && class_exists('GB_Verification_Log')) ? GB_Verification_Log::get($pid) : []; ?>
+            <div class="gb-os-card">
+                <div class="gb-os-head">
+                    <div class="gb-os-head-content">
+                        <div class="gb-os-title">Verification Audit Trail</div>
+                        <?php if ($gb_audit): ?>
+                            <a class="gb-btn-small-os" href="<?php echo esc_url(wp_nonce_url(add_query_arg(['gb_action' => 'export_verification_log', 'cleaner' => $pid], home_url('/')), 'gb_export_verification_log_' . $pid)); ?>">Download CSV</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="gb-os-body">
+                    <p style="margin:0 0 14px; font-size:12.5px; color:#64748b;">Evidence of the checks carried out, kept after the documents themselves are deleted. No identity data is stored here. Kept for <?php echo esc_html(function_exists('gb_get_audit_retention_years') ? gb_get_audit_retention_years() : 6); ?> years after a profile is taken down.</p>
+                    <?php if (!$gb_audit): ?>
+                        <p style="margin:0; font-size:12.5px; color:#64748b;">Nothing recorded yet. Entries appear as documents are received and checks are ticked.</p>
+                    <?php else: ?>
+                        <details>
+                            <summary style="cursor:pointer; font-size:13px; font-weight:700; color:#0f172a;">Show <?php echo count($gb_audit); ?> <?php echo count($gb_audit) === 1 ? 'entry' : 'entries'; ?></summary>
+                            <div class="gb-table-scroll" style="margin-top:12px;">
+                                <table class="gb-booking-table">
+                                    <thead><tr><th>When</th><th>Event</th><th>Details</th><th>By</th></tr></thead>
+                                    <tbody>
+                                    <?php foreach (array_reverse($gb_audit) as $gb_row): ?>
+                                        <tr>
+                                            <td style="white-space:nowrap; font-size:12px;"><?php echo esc_html(date_i18n('j M Y, H:i', strtotime($gb_row['at']))); ?></td>
+                                            <td style="font-size:12px; font-weight:700; color:#0f172a;"><?php echo esc_html(GB_Verification_Log::describe($gb_row['event'])); ?></td>
+                                            <td style="font-size:11.5px; color:#64748b;">
+                                                <?php foreach ((array) $gb_row['detail'] as $gb_dk => $gb_dv): if ($gb_dv === '') { continue; } ?>
+                                                    <div><?php echo esc_html(ucfirst(str_replace('_', ' ', $gb_dk))); ?>:
+                                                        <?php if ($gb_dk === 'sha256'): ?><code style="font-size:10.5px; word-break:break-all;"><?php echo esc_html($gb_dv); ?></code><?php else: echo esc_html($gb_dv); endif; ?>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </td>
+                                            <td style="font-size:11.5px; color:#64748b;"><?php echo esc_html($gb_row['actor']); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
 
-        <?php $gb_audit = ($pid && class_exists('GB_Verification_Log')) ? GB_Verification_Log::get($pid) : []; ?>
-        <details class="gb-os-card gb-cp-audit">
-            <summary>
-                <span class="gb-os-title">Audit trail</span>
-                <span class="gb-cp-hint"><?php echo $gb_audit ? count($gb_audit) . ' entries: what was checked, by whom and when' : 'Nothing recorded yet'; ?></span>
-            </summary>
-            <div class="gb-os-body">
-                <p class="gb-cp-hint" style="margin:0 0 12px;">
-                    Evidence of the checks, kept after the documents are deleted. Each document is fingerprinted, so a certificate shown again can be matched to the one seen. No identity data is stored.
-                    Kept for <?php echo esc_html(function_exists('gb_get_audit_retention_years') ? gb_get_audit_retention_years() : 6); ?> years after a profile is taken down (Settings, Data retention).
-                    <?php if ($gb_audit): ?>
-                        <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['gb_action' => 'export_verification_log', 'cleaner' => $pid], home_url('/')), 'gb_export_verification_log_' . $pid)); ?>">Download as a spreadsheet (CSV)</a>
+        <div class="gb-os-sidebar">
+            <div class="gb-os-card">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Verification Documents</div></div></div>
+                <div class="gb-os-body">
+                    <?php if ($post->post_status === 'publish'): ?>
+                        <div style="font-size:12px; color:#166534; background:#f0fdf4; border:1px solid #dcfce7; border-radius:8px; padding:12px;">
+                            This cleaner is verified. The ID and DBS documents they uploaded are deleted automatically once approval is granted. The audit trail records what was checked and when.
+                        </div>
+                    <?php else: ?>
+                        <?php
+                        // Proof of address is no longer asked for; it is only listed
+                        // when an earlier applicant already uploaded one.
+                        $gb_doc_rows = ['doc_id' => 'Government ID', 'doc_dbs' => 'DBS Certificate'];
+                        if (!empty($verification_docs['doc_address'])) {
+                            $gb_doc_rows['doc_address'] = 'Proof of Address (no longer required)';
+                        }
+                        foreach ($gb_doc_rows as $doc_key => $doc_label):
+                            $doc      = isset($verification_docs[$doc_key]) && is_array($verification_docs[$doc_key]) ? $verification_docs[$doc_key] : [];
+                            $doc_url  = function_exists('gb_get_cleaner_verification_document_url') ? gb_get_cleaner_verification_document_url($pid, $doc_key) : '';
+                            $uploaded = !empty($doc['uploaded_at']) ? date_i18n('M j, Y g:i a', strtotime((string) $doc['uploaded_at'])) : '';
+                            $on_file  = !empty($doc['status']) && $doc['status'] === 'available';
+                            ?>
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #f1f5f9;">
+                                <div>
+                                    <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($doc_label); ?></div>
+                                    <div style="font-size:11px; color:<?php echo $on_file ? '#64748b' : '#94a3b8'; ?>;"><?php echo $on_file ? 'Uploaded ' . esc_html($uploaded) : 'No document on file yet.'; ?></div>
+                                </div>
+                                <?php if ($doc_url !== '' && $on_file): ?>
+                                    <a href="<?php echo esc_url($doc_url); ?>" target="_blank" rel="noopener" class="gb-btn-small-os" style="justify-content:center; white-space:nowrap;">View</a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                        <div style="font-size:11px; color:#64748b; margin-top:12px;">Kept in private storage, never the public media library, and deleted automatically once the cleaner is verified.</div>
                     <?php endif; ?>
-                </p>
-                <?php if ($gb_audit): ?>
-                    <div class="gb-table-scroll">
-                        <table class="gb-booking-table">
-                            <thead><tr><th>When</th><th>What</th><th>Details</th><th>By</th></tr></thead>
-                            <tbody>
-                            <?php foreach (array_reverse($gb_audit) as $gb_row): ?>
-                                <tr>
-                                    <td style="white-space:nowrap; font-size:12px;"><?php echo esc_html(date_i18n('j M Y, H:i', strtotime($gb_row['at']))); ?></td>
-                                    <td style="font-size:12px; font-weight:700; color:#0f172a;"><?php echo esc_html(GB_Verification_Log::describe($gb_row['event'])); ?></td>
-                                    <td style="font-size:11.5px; color:#64748b;">
-                                        <?php foreach ((array) $gb_row['detail'] as $gb_dk => $gb_dv): if ($gb_dv === '') { continue; } ?>
-                                            <div><?php echo esc_html(ucfirst(str_replace('_', ' ', $gb_dk))); ?>:
-                                                <?php if ($gb_dk === 'sha256'): ?><code style="font-size:10.5px; word-break:break-all;"><?php echo esc_html($gb_dv); ?></code><?php else: echo esc_html($gb_dv); endif; ?>
-                                            </div>
-                                        <?php endforeach; ?>
-                                    </td>
-                                    <td style="font-size:11.5px; color:#64748b;"><?php echo esc_html($gb_row['actor']); ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
+                </div>
             </div>
-        </details>
-    </section>
+        </div>
+    </div>
 
     <!-- PROFILE -->
-    <section class="gb-cp-panel" id="gb-cp-profile" role="tabpanel" aria-labelledby="gb-cp-tab-profile" data-gb-panel="profile" hidden>
-        <p class="gb-cp-hint" style="margin:0 0 14px;">What customers see on this cleaner's public profile. Cleaners can also change these from their own dashboard.</p>
-        <div class="gb-cp-grid">
-            <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">About</div></div></div>
-                <div class="gb-os-body">
-                    <label class="gb-os-label" for="gb-cp-name">Display name</label>
-                    <input type="text" id="gb-cp-name" name="post_title" class="gb-os-input" value="<?php echo esc_attr($post->post_title); ?>">
+    <div class="gb-os-grid" data-gb-panel="profile" role="tabpanel" hidden>
+        <div class="gb-os-main">
+            <div class="gb-identity-block">
+                <?php if ($image_url): ?><img src="<?php echo esc_url($image_url); ?>" class="gb-avatar-large" alt=""><?php else: ?><div class="gb-avatar-large" style="display:flex; align-items:center; justify-content:center;"><span class="dashicons dashicons-camera" style="font-size:28px; color:#cbd5e1;"></span></div><?php endif; ?>
+                <div style="flex-grow:1;">
+                    <label class="gb-os-label" for="gb-cp-name">Display Name</label>
+                    <input type="text" id="gb-cp-name" name="post_title" class="gb-os-input" style="font-size:18px; font-weight:700;" value="<?php echo esc_attr($post->post_title); ?>">
                     <?php if (!$image_url && $pid): ?>
-                        <p class="gb-cp-hint" style="color:#92400e;">No profile photo yet. Their listing shows a placeholder until they add one from their dashboard.</p>
+                        <div style="margin-top:8px; font-size:12px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:6px 10px; display:inline-block;">No profile photo yet. Their listing shows a grey placeholder until they add one from Edit Profile.</div>
                     <?php endif; ?>
-                    <label class="gb-os-label" for="gb-cp-about" style="margin-top:14px;">Experience and about</label>
-                    <textarea id="gb-cp-about" name="post_content" class="gb-os-input" rows="9"><?php echo esc_textarea($post->post_content); ?></textarea>
                 </div>
             </div>
 
             <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service details</div></div></div>
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-editor-alignleft"></span> Experience &amp; About</div></div></div>
                 <div class="gb-os-body">
-                    <div class="gb-cp-pair">
-                        <div>
-                            <label class="gb-os-label" for="gb-cp-rate">Hourly rate (&pound;)</label>
-                            <input type="number" id="gb-cp-rate" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>" step="0.5" min="0">
-                        </div>
-                        <div>
-                            <label class="gb-os-label" for="gb-cp-avail">Availability</label>
-                            <select id="gb-cp-avail" name="_gb_availability" class="gb-os-input">
-                                <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
-                                <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully booked</option>
-                            </select>
-                        </div>
+                    <textarea name="post_content" class="gb-os-input" rows="9" style="min-height:180px; resize:vertical; line-height:1.55;" aria-label="Experience and about"><?php echo esc_textarea($post->post_content); ?></textarea>
+                </div>
+            </div>
+
+            <?php if (function_exists('gb_render_availability_editor')): ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Usual Availability</div></div></div>
+                    <div class="gb-os-body gb-avail-editor"><?php gb_render_availability_editor($pid); ?></div>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div class="gb-os-sidebar">
+            <div class="gb-os-card">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
+                <div class="gb-os-body">
+                    <div style="margin-bottom:15px;">
+                        <label class="gb-os-label" for="gb-cp-rate">Hourly Rate (&pound;)</label>
+                        <input type="number" id="gb-cp-rate" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
                     </div>
-                    <label class="gb-os-label" for="gb-cp-loc" style="margin-top:14px;">Location</label>
-                    <input type="text" id="gb-cp-loc" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
-                    <label class="gb-os-label" for="gb-cp-exp" style="margin-top:14px;">Experience</label>
-                    <input type="text" id="gb-cp-exp" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
-                    <?php
-                    // Rating and track record are counted from real reviews and
-                    // bookings, so there is nothing to type in.
-                    $gb_real_rating   = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
-                    $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
-                    ?>
-                    <dl class="gb-cp-dl" style="margin-top:16px;">
-                        <dt>Rating</dt>
-                        <dd><?php echo (int) $gb_real_rating['rated'] > 0 ? esc_html(number_format((float) $gb_real_rating['average'], 1)) . ' from ' . (int) $gb_real_rating['rated'] . ' reviews' : 'No reviews yet'; ?></dd>
-                        <dt>Track record</dt>
-                        <dd><?php echo (int) $gb_cleaner_stats['completed']; ?> cleans, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers</dd>
-                    </dl>
-                    <p class="gb-cp-hint">Counted automatically, so they cannot be edited.</p>
+                    <div style="margin-bottom:15px;">
+                        <label class="gb-os-label" for="gb-cp-loc">Location</label>
+                        <input type="text" id="gb-cp-loc" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
+                    </div>
+                    <div style="margin-bottom:15px;">
+                        <label class="gb-os-label" for="gb-cp-exp">Experience</label>
+                        <input type="text" id="gb-cp-exp" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">
+                    </div>
+                    <label class="gb-os-label" for="gb-cp-avail">Availability Status</label>
+                    <select id="gb-cp-avail" name="_gb_availability" class="gb-os-input">
+                        <option value="Available" <?php selected($avail, 'Available'); ?>>Available</option>
+                        <option value="Booked" <?php selected($avail, 'Booked'); ?>>Fully Booked</option>
+                    </select>
+                </div>
+            </div>
+
+            <?php
+            // Counted from approved reviews and past bookings, so not editable.
+            $gb_real_rating   = function_exists('gb_get_cleaner_rating') ? gb_get_cleaner_rating($pid) : ['average' => 0.0, 'rated' => 0];
+            $gb_cleaner_stats = function_exists('gb_get_cleaner_stats') ? gb_get_cleaner_stats($pid) : ['completed' => 0, 'repeat' => 0];
+            ?>
+            <div class="gb-os-card">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
+                <div class="gb-os-body">
+                    <label class="gb-os-label">Rating</label>
+                    <p style="margin:4px 0 15px; color:#94a3b8; font-size:12px; line-height:1.5;">
+                        <?php echo (int) $gb_real_rating['rated'] > 0 ? esc_html(number_format((float) $gb_real_rating['average'], 1)) . ' from ' . (int) $gb_real_rating['rated'] . ' rated reviews.' : 'No rated reviews yet.'; ?> Counted from approved reviews, not editable.
+                    </p>
+                    <label class="gb-os-label">Track Record</label>
+                    <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                        <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from past confirmed bookings, not editable.
+                    </p>
                 </div>
             </div>
         </div>
-
-        <?php if (function_exists('gb_render_availability_editor')): ?>
-            <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Usual working hours</div></div></div>
-                <div class="gb-os-body gb-avail-editor"><?php gb_render_availability_editor($pid); ?></div>
-            </div>
-        <?php endif; ?>
-    </section>
+    </div>
 
     <!-- BILLING -->
-    <section class="gb-cp-panel" id="gb-cp-billing" role="tabpanel" aria-labelledby="gb-cp-tab-billing" data-gb-panel="billing" hidden>
-        <div class="gb-cp-grid">
+    <div class="gb-os-grid" data-gb-panel="billing" role="tabpanel" hidden>
+        <div class="gb-os-main">
             <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Listing subscription</div></div></div>
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Stripe Connect</div></div></div>
                 <div class="gb-os-body">
-                    <label class="gb-os-label" for="gb-cp-sub">Account type</label>
-                    <select id="gb-cp-sub" name="_gb_subscription_status" class="gb-os-input">
-                        <option value="trial" <?php selected($sub_st, 'trial'); ?>>Free trial</option>
-                        <option value="active" <?php selected($sub_st, 'active'); ?>>Paying member</option>
-                        <?php // Stripe can set this; without the option a cancelled cleaner would revert to Free trial on save. ?>
-                        <option value="cancelled" <?php selected($sub_st, 'cancelled'); ?>>Cancelled</option>
-                    </select>
-                    <label class="gb-os-label" for="gb-cp-renew" style="margin-top:14px;">Next renewal</label>
-                    <input type="date" id="gb-cp-renew" name="_gb_sub_renewal" class="gb-os-input" value="<?php echo esc_attr(get_post_meta($pid, '_gb_sub_renewal', true)); ?>">
-                </div>
-            </div>
-
-            <div class="gb-os-card">
-                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Payouts (Stripe)</div></div></div>
-                <div class="gb-os-body">
-                    <dl class="gb-cp-dl">
-                        <dt>Status</dt><dd><strong><?php echo esc_html($connect_status_label); ?></strong> (<?php echo $stripe_mode === 'live' ? 'live' : 'test'; ?> mode)</dd>
-                        <dt>Can take payments</dt><dd><?php echo $stripe_charges_enabled ? 'Yes' : 'No'; ?></dd>
-                        <dt>Can be paid out</dt><dd><?php echo $stripe_payouts_enabled ? 'Yes' : 'No'; ?></dd>
-                        <dt>Details sent to Stripe</dt><dd><?php echo $stripe_details_submitted ? 'Yes' : 'Not yet'; ?><?php echo $stripe_requirements_due_count ? ', ' . (int) $stripe_requirements_due_count . ' still needed' : ''; ?></dd>
-                        <?php if ($stripe_account_id): ?><dt>Stripe account</dt><dd><code><?php echo esc_html($stripe_account_id); ?></code></dd><?php endif; ?>
-                        <?php if ($stripe_last_sync): ?><dt>Last checked</dt><dd><?php echo esc_html(date_i18n('j M Y, H:i', strtotime($stripe_last_sync))); ?></dd><?php endif; ?>
-                    </dl>
-                    <?php if (!empty($stripe_last_error)): ?><p class="gb-cp-hint" style="color:#b91c1c;"><?php echo esc_html($stripe_last_error); ?></p><?php endif; ?>
-
-                    <label class="gb-os-label" for="gb-cp-payout" style="margin-top:14px;">How often they are paid</label>
-                    <select id="gb-cp-payout" name="_gb_stripe_payout_interval" class="gb-os-input">
-                        <option value="daily" <?php selected($payout_interval, 'daily'); ?>>Daily</option>
-                        <option value="weekly" <?php selected($payout_interval, 'weekly'); ?>>Weekly</option>
-                        <option value="monthly" <?php selected($payout_interval, 'monthly'); ?>>Monthly</option>
-                        <option value="manual" <?php selected($payout_interval, 'manual'); ?>>Manual</option>
-                    </select>
-
-                    <div class="gb-cp-actions">
-                        <a href="<?php echo esc_url($connect_onboard_url); ?>" class="gb-btn-small-os"><?php echo $stripe_account_id ? 'Continue Stripe setup' : 'Start Stripe setup'; ?></a>
+                    <div style="margin-bottom:12px;">
+                        <label class="gb-os-label">Connect Status</label>
+                        <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($connect_status_label); ?></div>
+                        <div style="font-size:11px; color:#64748b; margin-top:4px;">Environment: <?php echo $stripe_mode === 'live' ? 'Live' : 'Test (Sandbox)'; ?></div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; font-size:12px;">
+                        <div>Charges: <strong><?php echo $stripe_charges_enabled ? 'Enabled' : 'Disabled'; ?></strong></div>
+                        <div>Payouts: <strong><?php echo $stripe_payouts_enabled ? 'Enabled' : 'Disabled'; ?></strong></div>
+                        <div>Details: <strong><?php echo $stripe_details_submitted ? 'Submitted' : 'Missing'; ?></strong></div>
+                        <div>Requirements: <strong><?php echo (int) $stripe_requirements_due_count; ?> due</strong></div>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label class="gb-os-label">Connected Account ID</label>
+                        <input type="text" class="gb-os-input" value="<?php echo esc_attr($stripe_account_id ?: 'Not connected yet'); ?>" readonly>
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label class="gb-os-label" for="gb-cp-payout">Payout Schedule</label>
+                        <select id="gb-cp-payout" name="_gb_stripe_payout_interval" class="gb-os-input">
+                            <option value="daily" <?php selected($payout_interval, 'daily'); ?>>Daily</option>
+                            <option value="manual" <?php selected($payout_interval, 'manual'); ?>>Manual</option>
+                            <option value="weekly" <?php selected($payout_interval, 'weekly'); ?>>Weekly</option>
+                            <option value="monthly" <?php selected($payout_interval, 'monthly'); ?>>Monthly</option>
+                        </select>
+                    </div>
+                    <?php if ($stripe_last_sync): ?><div style="font-size:11px; color:#64748b; margin-bottom:10px;">Last synced: <?php echo esc_html(date_i18n('M j, Y g:i a', strtotime($stripe_last_sync))); ?></div><?php endif; ?>
+                    <?php if (!empty($stripe_last_error)): ?><div style="font-size:11px; color:#b91c1c; margin-bottom:10px;"><?php echo esc_html($stripe_last_error); ?></div><?php endif; ?>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                        <a href="<?php echo esc_url($connect_onboard_url); ?>" class="gb-btn-small-os" style="justify-content:center;"><?php echo $stripe_account_id ? 'Continue Onboarding' : 'Start Onboarding'; ?></a>
                         <?php if ($stripe_account_id): ?>
-                            <a href="<?php echo esc_url($connect_login_url); ?>" class="gb-btn-small-os">Open their Stripe dashboard</a>
-                            <a href="<?php echo esc_url($connect_sync_url); ?>" class="gb-btn-small-os">Check status with Stripe</a>
+                            <a href="<?php echo esc_url($connect_login_url); ?>" class="gb-btn-small-os" style="justify-content:center;">Open Express Dashboard</a>
+                            <a href="<?php echo esc_url($connect_sync_url); ?>" class="gb-btn-small-os" style="justify-content:center;">Sync Stripe Status</a>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
         </div>
 
-        <?php
-        // Stripe's view of the listing in the current mode, trial history, and
-        // any sign that this is the same person as another cleaner account.
-        if ($pid && function_exists('gb_identity_render_manager_panel')) {
-            gb_identity_render_manager_panel($pid);
-        }
-        ?>
-    </section>
+        <div class="gb-os-sidebar">
+            <div class="gb-os-card" style="border-top: 3px solid #10b981;">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Subscription</div></div></div>
+                <div class="gb-os-body">
+                    <div style="margin-bottom:15px;">
+                        <label class="gb-os-label" for="gb-cp-sub">Account Type</label>
+                        <select id="gb-cp-sub" name="_gb_subscription_status" class="gb-os-input">
+                            <option value="trial" <?php selected($sub_st, 'trial'); ?>>Free Trial</option>
+                            <option value="active" <?php selected($sub_st, 'active'); ?>>Active Member</option>
+                            <?php // Stripe can set this; without the option a cancelled cleaner would revert to Free Trial on save. ?>
+                            <option value="cancelled" <?php selected($sub_st, 'cancelled'); ?>>Cancelled</option>
+                        </select>
+                    </div>
+                    <label class="gb-os-label" for="gb-cp-renew">Next Renewal</label>
+                    <input type="date" id="gb-cp-renew" name="_gb_sub_renewal" class="gb-os-input" value="<?php echo esc_attr(get_post_meta($pid, '_gb_sub_renewal', true)); ?>">
+                </div>
+            </div>
+            <?php
+            // Stripe's view of the listing in the current mode, trial history, and
+            // any sign that this is the same person as another cleaner account.
+            if ($pid && function_exists('gb_identity_render_manager_panel')) {
+                gb_identity_render_manager_panel($pid);
+            }
+            ?>
+        </div>
+    </div>
 </form>
 
 <script>
 (function () {
     var form = document.getElementById('gb-cleaner-form');
     if (!form) { return; }
-    var tabs = form.querySelectorAll('.gb-cp-tabs [data-gb-tab]');
+    var buttons = form.querySelectorAll('.gb-filter-bar [data-gb-tab]');
     var panels = form.querySelectorAll('[data-gb-panel]');
-    var key = 'gb-cp-tab-' + form.getAttribute('data-cleaner');
     var names = ['overview', 'verification', 'profile', 'billing'];
+    var key = 'gb-cleaner-tab-' + form.getAttribute('data-cleaner');
 
-    function show(name, focus) {
+    function show(name) {
         if (names.indexOf(name) < 0) { name = 'overview'; }
-        tabs.forEach(function (t) {
-            var on = t.getAttribute('data-gb-tab') === name;
-            t.setAttribute('aria-selected', on ? 'true' : 'false');
-            t.tabIndex = on ? 0 : -1;
-            if (on && focus) { t.focus(); }
+        buttons.forEach(function (b) {
+            var on = b.getAttribute('data-gb-tab') === name;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         panels.forEach(function (p) { p.hidden = p.getAttribute('data-gb-panel') !== name; });
         try { sessionStorage.setItem(key, name); } catch (e) {}
@@ -545,34 +587,20 @@ $gb_chip = static function ($label, $value, $tone, $tab) {
     }
 
     form.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-gb-tab]');
-        if (!b) { return; }
+        var link = e.target.closest('[data-gb-tab]');
+        if (!link) { return; }
         e.preventDefault();
-        show(b.getAttribute('data-gb-tab'));
-        if (!b.closest('.gb-cp-tabs')) {
-            var nav = form.querySelector('.gb-cp-tabs');
-            if (nav) { nav.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        }
+        show(link.getAttribute('data-gb-tab'));
     });
 
-    // Arrow keys move between tabs, as screen reader users expect.
-    form.querySelector('.gb-cp-tabs').addEventListener('keydown', function (e) {
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
-        var cur = names.indexOf(location.hash.slice(1));
-        var next = (cur + (e.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length;
-        show(names[next], true);
-    });
-
-    // Open where they were: the address, or the tab they saved from.
+    // Open on the tab in the address, or the one they saved from.
     var start = location.hash.slice(1);
     if (!start) { try { start = sessionStorage.getItem(key) || ''; } catch (e) {} }
     show(start || 'overview');
 
-    // Say so when something has been changed and not saved yet.
-    var dirty = form.querySelector('.gb-cp-dirty');
+    // Warn before leaving with unsaved changes.
     var changed = false;
-    form.addEventListener('input', function () { changed = true; if (dirty) { dirty.hidden = false; } });
-    form.addEventListener('change', function () { changed = true; if (dirty) { dirty.hidden = false; } });
+    form.addEventListener('change', function () { changed = true; });
     form.addEventListener('submit', function () { changed = false; });
     window.addEventListener('beforeunload', function (e) { if (changed) { e.preventDefault(); e.returnValue = ''; } });
 })();
