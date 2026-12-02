@@ -353,12 +353,16 @@ add_action('init', function () {
          */
         $related_cleaner = (int) get_post_meta($mid, '_gb_related_cleaner', true);
         if (!$is_team && $related_cleaner && get_post_type($related_cleaner) === 'gb_cleaner') {
-            $sent = wp_mail(
-                $to,
-                gb_cleaner_reply_email_subject($related_cleaner),
-                gb_cleaner_reply_email_body($mid, $related_cleaner, $reply_body),
-                $headers
-            );
+            $gb_reply_plain = gb_cleaner_reply_email_body($mid, $related_cleaner, $reply_body);
+            $sent = function_exists('gb_send_branded_email')
+                ? gb_send_branded_email($to, gb_cleaner_reply_email_subject($related_cleaner), 'cleaner_reply', [
+                    'first_name'       => gb_brevo_first_name((string) get_post_meta($mid, '_gb_sender_name', true)),
+                    'cleaner_name'     => function_exists('gb_cleaner_first_name') ? gb_cleaner_first_name($related_cleaner) : get_the_title($related_cleaner),
+                    'reply_message'    => $reply_body,
+                    'original_message' => trim((string) get_post_field('post_content', $mid)),
+                    'profile_url'      => get_permalink($related_cleaner),
+                ], $gb_reply_plain, $headers)
+                : wp_mail($to, gb_cleaner_reply_email_subject($related_cleaner), $gb_reply_plain, $headers);
         } else {
             $sent = gb_send_brevo_template_email(
                 $to,

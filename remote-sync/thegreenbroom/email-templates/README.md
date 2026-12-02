@@ -28,6 +28,12 @@ into dark grey on black.
 | `support_reply.html` | 5 | `first_name`, `reply_message`, `inbox_url` |
 | `manager_message.html` | 6 | `context`, `sender_name`, `sender_email`, `subject`, `message`, `dashboard_url` |
 | `subscription_expired.html` | 7 | `first_name`, `support_url` |
+| `enquiry_cleaner.html` | none | `first_name`, `sender_name`, `sender_first`, `message`, `inbox_url` |
+| `enquiry_copy.html` | none | `first_name`, `cleaner_name`, `message`, `profile_url` |
+| `cleaner_reply.html` | none | `first_name`, `cleaner_name`, `reply_message`, `original_message`, `profile_url` |
+
+The last three have no Brevo template: they are only ever sent as the site's
+own HTML, by `gb_send_branded_email()` (`inc/email-render.php`).
 
 Only this much of Brevo's template language is understood:
 `{{ params.name }}`, `{{ params.name|default:"text" }}` and

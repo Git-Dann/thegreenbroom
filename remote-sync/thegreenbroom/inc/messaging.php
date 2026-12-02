@@ -193,6 +193,16 @@ function gb_notify_cleaner_of_enquiry($msg_id, $cleaner_id) {
         . "Replying to this email reaches The Green Broom team, not {$sender_first}.\n\n"
         . "The Green Broom team\n";
 
+    if (function_exists('gb_send_branded_email')) {
+        return gb_send_branded_email($cleaner->user_email, $subject, 'enquiry_cleaner', [
+            'first_name'   => $hello,
+            'sender_name'  => $sender,
+            'sender_first' => $sender_first,
+            'message'      => $body_text,
+            'inbox_url'    => home_url('/inbox/'),
+        ], $body);
+    }
+
     return wp_mail($cleaner->user_email, $subject, $body);
 }
 
@@ -220,6 +230,15 @@ function gb_send_enquiry_copy_to_sender($msg_id, $cleaner_id) {
         . $profile . "\n\n"
         . "Replying to this email reaches The Green Broom team, not {$cleaner}.\n\n"
         . "The Green Broom team\n";
+
+    if (function_exists('gb_send_branded_email')) {
+        return gb_send_branded_email($to, $subject, 'enquiry_copy', [
+            'first_name'   => $hello,
+            'cleaner_name' => $cleaner,
+            'message'      => $body_text,
+            'profile_url'  => $profile,
+        ], $body);
+    }
 
     return wp_mail($to, $subject, $body);
 }
