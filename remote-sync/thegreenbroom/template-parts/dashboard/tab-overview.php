@@ -237,11 +237,7 @@ $active_services_count = (int) $service_post_counts->publish;
 
 </style>
 
-<div class="gb-overview-header">
-    <div>
-        <h1><?php echo esc_html($greeting); ?>, <?php echo esc_html($user_name); ?></h1>
-        <p style="font-size: 13px; color: #64748b; margin: 5px 0 0;">System Snapshot for <?php echo date('F j, Y'); ?></p>
-    </div>
+<?php gb_os_header_open($greeting . ', ' . $user_name, ['eyebrow' => 'Dashboard', 'sub' => 'How The Green Broom is doing on ' . date_i18n('l j F Y') . '.']); ?>
     <a href="<?php echo home_url(); ?>" target="_blank" class="gb-btn-small-os" style="background: #2e7d32; color: #fff; border: none; padding: 10px 20px;">View Live Site ↗</a>
 </div>
 

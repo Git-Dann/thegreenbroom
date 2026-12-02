@@ -92,11 +92,7 @@
 <?php } else {
     // --- LIST VIEW (Full Table Aligned) ---
 ?>
-    <div class="gb-edit-header" style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:24px;">
-        <div>
-            <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; margin:0; letter-spacing:-1px;">Fleet Management</h1>
-            <p style="color: #64748b; margin-top: 6px; font-size: 15px;">Review professionals and active subscription data.</p>
-        </div>
+    <?php gb_os_header_open('Cleaners', ['eyebrow' => 'People', 'sub' => 'Every cleaner, where they are up to, and their subscription.']); ?>
         <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add Professional</a>
     </div>
 

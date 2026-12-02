@@ -67,11 +67,7 @@ foreach ($gb_customers as $gb_u) {
 }
 ?>
 
-<div class="booking-controls" style="display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:flex-start;">
-    <div>
-        <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;">Customer Memberships</h1>
-        <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Who has paid for access to the cleaner database.</p>
-    </div>
+<?php gb_os_header_open('Members', ['eyebrow' => 'People', 'sub' => 'Customers who have paid for access to the cleaner database.']); ?>
 
     <?php
     /*

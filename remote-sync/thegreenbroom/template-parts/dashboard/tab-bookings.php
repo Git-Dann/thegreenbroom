@@ -185,18 +185,14 @@ $gb_payment_class = static function($payment_status) {
         <input type="hidden" name="gb_save_action" value="save_booking">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
         
-        <div class="gb-edit-header">
-            <div>
-                <a href="?tab=bookings" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Bookings</a>
-                <h1 class="gb-title" style="margin-top:10px;">Appointment #<?php echo $pid; ?></h1>
-                <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Manage schedule, assignment, and customer details.</p>
-                <div style="display:flex; align-items:center; gap:8px; margin-top:5px;">
+        <?php ob_start(); ?>
+            <div style="display:flex; align-items:center; gap:8px; margin-top:5px;">
                     <span style="width:8px; height:8px; border-radius:50%; background:<?php echo $status_color; ?>;"></span>
                     <span style="font-size:12px; font-weight:700; color:<?php echo $status_color; ?>; text-transform:uppercase;">
                         <?php echo esc_html($flow_label); ?>
                     </span>
                 </div>
-            </div>
+        <?php gb_os_header_open('Appointment #' . $pid, array_merge(['back' => '?tab=bookings', 'back_label' => 'Back to bookings', 'sub' => 'Manage schedule, assignment and customer details.'], ['after' => ob_get_clean()])); ?>
             <div class="gb-header-actions">
                 <?php
                 // A customer cancelling only marks the booking cancelled; the
@@ -381,11 +377,7 @@ $gb_payment_class = static function($payment_status) {
 <?php else: 
     // --- LIST VIEW (BASE FUNCTIONS PRESERVED) ---
 ?>
-    <div class="booking-controls">
-        <div>
-            <h1 class="gb-title">Bookings</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Track appointment status, assignments, and visit timing.</p>
-        </div>
+    <?php gb_os_header_open('Bookings', ['eyebrow' => 'Operations', 'sub' => 'Track appointment status, assignments and visit timing.']); ?>
         <div style="display:flex; gap:10px;">
             <a href="?tab=bookings&status=any" class="btn-os <?php echo $status_filter == 'any' ? 'active' : ''; ?>">All</a>
             <a href="?tab=bookings&status=confirmed" class="btn-os <?php echo $status_filter == 'confirmed' ? 'active' : ''; ?>">Confirmed</a>
@@ -492,9 +484,9 @@ $gb_payment_class = static function($payment_status) {
                     </td>
                 </tr>
                 <?php endwhile; if (!$has_visible_rows): ?>
-                    <tr><td colspan="8" style="text-align:center; padding:50px; color:#94a3b8;">No bookings found.</td></tr>
+                    <tr class="gb-table-empty"><td colspan="8">No bookings found.</td></tr>
                 <?php endif; wp_reset_postdata(); else: ?>
-                    <tr><td colspan="8" style="text-align:center; padding:50px; color:#94a3b8;">No bookings found.</td></tr>
+                    <tr class="gb-table-empty"><td colspan="8">No bookings found.</td></tr>
                 <?php endif; ?>
             </tbody>
         </table>

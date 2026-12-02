@@ -56,17 +56,14 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
         <input type="hidden" name="_thumbnail_id" id="_thumbnail_id" value="<?php echo $image_id ? (int) $image_id : ''; ?>">
         <input type="hidden" name="_gb_seo_score" id="gb-seo-score-input" value="<?php echo $current_score; ?>">
         
-        <div class="gb-edit-header">
-            <div>
-                <a href="?tab=blog" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Posts</a>
-                <h1 class="gb-title" style="margin:10px 0 0; font-size:28px; font-weight:800; color:#0f172a;">Blog Editor</h1>
-                <div style="margin-top: 10px; display: flex; align-items: center; gap: 15px;">
+        <?php ob_start(); ?>
+            <div style="margin-top: 10px; display: flex; align-items: center; gap: 15px;">
                     <div id="gb-live-score-wrapper">
                         <span class="gb-score-dot" id="header-score-dot"></span>
                         <span style="font-size: 11px; font-weight: 800; color: #64748b;">SEO Score: <span id="header-score-val"><?php echo $current_score; ?></span>/100</span>
                     </div>
                 </div>
-            </div>
+        <?php gb_os_header_open('Blog editor', array_merge(['back' => '?tab=blog', 'back_label' => 'Back to articles'], ['after' => ob_get_clean()])); ?>
             <div style="display:flex; gap:12px; align-items:center;">
                 <?php
                 /*
@@ -210,11 +207,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
 <?php else: 
     $posts = get_posts(['post_type'=>'post', 'posts_per_page'=>20, 'post_status'=>'any']); 
 ?>
-    <div class="gb-edit-header">
-        <div>
-            <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a;">Blog Articles</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Manage and publish content directly to your site.</p>
-        </div>
+    <?php gb_os_header_open('Blog articles', ['eyebrow' => 'Website', 'sub' => 'Write, edit and publish articles on the website.']); ?>
         <form method="post" action="<?php echo esc_url(home_url('/manager-dashboard/?tab=blog')); ?>" style="margin:0;">
             <input type="hidden" name="gb_manager_action" value="create_blog_post">
             <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>

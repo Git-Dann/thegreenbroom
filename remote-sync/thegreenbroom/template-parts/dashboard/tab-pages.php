@@ -431,11 +431,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
     };
 ?>
     
-    <div class="gb-builder-header">
-        <div>
-            <a href="?tab=pages" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Pages</a>
-            <h1 class="gb-title" style="margin:10px 0 0; font-size:28px; font-weight:800; color:#0f172a;">Editing: <?php echo esc_html($p_obj->post_title); ?></h1>
-        </div>
+    <?php gb_os_header_open('Editing: ' . $p_obj->post_title, ['back' => '?tab=pages', 'back_label' => 'Back to content']); ?>
         <div style="display:flex; gap:12px;">
             <a href="<?php echo get_permalink($pid); ?>" target="_blank" class="gb-btn-small-os" style="height:44px;">Preview ↗</a>
             <button type="submit" form="page-builder-form" class="gb-header-btn" style="height:44px; background:#2e7d32; color:white; border:none; padding:0 30px; border-radius:8px; font-weight:700; cursor:pointer;">Save Content</button>
@@ -1194,11 +1190,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
 
     ?>
 
-    <div class="booking-controls">
-        <div>
-            <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;">Site Content Management</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Edit manager-facing pages quickly with direct edit access.</p>
-        </div>
+    <?php gb_os_header_open('Content', ['eyebrow' => 'Website', 'sub' => 'Edit the wording on each page of the website.']); ?>
     </div>
 
     <?php if ($invalid_edit_target): ?>

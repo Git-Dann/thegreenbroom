@@ -2,33 +2,15 @@
 /* Template Name: Account Settings */
 
 if ( ! is_user_logged_in() ) { wp_redirect( home_url('/login') ); exit; }
-get_header();
-?>
-<style>
-    .gb-settings-head { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .gb-settings-back { align-self: flex-start; color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; opacity: .9; }
-    .gb-settings-back:hover { opacity: 1; color: #fff; }
-    .gb-settings-head h1 { font-size: 32px; font-weight: 800; margin: 0; letter-spacing: -1.2px; text-align: center; color: #fff; }
-
-    /* Four cells at 1fr 1fr never collapsed; one of them prints the Stripe
-       account id, which is long enough to break out of the card. */
-    .gb-stripe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; font-size: 12px; overflow-wrap: anywhere; }
-
-    @media (max-width: 640px) {
-        .gb-settings-head h1 { font-size: 24px; letter-spacing: -.6px; }
-        .gb-stripe-grid { grid-template-columns: 1fr; }
-    }
-</style>
-<?php
- 
-
-$current_user = wp_get_current_user();
+$gb_preview = gb_cleaner_preview_context();
+$current_user = $gb_preview ? $gb_preview['user'] : wp_get_current_user();
 
 // Fetch cleaner data for subscription status
 $args = array(
     'post_type' => 'gb_cleaner', 
-    'author' => $current_user->ID, 
-    'posts_per_page' => 1, 
+    'p' => $gb_preview ? $gb_preview['id'] : 0,
+    'author' => $current_user->ID,
+    'posts_per_page' => 1,
     'post_status' => ['publish', 'pending', 'draft']
 );
 $cleaner_query = new WP_Query($args);
@@ -68,7 +50,7 @@ $gb_billing_manageable  = function_exists('gb_membership_has_billing_account')
 
 $gb_listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false, 'tone'=>'none'];
 $gb_billing_label = $gb_listing_state['label'];
-$gb_billing_tone = $gb_listing_state['paid'] ? 'background:#f0fdf4; color:#166534;' : 'background:#f1f5f9; color:#475569;';
+$gb_billing_class = $gb_listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
 // Renewal dates must belong to the same subscription/mode as the status.
 $gb_has_subscription = $gb_listing_state['paid'] && !in_array($gb_listing_state['label'], ['Free listing', 'Team profile'], true);
 $gb_billing_renewal_raw = $gb_has_subscription ? get_user_meta($current_user->ID, '_gb_listing_renews', true) : '';
@@ -95,7 +77,8 @@ if (function_exists('gb_require_stripe_config')) {
     }
 }
 
-if ($cleaner_id && $stripe_account_id !== '' && $stripe_config_error === '' && function_exists('gb_get_cleaner_connect_status_live')) {
+// Not while an admin previews: the live check writes the result back.
+if (!$gb_preview && $cleaner_id && $stripe_account_id !== '' && $stripe_config_error === '' && function_exists('gb_get_cleaner_connect_status_live')) {
     $live_status = gb_get_cleaner_connect_status_live($cleaner_id);
     if (is_wp_error($live_status)) {
         $stripe_live_error = $live_status->get_error_message();
@@ -118,9 +101,9 @@ $connect_labels = [
 ];
 $connect_label = isset($connect_labels[$stripe_connect_status]) ? $connect_labels[$stripe_connect_status] : ucwords(str_replace('_', ' ', $stripe_connect_status));
 $connect_is_active = ($stripe_connect_status === 'active' && $stripe_charges_enabled);
-$connect_badge_style = $connect_is_active ? 'background:#dcfce7; color:#166534;' : ($stripe_connect_status === 'restricted' ? 'background:#fee2e2; color:#991b1b;' : 'background:#fffbeb; color:#92400e;');
+$connect_badge_class = $connect_is_active ? 'gb-badge-success' : ($stripe_connect_status === 'restricted' ? 'gb-badge-danger' : 'gb-badge-warning');
 
-$connect_actions_enabled = $cleaner_id && $stripe_config_error === '';
+$connect_actions_enabled = $cleaner_id && $stripe_config_error === '' && !$gb_preview;
 $connect_onboarding_url = $connect_actions_enabled ? wp_nonce_url(
     gb_connect_action_url('gb_connect_onboarding', $cleaner_id, $settings_page_url),
     'gb_connect_onboarding_' . $cleaner_id
@@ -133,67 +116,50 @@ $connect_sync_url = $connect_actions_enabled ? wp_nonce_url(
     gb_connect_action_url('gb_connect_sync', $cleaner_id, $settings_page_url),
     'gb_connect_sync_' . $cleaner_id
 ) : '#';
+
+get_header();
+gb_cleaner_preview_toolbar($gb_preview);
+$gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview);
 ?>
 
-<div class="gb-page-wrapper" style="background: #f8fafc; min-height: 100vh; padding-top: 0; padding-bottom: 60px;">
-    
-    <div style="background: #1b5e20; padding: 40px 0 90px; color: #fff;">
-        <?php /* The back link was absolutely positioned across a centred 32px
-                 title, so on a phone the two overlapped. Stacked instead. */ ?>
-        <div class="gb-container gb-settings-head">
-            <a class="gb-settings-back" href="<?php echo home_url('/cleaner-dashboard'); ?>">&larr; Back to Dashboard</a>
-            <h1>Account Settings</h1>
-        </div>
-    </div>
+<div class="gb-page-wrapper gb-subpage">
+    <?php gb_cleaner_page_hero('Account settings', 'Your membership, how you get paid, and your password.', $gb_preview); ?>
 
-    <div class="gb-container" style="margin-top: -50px; max-width: 600px; position: relative; z-index: 10;">
+    <div class="gb-container gb-subpage-body">
 
         <?php echo gb_password_notice_html(); ?>
 
         <?php if ($connect_notice === 'error' && $connect_notice_msg !== ''): ?>
-            <div class="gb-card mb-20" style="background:#fef2f2; border-color:#fecaca; color:#991b1b;">
-                Stripe Connect: <?php echo esc_html($connect_notice_msg); ?>
-            </div>
+            <div class="gb-membership-notice gb-membership-notice-error" role="alert">Payouts: <?php echo esc_html($connect_notice_msg); ?></div>
         <?php elseif (in_array($connect_notice, ['returned', 'synced'], true)): ?>
-            <div class="gb-card mb-20" style="background:#f0fdf4; border-color:#dcfce7; color:#166534;">
-                Stripe Connect <?php echo $connect_notice === 'synced' ? 'status synced.' : 'onboarding progress updated.'; ?>
-            </div>
+            <div class="gb-membership-notice gb-membership-notice-ok" role="status"><?php echo $connect_notice === 'synced' ? 'Your payout status is up to date.' : 'Your payout setup has been updated.'; ?></div>
         <?php endif; ?>
-        
-        <div class="gb-card mb-20" style="padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 20px;">Membership & Billing</h3>
-            
+
+        <div class="gb-subpage-split">
+        <div>
+        <div class="gb-card" id="gb-billing">
+            <div class="gb-card-head">
+                <h2 class="gb-card-title">Membership</h2>
+                <span class="gb-badge <?php echo esc_attr($gb_billing_class); ?>"><?php echo esc_html($gb_billing_label); ?></span>
+            </div>
+
             <?php if (isset($gb_billing_copy[$gb_billing_notice])): ?>
-                <div id="gb-billing" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:8px; padding:12px 14px; font-size:13px; line-height:1.5; margin-bottom:20px;">
+                <div class="gb-membership-notice gb-membership-notice-error" role="alert">
                     <?php echo esc_html($gb_billing_copy[$gb_billing_notice]); ?>
                     <?php if ($gb_billing_notice === 'error'): ?>
                         <br><strong>Nothing has been charged or changed.</strong>
-                        Try again, and if it keeps happening
-                        <a href="<?php echo esc_url(home_url('/contact-support/')); ?>" style="color:inherit; text-decoration:underline;">tell us</a>
+                        Try again, and if it keeps happening <a href="<?php echo esc_url($gb_support_url); ?>" style="color:inherit; text-decoration:underline;">tell us</a>
                         and we will sort your membership out for you.
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
 
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Current Status</span>
-                    <span style="<?php echo esc_attr($gb_billing_tone); ?> padding: 4px 10px; border-radius: 4px; font-size: 10px; font-weight: 800; text-transform: uppercase;">
-                        <?php echo esc_html($gb_billing_label); ?>
-                    </span>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; gap:12px;">
-                    <span style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">
-                        <?php echo $gb_billing_ending ? 'Ends' : 'Renewal Date'; ?>
-                    </span>
-                    <span style="font-size: 14px; font-weight: 700; color: #0f172a; text-align:right;">
-                        <?php echo esc_html($gb_billing_ending && $gb_billing_cancels !== '' ? $gb_billing_cancels : $gb_billing_renewal); ?>
-                    </span>
-                </div>
+            <div class="gb-fact-list">
+                <div class="gb-fact"><span><?php echo $gb_billing_ending ? 'Ends' : 'Renews'; ?></span><strong><?php echo esc_html($gb_billing_ending && $gb_billing_cancels !== '' ? $gb_billing_cancels : $gb_billing_renewal); ?></strong></div>
             </div>
 
             <?php if ($gb_billing_ending): ?>
-                <p style="margin:0 0 20px; color:#475569; font-size:13px; line-height:1.6;">
+                <p class="gb-hint">
                     You have cancelled your listing, so it will <strong>not</strong> renew. It stays live until
                     <strong><?php echo esc_html($gb_billing_cancels); ?></strong> and stops then. You can turn
                     renewal back on any time before that.
@@ -202,87 +168,92 @@ $connect_sync_url = $connect_actions_enabled ? wp_nonce_url(
 
             <?php if ($gb_billing_manageable): ?>
                 <form method="post" action="<?php echo esc_url($settings_page_url); ?>" style="margin:0;">
+                    <fieldset <?php disabled((bool)$gb_preview); ?>>
                     <input type="hidden" name="gb_membership_action" value="portal">
                     <input type="hidden" name="gb_return" value="settings">
                     <?php wp_nonce_field('gb_membership_portal', 'gb_membership_nonce'); ?>
-                    <button type="submit" class="gb-btn-auth" style="display:block; text-align:center; box-sizing:border-box; background: #2e7d32; border: none; color: #fff; padding: 14px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer;">
-                        <?php echo $gb_billing_ending ? 'Restart or manage your listing' : 'Manage or cancel your listing'; ?>
-                    </button>
+                    <button type="submit" class="gb-btn gb-btn-primary"><?php echo $gb_billing_ending ? 'Restart or manage your listing' : 'Manage or cancel your listing'; ?></button>
+                    </fieldset>
                 </form>
-                <p style="margin:12px 0 0; color:#64748b; font-size:12px; line-height:1.5;">
+                <p class="gb-hint" style="margin:12px 0 0;">
                     Opens your billing page with Stripe, where you can change your card, download a receipt
                     <?php echo $gb_billing_ending ? 'or turn renewal back on' : 'or stop your listing'; ?>.
-                    <a href="<?php echo esc_url(home_url('/contact-support/')); ?>" style="color:#2e7d32; font-weight:700;">Ask us</a>
-                    if you would rather we did it for you.
+                    <a href="<?php echo esc_url($gb_support_url); ?>">Ask us</a> if you would rather we did it for you.
                 </p>
             <?php else: ?>
-                <a href="<?php echo esc_url(home_url('/contact-support/')); ?>" class="gb-btn-auth" style="display:block; text-align:center; text-decoration:none; box-sizing:border-box; background: #2e7d32; border: none; color: #fff; padding: 14px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer;">
-                    Contact the Team About Your Plan
-                </a>
-                <p style="margin:12px 0 0; color:#64748b; font-size:12px; line-height:1.5;">There is no subscription billing to manage here. Contact support if you need help with your listing.</p>
+                <p class="gb-hint">There is no subscription billing to manage here. Contact us if you need help with your listing.</p>
+                <a href="<?php echo esc_url($gb_support_url); ?>" class="gb-btn gb-btn-secondary">Contact the team about your plan</a>
             <?php endif; ?>
         </div>
 
-        <div class="gb-card mb-20" style="padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px;">
-                <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin:0;">Stripe Connect</h3>
-                <span style="<?php echo esc_attr($connect_badge_style); ?> padding:4px 10px; border-radius:4px; font-size:10px; font-weight:800; text-transform:uppercase;"><?php echo esc_html($connect_label); ?></span>
+        <div class="gb-card" id="gb-payouts">
+            <div class="gb-card-head">
+                <h2 class="gb-card-title">Getting paid</h2>
+                <span class="gb-badge <?php echo esc_attr($connect_badge_class); ?>"><?php echo esc_html($connect_label); ?></span>
             </div>
+            <p class="gb-hint">Customers pay through Stripe, who send the money to your bank. We never see your bank details.</p>
 
             <?php if ($stripe_config_error !== ''): ?>
-                <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px; color:#92400e; font-size:13px; margin-bottom:15px;">
-                    Payments are temporarily unavailable. Please contact support.
-                </div>
+                <div class="gb-membership-notice gb-membership-notice-warn">Payments are temporarily unavailable. Please contact support.</div>
             <?php elseif ($stripe_live_error !== ''): ?>
-                <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px; color:#92400e; font-size:13px; margin-bottom:15px;">
-                    Could not refresh your Stripe status right now: <?php echo esc_html($stripe_live_error); ?>
-                </div>
+                <div class="gb-membership-notice gb-membership-notice-warn">Could not refresh your Stripe status right now: <?php echo esc_html($stripe_live_error); ?></div>
             <?php endif; ?>
 
-            <div class="gb-stripe-grid">
-                <div>Charges: <strong><?php echo $stripe_charges_enabled ? 'Enabled' : 'Disabled'; ?></strong></div>
-                <div>Payouts: <strong><?php echo $stripe_payouts_enabled ? 'Enabled' : 'Disabled'; ?></strong></div>
-                <div>Payout schedule: <strong><?php echo esc_html(ucfirst($stripe_payout_interval)); ?></strong></div>
-                <div>Account: <strong><?php echo esc_html($stripe_account_id !== '' ? $stripe_account_id : 'Not connected'); ?></strong></div>
+            <div class="gb-fact-list">
+                <div class="gb-fact"><span>Taking payments</span><strong><?php echo $stripe_charges_enabled ? 'Yes' : 'Not yet'; ?></strong></div>
+                <div class="gb-fact"><span>Payouts to your bank</span><strong><?php echo $stripe_payouts_enabled ? 'Yes' : 'Not yet'; ?></strong></div>
+                <div class="gb-fact"><span>Payout schedule</span><strong><?php echo esc_html(ucfirst($stripe_payout_interval)); ?></strong></div>
+                <div class="gb-fact"><span>Stripe account</span><strong><?php echo esc_html($stripe_account_id !== '' ? $stripe_account_id : 'Not connected'); ?></strong></div>
             </div>
 
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
                 <?php if ($connect_actions_enabled): ?>
-                    <a href="<?php echo esc_url($connect_onboarding_url); ?>" class="gb-btn" style="background:#2e7d32; color:#fff; border:none; padding:10px 14px; border-radius:6px; font-weight:700; text-decoration:none;"><?php echo $stripe_account_id ? 'Continue Setup' : 'Start Setup'; ?></a>
+                    <a href="<?php echo esc_url($connect_onboarding_url); ?>" class="gb-btn gb-btn-primary"><?php echo $stripe_account_id ? 'Continue setup' : 'Set up payouts'; ?></a>
+                    <?php if ($stripe_account_id !== ''): ?>
+                        <a href="<?php echo esc_url($connect_login_url); ?>" class="gb-btn gb-btn-secondary">Open Stripe</a>
+                        <a href="<?php echo esc_url($connect_sync_url); ?>" class="gb-btn gb-btn-secondary">Refresh status</a>
+                    <?php endif; ?>
                 <?php else: ?>
-                    <span class="gb-btn" style="background:#e2e8f0; color:#64748b; border:none; padding:10px 14px; border-radius:6px; font-weight:700;">Unavailable</span>
-                <?php endif; ?>
-
-                <?php if ($stripe_account_id !== '' && $connect_actions_enabled): ?>
-                    <a href="<?php echo esc_url($connect_login_url); ?>" class="gb-btn" style="background:#fff; color:#334155; border:1px solid #d1d5db; padding:10px 14px; border-radius:6px; font-weight:700; text-decoration:none;">Open Stripe</a>
-                    <a href="<?php echo esc_url($connect_sync_url); ?>" class="gb-btn" style="background:#fff; color:#334155; border:1px solid #d1d5db; padding:10px 14px; border-radius:6px; font-weight:700; text-decoration:none;">Sync</a>
+                    <button type="button" class="gb-btn gb-btn-secondary" disabled><?php echo $gb_preview ? 'Not available in preview' : 'Unavailable'; ?></button>
                 <?php endif; ?>
             </div>
         </div>
 
-        <div class="gb-card mb-20" style="padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 20px;">Change Password</h3>
-            <form method="post" action="<?php echo esc_url($settings_page_url); ?>">
-                <input type="hidden" name="gb_pw_action" value="change_password">
-                <input type="hidden" name="gb_pw_redirect" value="<?php echo esc_url($settings_page_url); ?>">
-                <?php wp_nonce_field('gb_change_password', 'gb_pw_nonce'); ?>
-                <div style="margin-bottom: 15px;">
-                    <input type="password" name="gb_current_password" placeholder="Current Password" required autocomplete="current-password" style="width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
-                </div>
-                <div style="margin-bottom: 15px;">
-                    <input type="password" name="gb_new_password" placeholder="New Password (min. 8 characters)" required minlength="8" autocomplete="new-password" style="width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
-                </div>
-                <div style="margin-bottom: 20px;">
-                    <input type="password" name="gb_confirm_password" placeholder="Confirm New Password" required minlength="8" autocomplete="new-password" style="width: 100%; padding: 12px 15px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
-                </div>
-                <button type="submit" style="background: #2e7d32; border: none; color: #fff; padding: 14px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer;">Update Password</button>
-            </form>
         </div>
+        <div>
+        <form class="gb-card" id="gb-password" method="post" action="<?php echo esc_url($settings_page_url); ?>">
+            <fieldset <?php disabled((bool)$gb_preview); ?>>
+            <div class="gb-card-head"><h2 class="gb-card-title">Change password</h2></div>
+            <input type="hidden" name="gb_pw_action" value="change_password">
+            <input type="hidden" name="gb_pw_redirect" value="<?php echo esc_url($settings_page_url); ?>">
+            <?php wp_nonce_field('gb_change_password', 'gb_pw_nonce'); ?>
+            <div class="gb-form-group">
+                <label class="gb-label" for="gb-pw-current">Current password</label>
+                <input class="gb-input" id="gb-pw-current" type="password" name="gb_current_password" required autocomplete="current-password">
+            </div>
+            <div>
+                <div class="gb-form-group">
+                    <label class="gb-label" for="gb-pw-new">New password</label>
+                    <input class="gb-input" id="gb-pw-new" type="password" name="gb_new_password" required minlength="8" autocomplete="new-password">
+                </div>
+                <div class="gb-form-group">
+                    <label class="gb-label" for="gb-pw-confirm">Confirm new password</label>
+                    <input class="gb-input" id="gb-pw-confirm" type="password" name="gb_confirm_password" required minlength="8" autocomplete="new-password">
+                </div>
+            </div>
+            <p class="gb-hint">At least 8 characters.</p>
+            <div class="gb-form-actions">
+                <button type="submit" class="gb-btn gb-btn-primary">Update password</button>
+            </div>
+            </fieldset>
+        </form>
 
-        <div class="gb-card" style="padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0; border-left: 4px solid #dc2626; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-            <h3 style="font-size: 18px; font-weight: 800; color: #dc2626; margin-bottom: 15px;">Danger Zone</h3>
-            <p style="color: #64748b; font-size: 14px; margin-bottom: 20px; line-height: 1.5;">Account deletion is permanent and removes your profile and listings. To protect against accidental loss and keep booking/payment records compliant, deletions are handled by our team on request.</p>
-            <a href="<?php echo esc_url(add_query_arg('subject', rawurlencode('Account deletion request'), home_url('/contact-support'))); ?>" class="gb-btn" style="display:inline-block; text-decoration:none; background: #fff; color: #dc2626; border: 1px solid #dc2626; padding: 10px 20px; border-radius: 6px; font-weight: 700; cursor: pointer;">Request Account Deletion</a>
+        <div class="gb-card">
+            <div class="gb-card-head"><h2 class="gb-card-title">Close your account</h2></div>
+            <p class="gb-hint">Closing your account removes your profile and listing for good. So nothing is lost by accident, and so booking and payment records stay correct, the team does this for you on request.</p>
+            <a href="<?php echo esc_url(gb_cleaner_preview_link(add_query_arg('subject', rawurlencode('Account deletion request'), home_url('/contact-support/')), $gb_preview)); ?>" class="gb-btn gb-btn-danger">Ask to close my account</a>
+        </div>
+        </div>
         </div>
 
     </div>

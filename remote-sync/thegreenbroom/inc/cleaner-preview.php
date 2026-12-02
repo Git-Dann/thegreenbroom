@@ -18,11 +18,45 @@ function gb_cleaner_preview_context() {
 function gb_cleaner_preview_link($url, $preview) {
     if (!$preview) { return $url; }
     $path = trim((string)parse_url($url, PHP_URL_PATH), '/');
-    if (in_array($path, ['cleaner-dashboard','edit-profile','verify-profile'], true)) {
-        return add_query_arg('gb_preview_cleaner', $preview['id'], $url);
+    // Every page linked from the cleaner dashboard can be previewed. Anything
+    // else (the public site, Stripe) is out of bounds while previewing.
+    if (in_array($path, ['cleaner-dashboard','edit-profile','verify-profile','schedule','inbox','settings','contact-support'], true)) {
+        $fragment = (string)parse_url($url, PHP_URL_FRAGMENT);
+        $url = add_query_arg('gb_preview_cleaner', $preview['id'], preg_replace('/#.*$/', '', $url));
+        return $fragment !== '' ? $url . '#' . $fragment : $url;
     }
     return '#gb-preview-notice';
 }
+/**
+ * The green header shared by every page that opens from the cleaner
+ * dashboard: a way back, the page title and one line on what it is for.
+ */
+function gb_cleaner_page_hero($title, $subtitle = '', $preview = null) {
+    ?>
+    <div class="gb-hero-sm">
+        <div class="gb-container">
+            <a class="gb-subpage-back" href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/cleaner-dashboard/'), $preview)); ?>">&larr; Back to dashboard</a>
+            <h1><?php echo esc_html($title); ?></h1>
+            <?php if ($subtitle !== ''): ?><p><?php echo esc_html($subtitle); ?></p><?php endif; ?>
+        </div>
+    </div>
+    <?php
+}
+
+/**
+ * The cleaner profile a page should show: the one being previewed, or the
+ * signed-in cleaner's own. Returns [user, profile id] (id 0 if none).
+ */
+function gb_cleaner_page_subject($preview) {
+    $user = $preview ? $preview['user'] : wp_get_current_user();
+    $ids = get_posts([
+        'post_type' => 'gb_cleaner', 'p' => $preview ? $preview['id'] : 0,
+        'author' => $user->ID, 'posts_per_page' => 1, 'fields' => 'ids',
+        'post_status' => ['publish', 'pending', 'draft'],
+    ]);
+    return [$user, $ids ? (int)$ids[0] : 0];
+}
+
 function gb_cleaner_preview_toolbar($preview = null) {
     if (!current_user_can('manage_options')) { return; }
     $profiles = get_posts(['post_type'=>'gb_cleaner', 'post_status'=>['publish','pending','draft'], 'posts_per_page'=>-1, 'orderby'=>'title', 'order'=>'ASC', 'suppress_filters'=>true]);

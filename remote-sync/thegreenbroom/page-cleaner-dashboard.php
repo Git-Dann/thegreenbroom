@@ -126,7 +126,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         <div class="gb-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
             <div style="text-align:left;">
                 <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
-                    <h1 style="margin:0;">Hello, <?php echo esc_html($first_name); ?>!</h1>
+                    <h1 style="margin:0;">Hello, <?php echo esc_html(function_exists('gb_first_name_only') ? gb_first_name_only($first_name) : $first_name); ?>!</h1>
                     <span class="gb-badge <?php echo $sub_class; ?>" style="margin-top:5px;"><?php echo $sub_label; ?></span>
                     <?php if (!$is_live): ?>
                         <?php // Sits beside the subscription pill so the two read as one status line. ?>
@@ -162,7 +162,59 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         : true;
     ?>
     <?php if ($gb_pilot_paused): ?><div class="gb-container"><?php gb_pilot_notice(); ?></div><?php endif; ?>
-    <?php if ($gb_block !== true && !$gb_pilot_paused): ?>
+    <?php
+    /*
+     * Signed up but not submitted yet: this is where most cleaners stop.
+     * Instead of one line of instructions, show exactly what is done, what is
+     * left, and help with the step people get stuck on (the DBS), so finishing
+     * feels close. Each item opens the form at the right section.
+     */
+    $gb_applying = $cleaner_id && !$is_live && !$gb_pilot_paused && $profile_status !== 'pending' && $gb_block === 'not_live';
+    if ($gb_applying):
+        $gb_gaps = function_exists('gb_get_cleaner_vetting_gaps') ? gb_get_cleaner_vetting_gaps($cleaner_id) : [];
+        $gb_steps = [
+            ['done' => true, 'label' => 'Create your account', 'short' => 'Account', 'help' => 'Done. Welcome to The Green Broom.', 'anchor' => ''],
+            ['done' => !in_array('Phone', $gb_gaps, true), 'label' => 'Add your phone number', 'short' => 'Phone number', 'help' => 'So we can reach you about your application.', 'anchor' => '#gb-contact'],
+            ['done' => !in_array('ID', $gb_gaps, true), 'label' => 'Upload your photo ID', 'short' => 'Photo ID', 'help' => 'A passport or driving licence. A clear photo or scan is fine.', 'anchor' => '#gb-document-id'],
+            ['done' => !in_array('DBS', $gb_gaps, true), 'label' => 'Upload your Basic DBS certificate', 'short' => 'DBS certificate', 'help' => 'dbs', 'anchor' => '#gb-document-dbs'],
+            ['done' => !in_array('Ref 1', $gb_gaps, true) && !in_array('Ref 2', $gb_gaps, true), 'label' => 'Add two character references', 'short' => 'Two references', 'help' => 'Two people who know you and are not relatives. We contact them, not you.', 'anchor' => '#gb-reference-1'],
+            ['done' => !in_array('Terms', $gb_gaps, true), 'label' => 'Sign the Terms of Association', 'short' => 'Signed terms', 'help' => 'Read and sign online in a couple of minutes.', 'anchor' => '#gb-terms'],
+        ];
+        $gb_done  = count(array_filter(array_column($gb_steps, 'done')));
+        $gb_total = count($gb_steps);
+        $gb_left  = $gb_total - $gb_done;
+        $gb_next_anchor = '';
+        foreach ($gb_steps as $gb_s) { if (!$gb_s['done']) { $gb_next_anchor = $gb_s['anchor']; break; } }
+        $gb_title = $gb_left === 0 ? 'Everything is ready: submit your application' : ($gb_left === 1 ? 'Just one step left' : 'You are ' . $gb_left . ' steps away from going live');
+    ?>
+        <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
+            <div class="gb-card" style="padding:20px 24px; margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px 20px; flex-wrap:wrap;">
+                    <div style="min-width:0;">
+                        <h2 style="margin:0 0 2px; font-size:1.15rem;"><?php echo esc_html($gb_title); ?></h2>
+                        <p style="margin:0; font-size:14px; color:var(--text-muted);"><?php echo (int) $gb_done; ?> of <?php echo (int) $gb_total; ?> done. Everything saves as you go, so you can finish in stages.</p>
+                    </div>
+                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_next_anchor), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="white-space:nowrap;"><?php echo $gb_left === 0 ? 'Submit my application' : 'Continue my application'; ?></a>
+                </div>
+                <div style="height:6px; background:#e8f5e9; border-radius:999px; overflow:hidden; margin:14px 0 12px;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total; ?>" aria-valuenow="<?php echo (int) $gb_done; ?>" aria-label="Application progress">
+                    <div style="height:100%; width:<?php echo (int) round($gb_done / $gb_total * 100); ?>%; background:var(--color-primary);"></div>
+                </div>
+                <ul style="display:flex; flex-wrap:wrap; gap:6px 20px; margin:0; padding:0; list-style:none; font-size:13.5px;">
+                    <?php foreach ($gb_steps as $gb_s): ?>
+                        <li style="display:flex; align-items:center; gap:7px;">
+                            <span aria-hidden="true" style="width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; <?php echo $gb_s['done'] ? 'background:var(--color-primary); color:#fff;' : 'border:1.5px solid #cbd5e1; color:transparent;'; ?>">&#10003;</span>
+                            <?php if ($gb_s['done'] || $gb_s['anchor'] === ''): ?>
+                                <span style="color:var(--text-muted);"><?php echo esc_html($gb_s['short']); ?><span class="screen-reader-text"><?php echo $gb_s['done'] ? ' (done)' : ''; ?></span></span>
+                            <?php else: ?>
+                                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_s['anchor']), $gb_preview)); ?>" style="font-weight:600;"><?php echo esc_html($gb_s['short']); ?></a>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+    <?php endif; ?>
+    <?php if ($gb_block !== true && !$gb_pilot_paused && empty($gb_applying)): ?>
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
             <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:20px 22px; margin-bottom:20px;">
                 <div style="font-weight:800; color:#92400e; font-size:16px; margin-bottom:6px;">
@@ -234,6 +286,20 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                 <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/edit-profile/#photo'), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="text-decoration:none; white-space:nowrap;">Add your photo</a>
             </div>
         <?php endif; ?>
+        <?php if (!$is_live): ?>
+            <?php
+            // Until they are live the figures below can only be zero, which is
+            // no reason to carry on. Show what finishing gets them instead.
+            ?>
+            <div class="gb-grid-4 mb-20">
+                <?php foreach ([['3 months', 'Free to start'], ['0%', 'Commission taken'], ['Insured', 'Cover included'], ['Local', 'Customers near you']] as $gb_perk): ?>
+                    <div class="gb-card text-center">
+                        <span style="font-size:2rem; font-weight:800; color:var(--color-primary); display:block;"><?php echo esc_html($gb_perk[0]); ?></span>
+                        <span style="font-size:0.8rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;"><?php echo esc_html($gb_perk[1]); ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
         <div class="gb-grid-4 mb-20">
             <div class="gb-card text-center">
                 <span style="font-size:2rem; font-weight:800; color:var(--color-primary); display:block;">£<?php echo $earnings; ?></span>
@@ -252,6 +318,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                 <span style="font-size:0.8rem; text-transform:uppercase; color:var(--text-muted); font-weight:700;">Views</span>
             </div>
         </div>
+        <?php endif; ?>
 
         <h2 class="mb-20">Manage Your Business</h2>
         

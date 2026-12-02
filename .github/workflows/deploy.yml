@@ -45,9 +45,12 @@ jobs:
 
       - name: Register password mask
         if: inputs.ssh_password != ''
-        env:
-          SSHPASS: ${{ inputs.ssh_password }}
-        run: echo "::add-mask::$SSHPASS"
+        # Read straight from the run's event data. Passing it in through this
+        # step's env printed it once in plain text: GitHub lists a step's env
+        # in the log before the step runs, so before the mask existed.
+        run: |
+          PW="$(jq -r '.inputs.ssh_password // empty' "$GITHUB_EVENT_PATH")"
+          echo "::add-mask::$PW"
 
       - name: Resolve connection settings
         id: conn

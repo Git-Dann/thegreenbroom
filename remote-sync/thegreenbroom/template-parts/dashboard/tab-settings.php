@@ -80,6 +80,12 @@ foreach ($gb_settings_groups as $gb_group_items) {
     }
 }
 
+// The four groups are the tabs; each tab shows its sections one under another.
+$gb_settings_tabs = [];
+foreach ($gb_settings_groups as $gb_group_label => $gb_group_items) {
+    $gb_settings_tabs[sanitize_title($gb_group_label)] = ['label' => $gb_group_label, 'sections' => array_column($gb_group_items, 0)];
+}
+
 $active_settings_section = isset($_GET['section']) ? sanitize_key(wp_unslash($_GET['section'])) : 'stripe';
 if (!in_array($active_settings_section, $settings_sections, true)) {
     // ?section=env still lands here: Environment was folded into this screen.
@@ -95,28 +101,12 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     .gb-settings-summary span::before { content:""; width:7px; height:7px; border-radius:50%; background:#94a3b8; }
     .gb-settings-summary .is-good::before { background:#16a34a; }
     .gb-settings-summary .is-warn::before { background:#d97706; }
-    .gb-settings-shell { display:grid; grid-template-columns:220px minmax(0, 1fr); gap:22px; align-items:start; }
-    .gb-settings-nav { position:sticky; top:20px; }
-    .gb-settings-nav-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
-    .gb-settings-nav-title { margin:0 8px 10px; color:#0f172a; font-size:13px; font-weight:800; }
-    .gb-settings-nav-link { display:flex; align-items:center; gap:10px; width:100%; padding:10px 9px; border:0; border-radius:8px; background:transparent; color:#64748b; font:inherit; font-size:12px; font-weight:700; text-align:left; text-decoration:none; cursor:pointer; }
-    .gb-settings-nav-link:hover { background:#f8fafc; color:#1b5e20; }
-    .gb-settings-nav-link.is-active { background:#ecfdf3; color:#166534; }
-    .gb-settings-nav-link small { display:block; margin-top:2px; color:#94a3b8; font-size:10px; font-weight:500; }
-    .gb-settings-nav-link.is-active small { color:#4d7c5a; }
-    .gb-settings-nav-icon { width:22px; color:inherit; text-align:center; font-size:14px; }
-    .gb-settings-content { min-width:0; }
+    .gb-settings-tabs { flex-wrap: wrap; }
+    .gb-settings-tabs .gb-settings-tab-count { opacity: .7; font-weight: 600; }
+    .gb-settings-content > form { display: flex; flex-direction: column; }
+    .gb-settings-content .gb-settings-panel { margin-bottom: 20px; }
     html.gb-settings-js .gb-settings-panel:not(.is-active) { display:none; }
     .gb-input { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; box-sizing: border-box; font-family: inherit; }
-    @media (max-width: 900px) {
-        .gb-settings-shell { grid-template-columns:1fr; }
-        .gb-settings-nav { position:static; }
-        .gb-settings-nav-card { display:flex; gap:8px; overflow-x:auto; padding:8px; }
-        .gb-settings-nav-title { display:none; }
-        .gb-settings-nav-link { flex:0 0 auto; width:auto; white-space:nowrap; }
-        .gb-settings-nav-link small { display:none; }
-        .gb-settings-nav-icon { display:none; }
-    }
     @media (max-width: 640px) {
         .gb-settings-header { align-items:flex-start; flex-direction:column; gap:16px; }
         .gb-settings-header__actions { width:100%; }
@@ -124,34 +114,24 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     }
 </style>
 
-<div class="booking-controls gb-settings-header">
-    <div>
-        <a href="?tab=overview" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Dashboard</a>
-        <h1 class="gb-title" style="margin:10px 0 0; font-size:28px; font-weight:800; color:#0f172a;">Platform Settings</h1>
-        <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Control payment environment, safeguarding rules, and platform configuration.</p>
-        <div class="gb-settings-summary" aria-label="Settings status">
+<?php ob_start(); ?>
+    <div class="gb-settings-summary" aria-label="Settings status">
             <span class="<?php echo $stripe_mode === 'live' ? 'is-warn' : 'is-good'; ?>">Stripe: <?php echo esc_html($stripe_mode_label); ?></span>
             <?php $gb_mail_attention = function_exists('gb_outbox_needs_attention') ? gb_outbox_needs_attention() : ['any' => false]; ?>
             <span class="<?php echo $brevo_enabled && $brevo_key_present && empty($gb_mail_attention['any']) ? 'is-good' : 'is-warn'; ?>">Email: <?php echo !($brevo_enabled && $brevo_key_present) ? 'Needs setup' : (empty($gb_mail_attention['any']) ? 'Healthy' : 'Needs a look'); ?></span>
             <span class="<?php echo empty($stripe_missing) ? 'is-good' : 'is-warn'; ?>">Stripe keys: <?php echo empty($stripe_missing) ? 'Complete' : 'Action needed'; ?></span>
         </div>
-    </div>
+<?php gb_os_header_open('Settings', array_merge(['eyebrow' => 'Setup', 'sub' => 'Payments, safeguarding rules, emails and how the platform runs.'], ['after' => ob_get_clean()])); ?>
     <div class="gb-settings-header__actions">
         <button type="submit" form="gb-settings-form" class="gb-header-btn" style="height:44px; background:#2e7d32; color:white; border:none; padding:0 30px; border-radius:8px; font-weight:700; cursor:pointer;">Update Settings</button>
     </div>
 </div>
-<div class="gb-builder-layout gb-settings-shell" data-settings-shell>
-    <aside class="gb-settings-nav" aria-label="Settings sections">
-        <div class="gb-settings-nav-card">
-            <p class="gb-settings-nav-title">Settings</p>
-            <?php foreach ($gb_settings_groups as $gb_group_label => $gb_group_items): ?>
-                <p class="gb-settings-nav-group"><?php echo esc_html($gb_group_label); ?></p>
-                <?php foreach ($gb_group_items as $gb_item): ?>
-                    <a href="#<?php echo esc_attr($gb_item[0]); ?>" class="gb-settings-nav-link" data-settings-target="<?php echo esc_attr($gb_item[0]); ?>"><span class="gb-settings-nav-icon"><?php echo esc_html($gb_item[1]); ?></span><span><?php echo esc_html($gb_item[2]); ?><small><?php echo esc_html($gb_item[3]); ?></small></span></a>
-                <?php endforeach; ?>
-            <?php endforeach; ?>
-        </div>
-    </aside>
+<div class="gb-settings-shell" data-settings-shell>
+    <div class="gb-filter-bar gb-settings-tabs" role="tablist" aria-label="Settings sections">
+        <?php foreach ($gb_settings_tabs as $gb_tab_slug => $gb_tab): ?>
+            <button type="button" class="btn-os" role="tab" data-settings-group="<?php echo esc_attr($gb_tab_slug); ?>" data-settings-sections="<?php echo esc_attr(implode(' ', $gb_tab['sections'])); ?>"><?php echo esc_html($gb_tab['label']); ?></button>
+        <?php endforeach; ?>
+    </div>
 
     <div class="gb-builder-content gb-settings-content">
         <form method="post" id="gb-settings-form">
@@ -1397,41 +1377,56 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
 
     document.documentElement.classList.add('gb-settings-js');
     var panels = Array.prototype.slice.call(shell.querySelectorAll('.gb-settings-panel'));
-    var links = Array.prototype.slice.call(shell.querySelectorAll('[data-settings-target]'));
+    var tabs = Array.prototype.slice.call(shell.querySelectorAll('[data-settings-group]'));
+    var sectionInput = shell.querySelector('input[name="_gb_settings_section"]');
     var defaultSection = <?php echo wp_json_encode($active_settings_section); ?>;
 
-    function activate(section, updateUrl) {
-        var target = panels.find(function (panel) { return panel.id === section; });
-        if (!target) {
-            section = defaultSection;
-            target = panels.find(function (panel) { return panel.id === section; });
-        }
-
-        panels.forEach(function (panel) {
-            panel.classList.toggle('is-active', panel === target);
-        });
-        links.forEach(function (link) {
-            var active = link.getAttribute('data-settings-target') === section;
-            link.classList.toggle('is-active', active);
-            if (active) link.setAttribute('aria-current', 'page');
-            else link.removeAttribute('aria-current');
-        });
-
-        if (updateUrl) {
-            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(section));
-        }
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    function sectionsOf(tab) { return tab.getAttribute('data-settings-sections').split(' '); }
+    function tabFor(section) {
+        return tabs.find(function (tab) { return sectionsOf(tab).indexOf(section) !== -1; }) || tabs[0];
     }
 
-    links.forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            event.preventDefault();
-            activate(link.getAttribute('data-settings-target'), true);
+    // Show one group's sections, in the order the group lists them. A
+    // section asked for by link is scrolled to; a tab click starts at the top.
+    function activate(tab, section, updateUrl) {
+        var wanted = sectionsOf(tab);
+        panels.forEach(function (panel) {
+            var at = wanted.indexOf(panel.id);
+            panel.classList.toggle('is-active', at !== -1);
+            panel.style.order = at === -1 ? '' : String(at);
         });
+        tabs.forEach(function (t) {
+            var on = t === tab;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var first = section && wanted.indexOf(section) !== -1 ? section : wanted[0];
+        if (sectionInput) { sectionInput.value = first; }
+        if (updateUrl) {
+            window.history.replaceState({}, '', window.location.pathname + '?tab=settings&section=' + encodeURIComponent(first));
+        }
+        if (section && section !== wanted[0]) {
+            var target = document.getElementById(section);
+            if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        }
+    }
+
+    tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () { activate(tab, null, true); });
     });
 
-    var hashSection = window.location.hash ? window.location.hash.slice(1) : '';
-    activate(hashSection || defaultSection, false);
+    // Links inside a panel that point at another section (#email, #stripe...).
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest && event.target.closest('a[href^="#"]');
+        if (!link) return;
+        var id = link.getAttribute('href').slice(1);
+        if (!panels.some(function (p) { return p.id === id; })) return;
+        event.preventDefault();
+        activate(tabFor(id), id, true);
+    });
+
+    var wanted = window.location.hash ? window.location.hash.slice(1) : defaultSection;
+    activate(tabFor(wanted), wanted, false);
 })();
 </script>
 
