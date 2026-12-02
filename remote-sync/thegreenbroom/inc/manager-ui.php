@@ -81,10 +81,10 @@ function gb_manager_todo_items() {
         }
         $ready = function_exists( 'gb_cleaner_approval_blockers' ) && ! gb_cleaner_approval_blockers( $id );
         if ( $ready ) {
-            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Ready to go live. Everything is checked.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Set live', 'tone' => 'ok' );
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Everything is checked. Ready to go live.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Set live', 'tone' => 'ok', 'group' => 'applications' );
         } elseif ( $steps ) {
             $what    = ucfirst( implode( ', ', array_slice( $steps, 0, -1 ) ) . ( count( $steps ) > 1 ? ' and ' : '' ) . end( $steps ) ) . '.';
-            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Application in. ' . $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review' );
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review', 'group' => 'applications' );
         }
     }
 
@@ -92,7 +92,7 @@ function gb_manager_todo_items() {
     $live = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) );
     foreach ( array_merge( $pending, $live ) as $id ) {
         if ( get_post_meta( $id, '_gb_photo_new', true ) ) {
-            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'New profile photo. Check it is a clear photo of their face.', 'url' => gb_vetting_manager_url( $id, 'profile' ), 'button' => 'View photo', 'seen' => $id );
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Check it is a clear photo of their face.', 'url' => gb_vetting_manager_url( $id, 'profile' ), 'button' => 'View photo', 'seen' => $id, 'group' => 'photos' );
         }
     }
     foreach ( $live as $id ) {
@@ -100,10 +100,11 @@ function gb_manager_todo_items() {
         if ( $due && $due <= $now + 30 * DAY_IN_SECONDS ) {
             $items[] = array(
                 'who'    => get_the_title( $id ),
-                'what'   => ( $due < $now ? 'DBS renewal overdue since ' : 'DBS renewal due ' ) . date_i18n( 'j F', $due ) . '. Record their new certificate.',
+                'what'   => ( $due < $now ? 'Overdue since ' : 'Due ' ) . date_i18n( 'j F', $due ) . '. Record their new certificate.',
                 'url'    => gb_vetting_manager_url( $id, 'verification' ),
                 'button' => 'Open',
                 'tone'   => $due < $now ? 'warn' : '',
+                'group'  => 'renewals',
             );
         }
     }
@@ -119,10 +120,10 @@ function gb_manager_todo_items() {
         }
     }
     if ( $tickets ) {
-        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle' );
+        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle', 'group' => 'messages' );
     }
     if ( $unread ) {
-        $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply' );
+        $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages' );
     }
 
     // People waiting to join somewhere you do not recruit yet.
@@ -131,9 +132,20 @@ function gb_manager_todo_items() {
             return empty( $e['invited'] );
         } ) );
         if ( $waiting ) {
-            $items[] = array( 'who' => 'Waiting list', 'what' => $waiting . ( $waiting === 1 ? ' cleaner wants' : ' cleaners want' ) . ' to join outside your areas.', 'url' => home_url( '/manager-dashboard/?tab=cleaners#gb-waitlist' ), 'button' => 'View' );
+            $items[] = array( 'who' => '', 'what' => $waiting . ( $waiting === 1 ? ' cleaner wants' : ' cleaners want' ) . ' to join outside your areas.', 'url' => home_url( '/manager-dashboard/?tab=cleaners#gb-waitlist' ), 'button' => 'View', 'group' => 'waiting' );
         }
     }
 
     return $items;
+}
+
+/** The sections of the Needs you today card, in the order they show. */
+function gb_manager_todo_groups() {
+    return array(
+        'applications' => array( 'label' => 'Applications', 'icon' => 'dashicons-id-alt' ),
+        'renewals'     => array( 'label' => 'DBS renewals', 'icon' => 'dashicons-shield' ),
+        'photos'       => array( 'label' => 'New photos', 'icon' => 'dashicons-format-image' ),
+        'messages'     => array( 'label' => 'Messages', 'icon' => 'dashicons-email-alt' ),
+        'waiting'      => array( 'label' => 'Waiting list', 'icon' => 'dashicons-groups' ),
+    );
 }

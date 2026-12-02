@@ -239,12 +239,19 @@ $active_services_count = (int) $service_post_counts->publish;
     .gb-todo { min-height: 0; margin-bottom: 20px; }
     .gb-todo:hover { transform: none; box-shadow: none; }
     .gb-todo .gb-widget-body { padding: 0; }
-    .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #f1f5f9; }
-    .gb-todo-row:first-child { border-top: 0; }
+    .gb-todo-group + .gb-todo-group { border-top: 1px solid #e2e8f0; }
+    .gb-todo-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
+    .gb-todo-group-head .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
+    .gb-todo-count { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; }
+    .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+    .gb-todo-row + .gb-todo-row { border-top: 1px solid #f1f5f9; }
+    .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 14px; }
     .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
     .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
     .gb-todo-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-    .gb-todo-actions form { margin: 0; }
+    .gb-todo-actions form { margin: 0; display: flex; }
+    /* The form button and the link next to it, the same size. */
+    .gb-todo-actions .gb-btn-small-os { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; box-sizing: border-box; font-family: inherit; font-size: 12px; line-height: 1; white-space: nowrap; }
     .gb-todo-ok .gb-todo-text strong { color: #166534; }
     .gb-todo-warn .gb-todo-text strong { color: #92400e; }
     .gb-todo-empty { padding: 16px; font-size: 13.5px; color: #64748b; }
@@ -252,6 +259,7 @@ $active_services_count = (int) $service_post_counts->publish;
         .gb-todo-row { flex-wrap: wrap; gap: 8px; }
         .gb-todo-actions { width: 100%; }
         .gb-todo-actions > * { flex: 1 1 0; text-align: center; }
+        .gb-todo-actions form .gb-btn-small-os, .gb-todo-actions > .gb-btn-small-os { width: 100%; height: 40px; }
     }
 
 </style>
@@ -267,21 +275,39 @@ $active_services_count = (int) $service_post_counts->publish;
         <?php if (!$gb_todo): ?>
             <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
         <?php endif; ?>
-        <?php foreach ($gb_todo as $gb_t): ?>
-            <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
-                <div class="gb-todo-text"><strong><?php echo esc_html($gb_t['who']); ?></strong><?php echo esc_html($gb_t['what']); ?></div>
-                <div class="gb-todo-actions">
-                    <?php if (!empty($gb_t['seen'])): ?>
-                        <form method="post">
-                            <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                            <input type="hidden" name="gb_save_action" value="photo_seen">
-                            <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['seen']; ?>">
-                            <button type="submit" class="gb-btn-small-os">Looks fine</button>
-                        </form>
-                    <?php endif; ?>
-                    <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+        <?php
+        // Grouped into sections, each with its own heading and count, in a fixed order.
+        $gb_todo_groups = function_exists('gb_manager_todo_groups') ? gb_manager_todo_groups() : [];
+        $gb_todo_by     = [];
+        foreach ($gb_todo as $gb_t) {
+            $gb_todo_by[$gb_t['group'] ?? 'other'][] = $gb_t;
+        }
+        ?>
+        <?php foreach ($gb_todo_groups + ['other' => ['label' => 'Other', 'icon' => 'dashicons-flag']] as $gb_gk => $gb_g): ?>
+            <?php if (empty($gb_todo_by[$gb_gk])) { continue; } ?>
+            <section class="gb-todo-group" aria-label="<?php echo esc_attr($gb_g['label']); ?>">
+                <div class="gb-todo-group-head">
+                    <span class="dashicons <?php echo esc_attr($gb_g['icon']); ?>" aria-hidden="true"></span>
+                    <?php echo esc_html($gb_g['label']); ?>
+                    <span class="gb-todo-count"><?php echo count($gb_todo_by[$gb_gk]); ?></span>
                 </div>
-            </div>
+                <?php foreach ($gb_todo_by[$gb_gk] as $gb_t): ?>
+                    <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
+                        <div class="gb-todo-text"><?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><?php endif; ?><?php echo esc_html($gb_t['what']); ?></div>
+                        <div class="gb-todo-actions">
+                            <?php if (!empty($gb_t['seen'])): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="photo_seen">
+                                    <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['seen']; ?>">
+                                    <button type="submit" class="gb-btn-small-os">Looks fine</button>
+                                </form>
+                            <?php endif; ?>
+                            <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </section>
         <?php endforeach; ?>
     </div>
 </div>
