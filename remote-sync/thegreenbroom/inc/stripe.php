@@ -322,6 +322,8 @@ function gb_cleaner_booking_block_reason($cleaner_id) {
         return function_exists('gb_bookings_paused') && gb_bookings_paused() ? 'paused' : true;
     }
 
+    if (gb_cleaner_pilot_paused($cleaner_id)) { return 'pilot_area'; }
+
     // Only a live, approved cleaner can be paid. A draft, pending or withdrawn
     // profile was still bookable by its /book-now/?cleaner= address.
     if (get_post_status($cleaner_id) !== 'publish') {
@@ -461,6 +463,9 @@ function gb_handle_connect_onboarding() {
         gb_connect_redirect_with_notice($redirect_to, 'error', 'That page had been open a while, so we stopped. Please try again.');
     }
 
+    if (gb_cleaner_pilot_paused($cleaner_id)) {
+        gb_connect_redirect_with_notice($redirect_to, 'error', 'Payment setup is paused during the regional pilot. Please check your cleaner dashboard.');
+    }
     $account = gb_create_connect_account_for_cleaner($cleaner_id);
     if (is_wp_error($account)) {
         gb_connect_redirect_with_notice($redirect_to, 'error', $account->get_error_message());

@@ -444,7 +444,12 @@
                         </div>
                         <div style="margin-bottom:15px;">
                             <label class="gb-os-label">Location</label>
-                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>">
+                            <input type="text" name="_gb_location" class="gb-os-input" value="<?php echo esc_attr($loc); ?>
+            <label for="gb-pilot-status">Pilot Area Decision</label>
+            <select id="gb-pilot-status" name="_gb_pilot_area_status" class="gb-os-input">
+                <?php foreach ([''=>'Use Service Area', 'allowed'=>'Area Confirmed — Allow Setup', 'outside'=>'Outside Pilot — Pause Setup'] as $value=>$label): ?><option value="<?php echo esc_attr($value); ?>" <?php selected(get_post_meta($pid, '_gb_pilot_area_status', true), $value); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
+            </select>
+">
                         </div>
                         <label class="gb-os-label">Experience</label>
                         <input type="text" name="_gb_experience" class="gb-os-input" value="<?php echo esc_attr($exp); ?>">

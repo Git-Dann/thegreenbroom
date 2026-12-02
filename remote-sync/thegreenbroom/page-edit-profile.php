@@ -28,6 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
     if (empty($_POST['gb_edit_profile_nonce']) || !wp_verify_nonce($_POST['gb_edit_profile_nonce'], 'gb_edit_profile')) {
         $msg = '<div style="background:#fee2e2; color:#991b1b; padding:15px; border-radius:8px; margin-bottom:20px;">Security check failed. Please refresh and try again.</div>';
     } else {
+        if (isset($_POST['service_area'])) {
+            $area = sanitize_text_field(wp_unslash($_POST['service_area']));
+            if ($area === 'outside' || gb_application_area_allowed($area)) { update_post_meta($cleaner_id, '_gb_application_service_area', $area); }
+        }
         $bio = isset($_POST['bio']) ? wp_kses_post(wp_unslash($_POST['bio'])) : '';
         $rate = isset($_POST['rate']) ? sanitize_text_field(wp_unslash($_POST['rate'])) : '';
         $loc = isset($_POST['location']) ? sanitize_text_field(wp_unslash($_POST['location'])) : '';
@@ -140,6 +144,12 @@ gb_cleaner_preview_toolbar($gb_preview);
             <input type="hidden" name="gb_save" value="1">
             <?php wp_nonce_field('gb_edit_profile', 'gb_edit_profile_nonce'); ?>
 
+            <label for="gb-service-area" style="display:block; font-weight:700; margin:0 0 8px;">Where Will You Provide Cleaning?</label>
+            <select id="gb-service-area" name="service_area" class="gb-input" style="margin-bottom:20px;">
+                <option value="">Confirm Your Service Area</option>
+                <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
+                <option value="outside" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), 'outside'); ?>>Outside These Areas</option>
+            </select>
             <div id="photo" class="gb-photo-row <?php echo $gb_photo_url ? '' : 'missing'; ?>">
                 <?php if ($gb_photo_url): ?>
                     <img src="<?php echo esc_url($gb_photo_url); ?>" class="gb-photo-preview" alt="Your profile photo">
