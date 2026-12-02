@@ -595,6 +595,12 @@ if (isset($_POST['gb_save_action'])) {
             }
         }
 
+        // A live cleaner whose reference tick was set automatically before
+        // 2 December: this save is the manager's decision on it.
+        if (function_exists('gb_refs_confirmation_saved') && function_exists('gb_get_cleaner_checks')) {
+            gb_refs_confirmation_saved($pid, !empty(gb_get_cleaner_checks($pid)['refs']));
+        }
+
         // Keep location keys synced for manager/public cleaner pages.
         gb_set_cleaner_location($pid, $location);
 

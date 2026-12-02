@@ -18,9 +18,9 @@ function gb_cleaner_pilot_paused($id) {
 }
 function gb_pilot_notice() {
     ?><section id="gb-pilot-notice" style="padding:22px; margin:20px 0; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; color:#14532d;">
-        <h2 style="margin:0 0 8px; font-size:22px;">Thanks for joining — stay tuned</h2>
-        <p style="margin:0 0 12px; line-height:1.7;">We’re currently running a pilot in selected areas of the North West and plan to roll out gradually across the country. Your account is here to stay. Verification, scheduling and new payment setup are paused until we can confirm you serve a supported area.</p>
-        <p style="margin:0 0 14px;">Current areas: <?php echo esc_html(implode(', ', gb_application_areas())); ?>. If you serve one of these areas, update your profile or contact the team.</p>
+        <h2 style="margin:0 0 8px; font-size:22px;">Thanks for signing up</h2>
+        <p style="margin:0 0 12px; line-height:1.7;">We're rolling The Green Broom out gradually, and for now we're focused on Merseyside and the areas around it. Your account is safe and will stay here, and we'll be in touch as soon as we're working in your area. Until then, verification, your schedule and payment setup are paused.</p>
+        <p style="margin:0 0 14px;">Areas we cover now: <?php echo esc_html(implode(', ', gb_application_areas())); ?>. If you do work in one of these areas, update your service area or get in touch.</p>
         <a href="<?php echo esc_url(home_url('/edit-profile/')); ?>">Update my service area</a> · <a href="<?php echo esc_url(home_url('/contact-support/')); ?>">Contact support</a>
     </section><?php
 }

@@ -144,11 +144,11 @@ gb_cleaner_preview_toolbar($gb_preview);
             <input type="hidden" name="gb_save" value="1">
             <?php wp_nonce_field('gb_edit_profile', 'gb_edit_profile_nonce'); ?>
 
-            <label for="gb-service-area" style="display:block; font-weight:700; margin:0 0 8px;">Where Will You Provide Cleaning?</label>
+            <label for="gb-service-area" style="display:block; font-weight:700; margin:0 0 8px;">Where will you provide cleaning?</label>
             <select id="gb-service-area" name="service_area" class="gb-input" style="margin-bottom:20px;">
-                <option value="">Confirm Your Service Area</option>
+                <option value="">Choose your service area</option>
                 <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
-                <option value="outside" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), 'outside'); ?>>Outside These Areas</option>
+                <option value="outside" <?php selected(get_post_meta($cleaner_id, '_gb_application_service_area', true), 'outside'); ?>>Outside these areas</option>
             </select>
             <div id="photo" class="gb-photo-row <?php echo $gb_photo_url ? '' : 'missing'; ?>">
                 <?php if ($gb_photo_url): ?>
