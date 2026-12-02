@@ -80,12 +80,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
         <input type="hidden" name="gb_save_action" value="save_eco_product">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
 
-        <div class="gb-edit-header">
-            <div>
-                <a href="?tab=eco-products" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">&larr; Back to Eco Products</a>
-                <h1 class="gb-title" style="margin:10px 0 0;"><?php echo $pid ? 'Edit Eco Product' : 'Add Eco Product'; ?></h1>
-                <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Title, description and a file or link. Published products appear on the Eco Products page.</p>
-            </div>
+        <?php gb_os_header_open($pid ? 'Edit eco product' : 'Add eco product', ['back' => '?tab=eco-products', 'back_label' => 'Back to eco products', 'sub' => 'Title, description and a file or link. Published products appear on the Eco Products page.']); ?>
             <button type="submit" class="gb-eco-primary" style="height:44px;">Save Product</button>
         </div>
 
@@ -284,16 +279,13 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
     $live_total = isset($counts->publish) ? (int) $counts->publish : 0;
     $draft_total = isset($counts->draft) ? (int) $counts->draft : 0;
 ?>
-    <div class="gb-eco-toolbar">
-        <div>
-            <h1 class="gb-title">Eco Products</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Guides and documents shown on the public Eco Products page. Add as many as you need.</p>
-            <div class="gb-eco-summary" aria-label="Eco product summary">
+    <?php ob_start(); ?>
+        <div class="gb-eco-summary" aria-label="Eco product summary">
                 <span><strong><?php echo esc_html($live_total); ?></strong> published</span>
                 <span><strong><?php echo esc_html($draft_total); ?></strong> hidden</span>
                 <span><strong><?php echo esc_html($live_total + $draft_total); ?></strong> total</span>
             </div>
-        </div>
+    <?php gb_os_header_open('Eco products', array_merge(['eyebrow' => 'Website', 'sub' => 'Guides and documents shown on the public Eco Products page.'], ['after' => ob_get_clean()])); ?>
         <a href="?tab=eco-products&action=edit&id=0" class="gb-eco-primary">+ Add Eco Product</a>
     </div>
 

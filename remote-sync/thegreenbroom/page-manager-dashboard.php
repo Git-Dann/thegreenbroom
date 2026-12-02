@@ -1373,16 +1373,22 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
                 box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
             }
 
+            /* ONE TABLE DESIGN
+               Every list in Manager OS (cleaners, bookings, inbox, helpdesk,
+               members, blog, services, content, analytics) uses these rules,
+               so a table looks the same wherever it appears. */
             .gb-main:not(.gb-tab-overview) table.gb-booking-table,
             .gb-main:not(.gb-tab-overview) table.gb-table,
             .gb-main:not(.gb-tab-overview) table.gb-table-os,
             .gb-main:not(.gb-tab-overview) table.gb-blog-table,
             .gb-main:not(.gb-tab-overview) table.gb-services-table,
             .gb-main:not(.gb-tab-overview) table.gb-support-table,
-            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table {
+            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table,
+            .gb-main:not(.gb-tab-overview) table.gb-an-table {
                 width: 100% !important;
                 border-collapse: collapse !important;
                 background: #ffffff !important;
+                font-size: 13.5px !important;
             }
 
             .gb-main:not(.gb-tab-overview) table.gb-booking-table th,
@@ -1391,16 +1397,18 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
             .gb-main:not(.gb-tab-overview) table.gb-blog-table th,
             .gb-main:not(.gb-tab-overview) table.gb-services-table th,
             .gb-main:not(.gb-tab-overview) table.gb-support-table th,
-            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table th {
-                padding: 14px 15px !important;
+            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table th,
+            .gb-main:not(.gb-tab-overview) table.gb-an-table th {
+                padding: 14px 16px !important;
                 background: #f8fafc !important;
                 color: #64748b !important;
-                font-size: 10px !important;
+                font-size: 11px !important;
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
-                letter-spacing: 0.5px !important;
+                letter-spacing: 0.06em !important;
                 border-bottom: 1px solid #e2e8f0 !important;
                 text-align: left !important;
+                white-space: nowrap;
             }
 
             .gb-main:not(.gb-tab-overview) table.gb-booking-table td,
@@ -1409,12 +1417,72 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
             .gb-main:not(.gb-tab-overview) table.gb-blog-table td,
             .gb-main:not(.gb-tab-overview) table.gb-services-table td,
             .gb-main:not(.gb-tab-overview) table.gb-support-table td,
-            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table td {
-                padding: 16px 15px !important;
+            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table td,
+            .gb-main:not(.gb-tab-overview) table.gb-an-table td {
+                padding: 16px !important;
                 border-bottom: 1px solid #f1f5f9 !important;
                 vertical-align: middle !important;
-                font-size: 13px !important;
+                font-size: 13.5px !important;
+                color: #334155;
             }
+
+            .gb-main:not(.gb-tab-overview) table.gb-booking-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-table-os tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-blog-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-services-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-support-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table tbody tr:last-child td,
+            .gb-main:not(.gb-tab-overview) table.gb-an-table tbody tr:last-child td {
+                border-bottom: 0 !important;
+            }
+
+            .gb-main:not(.gb-tab-overview) table.gb-booking-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-table-os tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-blog-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-services-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-support-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-helpdesk-table tbody tr:hover td,
+            .gb-main:not(.gb-tab-overview) table.gb-an-table tbody tr:hover td {
+                background: #f8fafc;
+            }
+
+            /* An empty list: one quiet line, not a styled row. */
+            .gb-main:not(.gb-tab-overview) .gb-table-empty td,
+            .gb-main:not(.gb-tab-overview) td.gb-table-empty {
+                padding: 36px 16px !important;
+                text-align: center !important;
+                color: #94a3b8 !important;
+                background: #fff !important;
+            }
+
+            /* Bulk actions only appear once a row is ticked. */
+            .gb-bulk-bar[hidden] { display: none !important; }
+
+            /* PAGE HEADER (gb_os_header): a small line above the title, either
+               the section the page sits in or a way back to the list. */
+            .gb-main .gb-os-eyebrow {
+                display: block;
+                color: #64748b;
+                font-size: 12px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+            }
+            .gb-main .gb-os-header .gb-back-link {
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                font-size: 12px !important;
+            }
+            .gb-main .gb-os-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+            .gb-main .gb-os-header .gb-title { margin: 8px 0 0 !important; font-size: 28px !important; font-weight: 800 !important; color: #0f172a !important; letter-spacing: -0.6px !important; }
+            .gb-main .gb-os-header p { margin: 6px 0 0 !important; color: #64748b !important; font-size: 14px !important; }
+            .gb-main .gb-os-header p a { color: #2e7d32; }
+            .gb-os-header-extra > * { margin-top: 0 !important; }
+            .gb-os-header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+            .gb-os-header-actions:empty { display: none; }
+            .gb-os-header-extra { margin-top: 14px; }
 
             .gb-main:not(.gb-tab-overview) .gb-filter-bar {
                 background: #ffffff !important;

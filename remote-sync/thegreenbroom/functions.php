@@ -2724,6 +2724,7 @@ require_once get_template_directory() . '/inc/payment-switches.php';
 require_once get_template_directory() . '/inc/tracking.php';
 require_once get_template_directory() . '/inc/verification-repair.php';
 require_once get_template_directory() . '/inc/name-format.php';
+require_once get_template_directory() . '/inc/manager-ui.php';
 require_once get_template_directory() . '/inc/connect-modes.php';
 require_once get_template_directory() . '/inc/stripe.php';
 require_once get_template_directory() . '/inc/refunds.php';

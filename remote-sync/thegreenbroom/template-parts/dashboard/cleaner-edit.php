@@ -162,16 +162,8 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
         </div>
     <?php endif; ?>
 
-    <div class="gb-edit-header" style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:24px;">
-        <div>
-            <a href="?tab=cleaners" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:12px;">&larr; BACK TO PROFESSIONALS</a>
-            <h1 class="gb-title" style="margin:8px 0 0; font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.8px;"><?php echo esc_html($post->post_title ?: 'New cleaner'); ?></h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">
-                <?php if ($gb_applicant): ?><a href="<?php echo esc_url('mailto:' . $gb_applicant->user_email); ?>" style="color:#2e7d32;"><?php echo esc_html($gb_applicant->user_email); ?></a><?php endif; ?>
-                <?php if ($v_phone): ?> &middot; <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $v_phone)); ?>" style="color:#2e7d32;"><?php echo esc_html($v_phone); ?></a><?php endif; ?>
-                <?php if (!$gb_applicant && !$v_phone): ?>Add the cleaner's details below.<?php endif; ?>
-            </p>
-        </div>
+    <?php ob_start(); ?><?php if ($gb_applicant): ?><a href="<?php echo esc_url('mailto:' . $gb_applicant->user_email); ?>"><?php echo esc_html($gb_applicant->user_email); ?></a><?php endif; ?><?php if ($v_phone): ?> &middot; <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $v_phone)); ?>"><?php echo esc_html($v_phone); ?></a><?php endif; ?><?php if (!$gb_applicant && !$v_phone): ?>Add the cleaner's details below.<?php endif; ?><?php $gb_contact_line = ob_get_clean(); ?>
+    <?php gb_os_header_open($post->post_title ?: 'New cleaner', ['back' => '?tab=cleaners', 'back_label' => 'Back to cleaners', 'sub_html' => $gb_contact_line]); ?>
         <div style="display:flex; gap:12px;">
             <?php // A new or draft profile starts on Pending, never on Live. ?>
             <select name="post_status" class="gb-os-input" style="width:170px;" aria-label="Status">

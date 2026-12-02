@@ -98,12 +98,7 @@ $connected_cleaners = get_posts([
         <input type="hidden" name="gb_save_action" value="save_service">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
 
-        <div class="gb-edit-header">
-            <div>
-                <a href="?tab=services" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Services</a>
-                <h1 class="gb-title" style="margin:10px 0 0; font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;"><?php echo $pid ? 'Edit Service Product' : 'Create Service Product'; ?></h1>
-                <p style="margin:5px 0 0; color:#64748b; font-size:14px;">This page controls the service and the linked Stripe product.</p>
-            </div>
+        <?php gb_os_header_open($pid ? 'Edit service' : 'Add a service', ['back' => '?tab=services', 'back_label' => 'Back to services', 'sub' => 'The service and the linked Stripe product.']); ?>
             <button type="submit" class="gb-header-btn" style="height:44px; background:#2e7d32; color:white; border:none; padding:0 30px; border-radius:8px; font-weight:700; cursor:pointer;">Save Service</button>
         </div>
 
@@ -208,16 +203,13 @@ $connected_cleaners = get_posts([
         }
     }
     ?>
-    <div class="gb-services-toolbar">
-        <div>
-            <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;">Service Configuration</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Add, edit or remove services here. Live services appear on the homepage, cleaner sign-up page and service filters. Hide a service to remove it from those places.</p>
-            <div class="gb-services-summary" aria-label="Service catalog summary">
+    <?php ob_start(); ?>
+        <div class="gb-services-summary" aria-label="Service catalog summary">
                 <span><strong><?php echo esc_html($service_live_total); ?></strong> live</span>
                 <span><strong><?php echo esc_html($service_total - $service_live_total); ?></strong> hidden</span>
                 <span><strong><?php echo esc_html($service_total); ?></strong> total</span>
             </div>
-        </div>
+    <?php gb_os_header_open('Services', array_merge(['eyebrow' => 'Setup', 'sub' => 'Live services appear on the homepage, cleaner sign-up page and search filters. Hide one to remove it from those places.'], ['after' => ob_get_clean()])); ?>
         <a href="?tab=services&action=edit&id=0" class="gb-btn-primary-os">+ Add Service</a>
     </div>
 

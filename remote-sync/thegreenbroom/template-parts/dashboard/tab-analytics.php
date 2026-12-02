@@ -166,11 +166,7 @@ $an_fmt_money = static function ($n) { return '£' . number_format((float) $n, $
 ?>
 
 <div class="gb-an">
-    <div class="gb-an-head">
-        <div>
-            <h2>Analytics</h2>
-            <p>How people find and use the website<?php echo $an_started ? ', counted since ' . esc_html(date_i18n('j F Y', strtotime($an_started))) : ''; ?>. Counted without cookies, so it includes every visitor.</p>
-        </div>
+    <?php gb_os_header_open('Analytics', ['eyebrow' => 'Insights', 'sub_html' => 'How people find and use the website' . ($an_started ? ', counted since ' . esc_html(date_i18n('j F Y', strtotime($an_started))) : '') . '. Counted without cookies, so it includes every visitor.']); ?>
         <nav class="gb-an-ranges" aria-label="Date range">
             <?php foreach ($an_ranges as $n => $label): ?>
                 <a href="<?php echo esc_url(add_query_arg(['tab' => 'analytics', 'range' => $n], home_url('/manager-dashboard/'))); ?>" class="<?php echo $n === $an_days ? 'is-on' : ''; ?>"<?php echo $n === $an_days ? ' aria-current="true"' : ''; ?>><?php echo esc_html($label); ?></a>

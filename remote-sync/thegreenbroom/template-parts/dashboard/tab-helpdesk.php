@@ -66,11 +66,7 @@ if (isset($_POST['gb_resolve_ticket'])) {
     .gb-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.8); z-index:99999; align-items:center; justify-content:center; padding:20px; text-align:left; backdrop-filter: blur(4px); }
 </style>
 
-<div class="booking-controls" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
-    <div>
-        <h1 class="gb-title" style="font-size: 28px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -1px;">Support Helpdesk</h1>
-        <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Review and resolve support tickets raised by cleaners and customers.</p>
-    </div>
+<?php gb_os_header_open('Helpdesk', ['eyebrow' => 'Messages', 'sub' => 'Support tickets raised by cleaners and customers.']); ?>
     <div style="display:flex; gap:10px;">
         <a href="?tab=helpdesk&status=active&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'active' ? 'active' : ''; ?>">Active</a>
         <a href="?tab=helpdesk&status=resolved&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'resolved' ? 'active' : ''; ?>">Resolved</a>
@@ -132,11 +128,12 @@ if (isset($_POST['gb_resolve_ticket'])) {
 <?php // Bulk form lives OUTSIDE the table: rows contain their own <form> elements
       // (Resolve), and nesting forms is invalid HTML. Checkboxes join this form
       // via the HTML5 form="" attribute instead. ?>
-<form method="post" id="gb-hd-bulk" style="margin:0 0 14px;" onsubmit="return gbHdConfirmDelete();">
+<form method="post" id="gb-hd-bulk" style="margin:0;" onsubmit="return gbHdConfirmDelete();">
     <input type="hidden" name="gb_bulk_action" value="delete_messages">
     <input type="hidden" name="gb_bulk_redirect" value="<?php echo esc_url($gb_hd_redirect); ?>">
     <?php wp_nonce_field('gb_bulk_messages', 'gb_bulk_nonce'); ?>
-    <div style="display:flex; align-items:center; gap:12px;">
+    <?php // Only shown once at least one ticket is ticked. ?>
+    <div class="gb-bulk-bar" hidden style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
         <button type="submit" class="gb-btn-small-os" style="color:#991b1b; border-color:#fecaca;">🗑️ Delete selected</button>
         <span id="gb-hd-count" style="color:#64748b; font-size:12px;">0 selected</span>
     </div>
@@ -273,7 +270,7 @@ if (isset($_POST['gb_resolve_ticket'])) {
                 </tr>
             <?php endwhile; wp_reset_postdata(); else : ?>
                 <tr>
-                    <td colspan="5" style="text-align:center; padding:80px 24px; color:#94a3b8; font-size: 15px;">No matching inquiries found.</td>
+                    <td colspan="5" class="gb-table-empty">No tickets here.</td>
                 </tr>
             <?php endif; ?>
         </tbody>
@@ -285,10 +282,13 @@ if (isset($_POST['gb_resolve_ticket'])) {
     var selectAll = document.getElementById('gb-hd-select-all');
     var boxes = Array.prototype.slice.call(document.querySelectorAll('.gb-hd-cb'));
     var counter = document.getElementById('gb-hd-count');
+    var bar = document.querySelector('#gb-hd-bulk .gb-bulk-bar');
+    if (!boxes.length && selectAll) { selectAll.hidden = true; }
 
     function refresh() {
         var n = boxes.filter(function (b) { return b.checked; }).length;
         if (counter) { counter.textContent = n + ' selected'; }
+        if (bar) { bar.hidden = n === 0; }
         if (selectAll) {
             selectAll.checked = (n > 0 && n === boxes.length);
             selectAll.indeterminate = (n > 0 && n < boxes.length);

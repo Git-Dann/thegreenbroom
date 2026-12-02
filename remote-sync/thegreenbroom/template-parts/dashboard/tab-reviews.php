@@ -167,11 +167,7 @@ $gb_rv_card = function ( $comment, $context ) use ( $gb_rv_button ) {
     }
 </style>
 
-<div class="booking-controls" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; gap:16px; flex-wrap:wrap;">
-    <div>
-        <h1 class="gb-title">Reviews</h1>
-        <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Every review waits here until you approve it. Nothing appears on a cleaner's profile without your say-so.</p>
-    </div>
+<?php gb_os_header_open('Reviews', ['eyebrow' => 'People', 'sub' => 'Every review waits here until you approve it. Nothing appears on a cleaner\'s profile without your say-so.']); ?>
     <div class="gb-rv-summary">
         <span class="gb-rv-pill <?php echo $gb_rv_pending_total ? 'is-waiting' : ''; ?>"><strong><?php echo (int) $gb_rv_pending_total; ?></strong> waiting</span>
         <span class="gb-rv-pill"><strong><?php echo (int) $gb_rv_approved_total; ?></strong> live</span>

@@ -65,12 +65,7 @@ $view = (isset($_GET['view']) && $_GET['view'] === 'archived') ? 'archived' : 'i
     <?php elseif ($reply_notice === 'reply_error'): ?>
         <div class="gb-card" style="margin-bottom:20px; background:#fef2f2; border-color:#fee2e2; color:#991b1b; padding:15px;">Could not send that reply. Please add a message and try again.</div>
     <?php endif; ?>
-    <div class="gb-edit-header">
-        <div>
-            <a href="?tab=support" class="gb-back-link" style="text-decoration:none; color:#2e7d32; font-weight:700; font-size:13px;">← Back to Inbox</a>
-            <h1 class="gb-title" style="margin:10px 0 0; font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;">Message Details</h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;">Review conversation context and respond quickly.</p>
-        </div>
+    <?php gb_os_header_open('Message', ['back' => '?tab=support', 'back_label' => 'Back to inbox', 'sub' => 'Read the message and reply.']); ?>
         <div style="display:flex; gap:12px;">
             <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_message', 'id' => $mid]), 'gb_manager_action_delete_message_' . $mid)); ?>" class="gb-btn-small-os" style="color:#ef4444;" onclick="return confirm('Delete this message?');">Delete</a>
             <?php if(!$responded_date): ?>
@@ -153,11 +148,7 @@ $view = (isset($_GET['view']) && $_GET['view'] === 'archived') ? 'archived' : 'i
 
 <?php else: ?>
     
-    <div class="booking-controls">
-        <div>
-            <h1 class="gb-title" style="font-size:28px; font-weight:800; color:#0f172a; letter-spacing:-0.5px;"><?php echo $view === 'archived' ? 'Archived Messages' : 'Support Inbox'; ?></h1>
-            <p style="margin:5px 0 0; color:#64748b; font-size:14px;"><?php echo $view === 'archived' ? 'Messages archived automatically after 30 days, or manually.' : 'Manage inquiries and communications from users.'; ?></p>
-        </div>
+    <?php gb_os_header_open($view === 'archived' ? 'Archived messages' : 'Inbox', ['eyebrow' => 'Messages', 'sub' => $view === 'archived' ? 'Messages archived automatically after 30 days, or by hand.' : 'Enquiries sent through the website.']); ?>
         <div style="display:flex; gap:8px;">
             <a href="?tab=support" class="gb-btn-small-os" style="<?php echo $view !== 'archived' ? 'background:#0f172a; color:white; border:none;' : ''; ?>">Inbox</a>
             <a href="?tab=support&view=archived" class="gb-btn-small-os" style="<?php echo $view === 'archived' ? 'background:#0f172a; color:white; border:none;' : ''; ?>">Archived</a>
@@ -191,13 +182,14 @@ $view = (isset($_GET['view']) && $_GET['view'] === 'archived') ? 'archived' : 'i
     </div>
 
     <?php $gb_sup_redirect = add_query_arg(['tab' => 'support'] + ($view === 'archived' ? ['view' => 'archived'] : []), home_url('/manager-dashboard')); ?>
-    <form method="post" id="gb-sup-bulk" style="margin:0 0 14px;" onsubmit="return gbSupConfirmDelete();">
+    <form method="post" id="gb-sup-bulk" style="margin:0;" onsubmit="return gbSupConfirmDelete();">
         <input type="hidden" name="gb_bulk_action" value="delete_messages">
         <input type="hidden" name="gb_bulk_redirect" value="<?php echo esc_url($gb_sup_redirect); ?>">
         <?php wp_nonce_field('gb_bulk_messages', 'gb_bulk_nonce'); ?>
-        <div style="display:flex; align-items:center; gap:12px;">
+        <?php // Only shown once at least one message is ticked. ?>
+        <div class="gb-bulk-bar" hidden style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
             <button type="submit" class="gb-btn-small-os" style="color:#991b1b; border-color:#fecaca;">🗑️ Delete selected</button>
-            <span id="gb-sup-count" style="color:#64748b; font-size:12px;">0 selected</span>
+            <span id="gb-sup-count" style="color:#64748b; font-size:12px;" aria-live="polite">0 selected</span>
         </div>
     </form>
 
@@ -289,7 +281,7 @@ $view = (isset($_GET['view']) && $_GET['view'] === 'archived') ? 'archived' : 'i
                     </td>
                 </tr>
                 <?php endwhile; else: ?>
-                    <tr><td colspan="6" style="text-align:center; padding:80px 0;"><h3 style="color:#94a3b8;">No messages found</h3></td></tr>
+                    <tr class="gb-table-empty"><td colspan="6">No messages here.</td></tr>
                 <?php endif; wp_reset_postdata(); ?>
             </tbody>
         </table>
@@ -301,11 +293,13 @@ $view = (isset($_GET['view']) && $_GET['view'] === 'archived') ? 'archived' : 'i
     var selectAll = document.getElementById('gb-sup-select-all');
     var boxes = Array.prototype.slice.call(document.querySelectorAll('.gb-sup-cb'));
     var counter = document.getElementById('gb-sup-count');
-    if (!boxes.length) { return; }
+    var bar = document.querySelector('#gb-sup-bulk .gb-bulk-bar');
+    if (!boxes.length) { if (selectAll) { selectAll.hidden = true; } return; }
 
     function refresh() {
         var n = boxes.filter(function (b) { return b.checked; }).length;
         if (counter) { counter.textContent = n + ' selected'; }
+        if (bar) { bar.hidden = n === 0; }
         if (selectAll) {
             selectAll.checked = (n > 0 && n === boxes.length);
             selectAll.indeterminate = (n > 0 && n < boxes.length);
