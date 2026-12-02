@@ -153,11 +153,13 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
      * the internal reason - "Stripe onboarding incomplete" is our vocabulary,
      * not theirs.
      */
+    $gb_pilot_paused = gb_cleaner_pilot_paused($cleaner_id);
     $gb_block = function_exists('gb_cleaner_booking_block_reason')
         ? gb_cleaner_booking_block_reason($cleaner_id)
         : true;
     ?>
-    <?php if ($gb_block !== true): ?>
+    <?php if ($gb_pilot_paused): ?><div class="gb-container"><?php gb_pilot_notice(); ?></div><?php endif; ?>
+    <?php if ($gb_block !== true && !$gb_pilot_paused): ?>
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
             <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:20px 22px; margin-bottom:20px;">
                 <div style="font-weight:800; color:#92400e; font-size:16px; margin-bottom:6px;">
@@ -257,9 +259,9 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                 <p style="color:var(--text-muted); font-size:0.9rem;">Update bio, photos & rates.</p>
             </a>
             
-            <a href="<?php echo gb_cleaner_preview_link(home_url('/schedule'), $gb_preview); ?>" class="gb-card">
+            <a href="<?php echo $gb_pilot_paused ? '#gb-pilot-notice' : gb_cleaner_preview_link(home_url('/schedule'), $gb_preview); ?>" class="gb-card" <?php if ($gb_pilot_paused): ?>aria-disabled="true" style="opacity:.55; cursor:not-allowed;"<?php endif; ?>>
                 <div style="font-size:2rem; margin-bottom:15px;">📅</div>
-                <h3 class="gb-card-title">Schedule</h3>
+                <h3 class="gb-card-title">Schedule<?php echo $gb_pilot_paused ? ' · Paused' : ''; ?></h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Set your availability.</p>
             </a>
 
@@ -269,7 +271,7 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                 <p style="color:var(--text-muted); font-size:0.9rem;">Reply to customers.</p>
             </a>
 
-            <a href="<?php echo gb_cleaner_preview_link(home_url('/verify-profile'), $gb_preview); ?>" class="gb-card">
+            <a href="<?php echo $gb_pilot_paused ? '#gb-pilot-notice' : gb_cleaner_preview_link(home_url('/verify-profile'), $gb_preview); ?>" class="gb-card" <?php if ($gb_pilot_paused): ?>aria-disabled="true" style="opacity:.55; cursor:not-allowed;"<?php endif; ?>>
                 <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                     <div style="font-size:2rem; margin-bottom:15px;">🛡️</div>
                     <?php if($is_verified): ?>
@@ -282,7 +284,7 @@ $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
                         <span class="gb-badge gb-badge-danger">Complete setup</span>
                     <?php endif; ?>
                 </div>
-                <h3 class="gb-card-title">Get Verified</h3>
+                <h3 class="gb-card-title">Get Verified<?php echo $gb_pilot_paused ? ' · Paused' : ''; ?></h3>
                 <p style="color:var(--text-muted); font-size:0.9rem;">Photo ID, a Basic DBS and two references.</p>
             </a>
 

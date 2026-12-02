@@ -1743,6 +1743,7 @@ function gb_load_assets() {
     }
 
     // 1. Load Main Styles with file-based cache busting.
+    wp_enqueue_script('gb-field-capitalisation', get_template_directory_uri() . '/field-capitalisation.js', [], filemtime(get_template_directory() . '/field-capitalisation.js'), true);
     wp_enqueue_style( 'gb-main-style', get_stylesheet_uri(), array(), $style_version );
     
     // 2. Dashboard icons are not needed by public visitors.
@@ -2721,6 +2722,7 @@ require_once get_template_directory() . '/inc/messaging.php';
 require_once get_template_directory() . '/inc/helpdesk.php';
 require_once get_template_directory() . '/inc/payment-switches.php';
 require_once get_template_directory() . '/inc/tracking.php';
+require_once get_template_directory() . '/inc/verification-repair.php';
 require_once get_template_directory() . '/inc/connect-modes.php';
 require_once get_template_directory() . '/inc/stripe.php';
 require_once get_template_directory() . '/inc/refunds.php';
@@ -2745,7 +2747,7 @@ require_once get_template_directory() . '/inc/identity-guard.php';
    also makes the run order explicit rather than an accident of hook priority.
    ========================================================================== */
 
-const GB_MIGRATION_VERSION = 23;
+const GB_MIGRATION_VERSION = 24;
 
 function gb_run_one_time_migrations() {
     if ( (int) get_option( 'gb_migration_version', 0 ) >= GB_MIGRATION_VERSION ) {
@@ -2798,7 +2800,8 @@ function gb_run_one_time_migrations() {
         'gb_seed_meta_pixel_id',
         'gb_update_cookie_policy_for_meta',
         'gb_refresh_cookie_bar_wording',
-        'gb_analytics_remove_deploy_checks'
+        'gb_analytics_remove_deploy_checks',
+        'gb_reset_inferred_reference_checks'
     );
 
     foreach ( $migrations as $migration ) {
@@ -2814,3 +2817,5 @@ add_action( 'init', 'gb_run_one_time_migrations', 9 );
 require_once get_template_directory() . '/inc/catalogue-update.php';
 
 require_once get_template_directory() . '/inc/application-alerts.php';
+
+require_once get_template_directory() . '/inc/pilot-area.php';

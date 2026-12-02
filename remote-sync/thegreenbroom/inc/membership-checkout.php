@@ -206,6 +206,10 @@ function gb_membership_create_checkout_session( $user_id, $plan_key ) {
     }
 
     $plan     = $catalogue[ $plan_key ];
+    $pilot_id = gb_pilot_user_profile($user_id);
+    if ($plan['audience'] === 'cleaner' && $pilot_id && gb_cleaner_pilot_paused($pilot_id)) {
+        return new WP_Error('gb_pilot_area', 'Cleaner subscriptions are paused until your service area is supported. Please check your dashboard.');
+    }
 
     /*
      * Never sell somebody a second copy of what they already have.

@@ -14,6 +14,8 @@ function sanitize_key($v){return $v;}
 function wp_unslash($v){return $v;}
 function esc_html($v){return $v;}
 function gb_cleaner_verification_missing(...$args){return $GLOBALS['missing'];}
+// Not a preview: the page is opened by the cleaner themselves.
+function gb_cleaner_preview_context(){return null;}
 function wp_update_post($post){$GLOBALS['published']=$post;}
 function gb_sync_cleaner_verification_state(...$args){}
 function is_wp_error($v){return $v instanceof WP_Error;}
