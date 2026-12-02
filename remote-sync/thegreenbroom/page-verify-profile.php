@@ -41,7 +41,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
     gb_onboarding_record($gb_page_user->ID, 'security_error');
     $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Security check failed. Refresh the page and try again.</div>';
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
+$gb_declined = function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declined($cleaner_id);
+
+/*
+ * DBS renewal for a cleaner who is already live and verified: just the new
+ * certificate and its date. The team is told and checks it in Manager OS.
+ */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_dbs_renewal']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
+    $gb_new_date = isset($_POST['dbs_issue_date']) ? sanitize_text_field(wp_unslash($_POST['dbs_issue_date'])) : '';
+    $gb_date_problem = function_exists('gb_dbs_date_problem') ? gb_dbs_date_problem($gb_new_date) : '';
+    if (empty($_FILES['doc_dbs']['name'])) {
+        $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Please choose your new DBS certificate to upload.</div>';
+    } elseif ($gb_date_problem !== '') {
+        $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">We need ' . esc_html($gb_date_problem) . '.</div>';
+    } else {
+        $gb_up = GB_Uploads::store_cleaner_verification_document($cleaner_id, 'doc_dbs', $_FILES['doc_dbs']);
+        if (is_wp_error($gb_up)) {
+            $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">' . esc_html($gb_up->get_error_message()) . '</div>';
+        } else {
+            update_post_meta($cleaner_id, '_gb_dbs_renewal_pending', $gb_new_date);
+            if (function_exists('gb_vetting_send')) {
+                gb_vetting_send(gb_vetting_team_email(), 'New DBS certificate to check: ' . get_the_title($cleaner_id), [
+                    get_the_title($cleaner_id) . ' has uploaded a renewed DBS certificate, issued ' . date_i18n('j F Y', strtotime($gb_new_date)) . '.',
+                    '',
+                    'Check it, update the DBS number and issue date, and save:',
+                    gb_vetting_manager_url($cleaner_id, 'verification'),
+                ]);
+            }
+            $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Thank you. Your new DBS certificate is with our team to check.</div>';
+        }
+    }
+}
+
+if (!$gb_declined && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && !empty($_POST['verify_nonce']) && wp_verify_nonce($_POST['verify_nonce'], 'gb_verify_action')) {
     $gb_save_progress = isset($_POST['gb_save_progress']);
     $gb_upload_failed = false;
     $rate_state = gb_rate_limit_check('cleaner_verification_upload', 5, HOUR_IN_SECONDS, (string) $cleaner_id);
@@ -62,6 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
             '_gb_ref2_address'  => 'ref2_address',
             '_gb_ref2_email'    => 'ref2_email',
             '_gb_ref2_relationship' => 'ref2_relationship',
+            '_gb_ref1_phone'    => 'ref1_phone',
+            '_gb_ref2_phone'    => 'ref2_phone',
         ];
         foreach ($text_fields as $meta_key => $post_key) {
             $val = isset($_POST[$post_key]) ? sanitize_text_field(wp_unslash($_POST[$post_key])) : '';
@@ -76,6 +110,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
          */
         foreach (['1', '2'] as $n) {
             update_post_meta($cleaner_id, "_gb_ref{$n}_not_relative", !empty($_POST["ref{$n}_not_relative"]) ? '1' : '0');
+        }
+
+        // The DBS issue date (checked against the maximum age on submission)
+        // and the two confirmations the photo ID is checked against.
+        $gb_dbs_date = isset($_POST['dbs_issue_date']) ? sanitize_text_field(wp_unslash($_POST['dbs_issue_date'])) : '';
+        update_post_meta($cleaner_id, '_gb_dbs_issue_date', preg_match('/^\d{4}-\d{2}-\d{2}$/', $gb_dbs_date) ? $gb_dbs_date : '');
+        foreach (['confirm_age' => '_gb_confirm_age', 'confirm_rtw' => '_gb_confirm_rtw'] as $gb_field => $gb_key) {
+            if (!empty($_POST[$gb_field])) {
+                if (get_post_meta($cleaner_id, $gb_key, true) === '') { update_post_meta($cleaner_id, $gb_key, current_time('mysql')); }
+            } else {
+                delete_post_meta($cleaner_id, $gb_key);
+            }
         }
 
         // 2. Process document uploads. Photo ID and DBS only: proof of address
@@ -126,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_upload_docs']) && 
             wp_update_post(['ID' => $cleaner_id, 'post_status' => 'pending']);
             gb_sync_cleaner_verification_state($cleaner_id, 'pending');
             $status = 'pending';
+            if (function_exists('gb_on_application_submitted')) { gb_on_application_submitted($cleaner_id); }
             $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Everything received. Your application is now with our team.</div>';
         } else {
             gb_onboarding_record($gb_page_user->ID, 'incomplete', implode(', ', $missing));
@@ -146,6 +193,11 @@ $v_ref2_addr   = get_post_meta($cleaner_id, '_gb_ref2_address', true);
 $v_ref2_email  = get_post_meta($cleaner_id, '_gb_ref2_email', true);
 $v_ref2_rel    = get_post_meta($cleaner_id, '_gb_ref2_relationship', true);
 $v_ref2_notrel = get_post_meta($cleaner_id, '_gb_ref2_not_relative', true) === '1';
+$v_ref1_phone  = get_post_meta($cleaner_id, '_gb_ref1_phone', true);
+$v_ref2_phone  = get_post_meta($cleaner_id, '_gb_ref2_phone', true);
+$v_dbs_date    = get_post_meta($cleaner_id, '_gb_dbs_issue_date', true);
+$v_conf_age    = get_post_meta($cleaner_id, '_gb_confirm_age', true) !== '';
+$v_conf_rtw    = get_post_meta($cleaner_id, '_gb_confirm_rtw', true) !== '';
 
 /*
  * A profile photo is not a verification requirement, but listings without
@@ -188,12 +240,39 @@ gb_cleaner_preview_toolbar($gb_preview);
         $gb_dash = gb_cleaner_preview_link(home_url('/cleaner-dashboard/'), $gb_preview);
         ?>
 
-        <?php if ($status === 'publish' && $gb_fully): ?>
+        <?php if ($gb_declined): ?>
+            <div class="gb-card">
+                <div class="gb-card-head"><h2 class="gb-card-title">Your application was not accepted</h2><span class="gb-badge gb-badge-danger">Declined</span></div>
+                <?php $gb_reason = (string) get_post_meta($cleaner_id, '_gb_decline_reason', true); ?>
+                <?php if ($gb_reason !== ''): ?><p style="margin:0 0 12px;"><?php echo nl2br(esc_html($gb_reason)); ?></p><?php endif; ?>
+                <p class="gb-hint" style="margin:0;">Your ID and DBS certificate have been deleted. If you have any questions, <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview)); ?>">contact the team</a>.</p>
+            </div>
+        <?php elseif ($status === 'publish' && $gb_fully): ?>
             <div class="gb-card">
                 <div class="gb-card-head"><h2 class="gb-card-title">You are verified</h2><span class="gb-badge gb-badge-success">Verified</span></div>
                 <p class="gb-hint">All your checks are complete<?php echo $gb_verified_on !== '' ? ' (' . esc_html($gb_verified_on) . ')' : ''; ?>. Your dashboard shows anything else to set up, such as payouts.</p>
                 <a href="<?php echo esc_url($gb_dash); ?>" class="gb-btn gb-btn-primary">Go to my dashboard</a>
             </div>
+            <?php $gb_due = function_exists('gb_dbs_renewal_due') ? gb_dbs_renewal_due($cleaner_id) : 0; ?>
+            <?php if ($gb_due && $gb_due - 45 * DAY_IN_SECONDS <= current_time('timestamp')): ?>
+                <form class="gb-card" method="post" enctype="multipart/form-data" id="gb-dbs-renewal">
+                    <fieldset <?php disabled((bool)$gb_preview); ?>>
+                    <?php wp_nonce_field('gb_verify_action', 'verify_nonce'); ?>
+                    <input type="hidden" name="gb_dbs_renewal" value="1">
+                    <div class="gb-card-head"><h2 class="gb-card-title">Renew your DBS certificate</h2><span class="gb-badge gb-badge-warning">Due <?php echo esc_html(date_i18n('j M Y', $gb_due)); ?></span></div>
+                    <?php if (get_post_meta($cleaner_id, '_gb_dbs_renewal_pending', true)): ?>
+                        <p class="gb-hint" style="margin:0;">Thank you, your new certificate is with our team to check.</p>
+                    <?php else: ?>
+                        <p class="gb-hint">We ask for a new Basic DBS every year. Request one from <a href="https://www.gov.uk/request-copy-criminal-record" target="_blank" rel="noopener">GOV.UK</a>, then upload it here.</p>
+                        <div class="gb-grid-2" style="gap:0 20px;">
+                            <div class="gb-form-group"><label class="gb-label" for="gb-renew-file">New DBS certificate</label><input id="gb-renew-file" type="file" name="doc_dbs" accept=".jpg,.jpeg,.png,.pdf" required></div>
+                            <div class="gb-form-group"><label class="gb-label" for="gb-renew-date">Date of issue</label><input class="gb-input" id="gb-renew-date" type="date" name="dbs_issue_date" max="<?php echo esc_attr(current_time('Y-m-d')); ?>" required></div>
+                        </div>
+                        <div class="gb-form-actions"><button type="submit" class="gb-btn gb-btn-primary">Send my new DBS</button></div>
+                    <?php endif; ?>
+                    </fieldset>
+                </form>
+            <?php endif; ?>
         <?php elseif ($status === 'publish'): ?>
             <div class="gb-card">
                 <div class="gb-card-head"><h2 class="gb-card-title">Your profile is live</h2><span class="gb-badge gb-badge-warning">Checks outstanding</span></div>
@@ -207,7 +286,7 @@ gb_cleaner_preview_toolbar($gb_preview);
         <?php endif; ?>
 
 
-        <?php if ($status !== 'publish' || !$gb_fully): ?>
+        <?php if (!$gb_declined && ($status !== 'publish' || !$gb_fully)): ?>
             <form method="post" enctype="multipart/form-data" id="gb-verification-form">
                 <fieldset <?php disabled((bool)$gb_preview); ?>>
                 <?php wp_nonce_field('gb_verify_action', 'verify_nonce'); ?>
@@ -244,6 +323,11 @@ gb_cleaner_preview_toolbar($gb_preview);
                         <div style="display:flex; justify-content:space-between; gap:12px; align-items:center;"><label class="gb-label" for="gb-doc-dbs">Basic DBS certificate</label><?php echo $gb_tag('gb-document-dbs'); ?></div>
                         <p class="gb-hint">JPG, PNG or PDF, up to 8MB.<?php echo $gb_doc_present('doc_dbs') ? ' We have this on file; upload again only to replace it.' : ' Not got one yet? Apply on <a href="https://www.gov.uk/request-copy-criminal-record" target="_blank" rel="noopener">GOV.UK</a>, save the rest of this form, and add it when it arrives.'; ?></p>
                         <input id="gb-doc-dbs" type="file" name="doc_dbs" accept=".jpg,.jpeg,.png,.pdf" <?php echo $gb_doc_present('doc_dbs') ? '' : 'required'; ?>>
+                        <div style="margin-top:16px; max-width:260px;">
+                            <label class="gb-label" for="gb-dbs-date">Date of issue</label>
+                            <input class="gb-input" id="gb-dbs-date" type="date" name="dbs_issue_date" value="<?php echo esc_attr($v_dbs_date); ?>" max="<?php echo esc_attr(current_time('Y-m-d')); ?>" required>
+                        </div>
+                        <p class="gb-hint" style="margin:8px 0 0;">Printed on the certificate. It needs to be from the last <?php echo (int) (function_exists('gb_dbs_max_age_months') ? gb_dbs_max_age_months() : 12); ?> months.</p>
                     </div>
                 </div>
 
@@ -254,12 +338,13 @@ gb_cleaner_preview_toolbar($gb_preview);
                     <div class="gb-card" id="gb-reference-<?php echo esc_attr($rn); ?>">
                         <div class="gb-card-head"><h2 class="gb-card-title">Reference <?php echo esc_html($rn); ?></h2><?php echo $gb_tag('gb-reference-' . $rn); ?></div>
                         <?php if ($rn === '1'): ?>
-                            <p class="gb-hint">Two people who can vouch for you, such as a past employer, a client, a neighbour or a long-standing friend. <strong>Not a relative.</strong> We contact them, so please check their details.</p>
+                            <p class="gb-hint">Two different people who can vouch for you, such as a past employer, a client, a neighbour or a long-standing friend. <strong>Not a relative, and not you.</strong> We contact them, so please check their details.</p>
                         <?php endif; ?>
                         <div class="gb-grid-2" style="gap:0 20px;">
                             <div class="gb-form-group"><label class="gb-label" for="gb-r<?php echo esc_attr($rn); ?>-name">Full name</label><input class="gb-input" id="gb-r<?php echo esc_attr($rn); ?>-name" type="text" name="ref<?php echo esc_attr($rn); ?>_name" value="<?php echo esc_attr($r_name); ?>" required></div>
                             <div class="gb-form-group"><label class="gb-label" for="gb-r<?php echo esc_attr($rn); ?>-email">Email address</label><input class="gb-input" id="gb-r<?php echo esc_attr($rn); ?>-email" type="email" name="ref<?php echo esc_attr($rn); ?>_email" value="<?php echo esc_attr($r_email); ?>" required></div>
                         </div>
+                        <div class="gb-form-group"><label class="gb-label" for="gb-r<?php echo esc_attr($rn); ?>-phone">Phone number</label><input class="gb-input" id="gb-r<?php echo esc_attr($rn); ?>-phone" type="tel" name="ref<?php echo esc_attr($rn); ?>_phone" value="<?php echo esc_attr($rn === '1' ? $v_ref1_phone : $v_ref2_phone); ?>" placeholder="e.g. 07123 456789" autocomplete="off" required></div>
                         <div class="gb-form-group"><label class="gb-label" for="gb-r<?php echo esc_attr($rn); ?>-addr">Address</label><input class="gb-input" id="gb-r<?php echo esc_attr($rn); ?>-addr" type="text" name="ref<?php echo esc_attr($rn); ?>_address" value="<?php echo esc_attr($r_addr); ?>" required></div>
                         <div class="gb-form-group"><label class="gb-label" for="gb-r<?php echo esc_attr($rn); ?>-rel">How do you know them?</label><input class="gb-input" id="gb-r<?php echo esc_attr($rn); ?>-rel" type="text" name="ref<?php echo esc_attr($rn); ?>_relationship" value="<?php echo esc_attr($r_rel); ?>" placeholder="e.g. Former employer, 3 years" maxlength="120" required></div>
                         <label class="gb-option" style="margin:0;">
@@ -268,6 +353,19 @@ gb_cleaner_preview_toolbar($gb_preview);
                         </label>
                     </div>
                 <?php endforeach; ?>
+
+                <div class="gb-card" id="gb-confirm">
+                    <div class="gb-card-head"><h2 class="gb-card-title">About you</h2></div>
+                    <label class="gb-option" style="margin:0 0 10px;">
+                        <input type="checkbox" name="confirm_age" value="1" <?php checked($v_conf_age); ?> required>
+                        <span>I am 18 or over.</span>
+                    </label>
+                    <label class="gb-option" style="margin:0;">
+                        <input type="checkbox" name="confirm_rtw" value="1" <?php checked($v_conf_rtw); ?> required>
+                        <span>I have the right to work in the UK.</span>
+                    </label>
+                    <p class="gb-hint" style="margin:10px 0 0;">We check both against your photo ID.</p>
+                </div>
 
                 <div class="gb-card" id="gb-terms">
                     <div class="gb-card-head"><h2 class="gb-card-title">Terms of Association</h2><?php echo $toa_signed ? '<span class="gb-badge gb-badge-success">Signed</span>' : $gb_tag('gb-terms'); ?></div>
@@ -314,7 +412,7 @@ gb_cleaner_preview_toolbar($gb_preview);
             </form>
         <?php endif; ?>
 
-        <?php if (!$gb_has_photo): ?>
+        <?php if (!$gb_has_photo && !$gb_declined): ?>
             <div class="gb-membership-notice gb-membership-notice-info" style="margin-top:20px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
                 <span style="flex:1 1 300px;"><strong>Add a profile photo.</strong> Optional, and separate from your photo ID, but it helps customers recognise you.</span>
                 <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/edit-profile/#photo'), $gb_preview)); ?>" class="gb-btn gb-btn-secondary gb-btn-sm">Add your photo</a>

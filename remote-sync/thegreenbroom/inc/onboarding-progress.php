@@ -40,6 +40,12 @@ function gb_onboarding_stage($cleaner_id) {
         $stage = ['label'=>'4 · Approved', 'tone'=>'active', 'detail'=>'Professional checks approved. Listing subscription is shown separately.'];
     } elseif ($status === 'publish') {
         $stage = ['label'=>'Live · checks due', 'tone'=>'trial', 'detail'=>'Existing live profile; outstanding checks: ' . implode(', ', $gaps)];
+    } elseif (function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declined($cleaner_id)) {
+        $gb_reason = (string) get_post_meta($cleaner_id, '_gb_decline_reason', true);
+        $stage = ['label'=>'Declined', 'tone'=>'trial', 'detail'=>'Application declined' . ($gb_reason !== '' ? ': ' . $gb_reason : '.') . ' Their ID and DBS have been deleted.'];
+    } elseif ($status === 'pending' && function_exists('gb_cleaner_approval_blockers')) {
+        $gb_blockers = gb_cleaner_approval_blockers($cleaner_id);
+        $stage = ['label'=>$gb_blockers ? '3 · In review' : '3 · Ready to go live', 'tone'=>$gb_blockers ? 'trial' : 'active', 'detail'=>'Submitted for review.' . ($gb_blockers ? ' Before going live: ' . implode(', ', $gb_blockers) : ' Everything is done: set them live.')];
     } elseif (function_exists('gb_cleaner_pilot_paused') && gb_cleaner_pilot_paused($cleaner_id)) {
         // Outside the areas we cover: setup is paused, so nothing is in review.
         $stage = ['label'=>'Paused · outside our areas', 'tone'=>'trial', 'detail'=>'Outside the areas we cover, so their setup is paused and they see the "rolling out gradually" message. Allow them from Area on their profile if you want to take them on.'];

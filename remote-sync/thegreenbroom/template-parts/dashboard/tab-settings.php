@@ -162,6 +162,36 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                 <div class="gb-editor-header"><span class="dashicons dashicons-shield-alt"></span> Standards & Safeguarding</div>
                 <div class="gb-editor-body">
                     <?php
+                    $gb_vs = function ($key, $default) { return function_exists('gb_vetting_setting') ? gb_vetting_setting($key, $default) : $default; };
+                    $gb_opt = function ($name, $options, $current) {
+                        $html = '<select name="' . esc_attr($name) . '" class="gb-input" style="height:45px;">';
+                        foreach ($options as $v => $l) { $html .= '<option value="' . esc_attr($v) . '"' . selected((string) $current, (string) $v, false) . '>' . esc_html($l) . '</option>'; }
+                        return $html . '</select>';
+                    };
+                    ?>
+                    <div style="margin:0 0 20px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; color:#475569; font-size:13px; line-height:1.6;">
+                        <strong style="color:#0f172a;">What a cleaner needs before going live.</strong> Photo ID, a Basic DBS certificate, two references from different people (each sent a short form from Manager OS, never automatically), signed terms, and confirmation they are 18 or over with the right to work in the UK. You tick the three checks and record the DBS number and date; the site will not let anyone go live before that.
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:22px;">
+                        <div class="gb-form-row" style="margin:0;">
+                            <label class="gb-label">DBS certificate must be issued within</label>
+                            <?php echo $gb_opt('_gb_dbs_max_age_months', [3 => '3 months', 6 => '6 months', 12 => '12 months (recommended)', 24 => '2 years', 36 => '3 years'], $gb_vs('_gb_dbs_max_age_months', 12)); ?>
+                        </div>
+                        <div class="gb-form-row" style="margin:0;">
+                            <label class="gb-label">Ask for a new DBS every</label>
+                            <?php echo $gb_opt('_gb_dbs_renewal_months', [12 => '12 months (recommended)', 24 => '2 years', 36 => '3 years', 0 => 'Never'], $gb_vs('_gb_dbs_renewal_months', 12)); ?>
+                        </div>
+                        <div class="gb-form-row" style="margin:0;">
+                            <label class="gb-label">Lowest hourly rate (£)</label>
+                            <input type="number" name="_gb_rate_min" class="gb-input" min="0" step="0.5" value="<?php echo esc_attr($gb_vs('_gb_rate_min', 13)); ?>">
+                        </div>
+                        <div class="gb-form-row" style="margin:0;">
+                            <label class="gb-label">Highest hourly rate (£)</label>
+                            <input type="number" name="_gb_rate_max" class="gb-input" min="0" step="0.5" value="<?php echo esc_attr($gb_vs('_gb_rate_max', 35)); ?>">
+                        </div>
+                    </div>
+                    <p style="margin:-10px 0 22px; color:#64748b; font-size:12px;">A cleaner is emailed a month before their DBS renewal is due, and so are you. £13 is just above the National Living Wage.</p>
+                    <?php
                     /*
                      * Where ID documents and DBS certificates are kept.
                      *
@@ -828,6 +858,16 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                     <div style="margin:0 0 20px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.6;">
                         A cleaner&rsquo;s ID and DBS certificate are destroyed the moment they are approved &mdash; those files are never kept.
                         What remains is the audit trail: what was checked, by whom, when, and a fingerprint of each document seen. This setting governs how long that trail is kept.
+                    </div>
+                    <div class="gb-form-row" style="margin-bottom:22px;">
+                        <label class="gb-label">Delete ID and DBS from unfinished applications after</label>
+                        <?php $gb_pm = function_exists('gb_document_purge_months') ? gb_document_purge_months() : 6; ?>
+                        <select name="_gb_document_purge_months" class="gb-input" style="height:45px;">
+                            <?php foreach ([3 => '3 months', 6 => '6 months (recommended)', 12 => '12 months'] as $gb_v => $gb_l): ?>
+                                <option value="<?php echo esc_attr($gb_v); ?>" <?php selected($gb_pm, $gb_v); ?>><?php echo esc_html($gb_l); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Counted from the applicant's last activity. Declined applications are cleared straight away. A DBS certificate is criminal record data, so it should not be kept for someone who never joined.</p>
                     </div>
                     <div class="gb-form-row" style="margin-bottom:22px;">
                         <label class="gb-label">Keep the verification audit trail for</label>

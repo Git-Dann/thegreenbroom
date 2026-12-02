@@ -1697,6 +1697,12 @@ function gb_cleaner_verification_missing( $cleaner_id, $context = 'approval' ) {
         $missing[] = 'Signed Terms of Association';
     }
 
+    // DBS date, UK phone numbers, two different referees, 18+ and right to
+    // work: asked of the cleaner when they submit (inc/cleaner-vetting.php).
+    if ( $context === 'submission' && function_exists( 'gb_vetting_submission_missing' ) ) {
+        $missing = array_merge( $missing, gb_vetting_submission_missing( $cleaner_id ) );
+    }
+
     return $missing;
 }
 
@@ -2725,6 +2731,7 @@ require_once get_template_directory() . '/inc/tracking.php';
 require_once get_template_directory() . '/inc/verification-repair.php';
 require_once get_template_directory() . '/inc/name-format.php';
 require_once get_template_directory() . '/inc/manager-ui.php';
+require_once get_template_directory() . '/inc/cleaner-vetting.php';
 require_once get_template_directory() . '/inc/connect-modes.php';
 require_once get_template_directory() . '/inc/stripe.php';
 require_once get_template_directory() . '/inc/refunds.php';

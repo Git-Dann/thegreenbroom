@@ -144,10 +144,28 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
     <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
 
     <?php if (isset($_GET['msg']) && $_GET['msg'] === 'incomplete'): ?>
-        <?php $gb_still_missing = function_exists('gb_cleaner_verification_missing') ? gb_cleaner_verification_missing($pid) : []; ?>
+        <?php $gb_still_missing = function_exists('gb_cleaner_approval_blockers') ? gb_cleaner_approval_blockers($pid) : []; ?>
         <div class="gb-card" style="margin-bottom:16px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:12px 14px;">
-            Saved, but <strong>not made live</strong>: this cleaner cannot go live until everything is on file.
-            <?php if (!empty($gb_still_missing)): ?>Still missing: <?php echo esc_html(implode(', ', $gb_still_missing)); ?>.<?php endif; ?>
+            Saved, but <strong>not made live</strong>. Before this cleaner can go live:
+            <?php if (!empty($gb_still_missing)): ?><ul style="margin:8px 0 0 18px; list-style:disc;"><?php foreach ($gb_still_missing as $gb_m): ?><li><?php echo esc_html($gb_m); ?></li><?php endforeach; ?></ul><?php endif; ?>
+        </div>
+    <?php endif; ?>
+    <?php
+    $gb_vet_notices = [
+        'declined'    => ['#fef2f2', '#fecaca', '#991b1b', 'Application declined. The cleaner has been emailed and their ID and DBS deleted.'],
+        'reopened'    => ['#f0fdf4', '#dcfce7', '#166534', 'Application reopened. The cleaner can carry on with it.'],
+        'refs_sent'   => ['#f0fdf4', '#dcfce7', '#166534', 'Reference requests sent. Replies will appear under Character references and you will get an email.'],
+        'refs_failed' => ['#fffbeb', '#fde68a', '#92400e', 'No reference request could be sent. Check both referees have a valid email address.'],
+    ];
+    $gb_vet_msg = isset($_GET['msg']) ? sanitize_key(wp_unslash($_GET['msg'])) : '';
+    if (isset($gb_vet_notices[$gb_vet_msg])): list($gb_bg, $gb_bd, $gb_fg, $gb_tx) = $gb_vet_notices[$gb_vet_msg]; ?>
+        <div class="gb-card" style="margin-bottom:16px; background:<?php echo esc_attr($gb_bg); ?>; border-color:<?php echo esc_attr($gb_bd); ?>; color:<?php echo esc_attr($gb_fg); ?>; padding:12px 14px;"><?php echo esc_html($gb_tx); ?></div>
+    <?php endif; ?>
+    <?php $gb_is_declined = function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declined($pid); ?>
+    <?php if ($gb_is_declined): ?>
+        <div class="gb-card" style="margin-bottom:16px; background:#fef2f2; border-color:#fecaca; color:#991b1b; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span><strong>Declined</strong> on <?php echo esc_html(date_i18n('j M Y', strtotime((string) get_post_meta($pid, '_gb_declined_at', true)))); ?><?php $gb_dr = (string) get_post_meta($pid, '_gb_decline_reason', true); echo $gb_dr !== '' ? ': ' . esc_html($gb_dr) : '.'; ?></span>
+            <button type="submit" form="gb-reopen-form" class="gb-btn-small-os">Reopen application</button>
         </div>
     <?php endif; ?>
     <?php if ($connect_notice === 'error' && $connect_notice_msg !== ''): ?>
@@ -288,6 +306,48 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             </div>
 
             <?php
+            $gb_dbs_num   = (string) get_post_meta($pid, '_gb_dbs_cert_number', true);
+            $gb_dbs_date  = (string) get_post_meta($pid, '_gb_dbs_issue_date', true);
+            $gb_dbs_issue = function_exists('gb_dbs_date_problem') ? gb_dbs_date_problem($gb_dbs_date) : '';
+            $gb_dbs_due   = function_exists('gb_dbs_renewal_due') ? gb_dbs_renewal_due($pid) : 0;
+            $gb_renewal   = (string) get_post_meta($pid, '_gb_dbs_renewal_pending', true);
+            $gb_age_at    = (string) get_post_meta($pid, '_gb_confirm_age', true);
+            $gb_rtw_at    = (string) get_post_meta($pid, '_gb_confirm_rtw', true);
+            ?>
+            <div class="gb-os-card">
+                <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">DBS certificate and the cleaner's declarations</div></div></div>
+                <div class="gb-os-body">
+                    <?php if ($gb_renewal !== ''): ?>
+                        <div style="margin:0 0 14px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:12.5px;">A renewed DBS certificate (issued <?php echo esc_html(date_i18n('j M Y', strtotime($gb_renewal))); ?>) is waiting in Verification Documents. Check it, update the number and date below, and save.</div>
+                    <?php endif; ?>
+                    <p style="margin:0 0 14px; font-size:12.5px; color:#64748b;">Type these in from the certificate. They are kept after the file itself is deleted, as the record of what you checked.</p>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+                        <div>
+                            <label class="gb-os-label" for="gb-dbs-number" style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px;">Certificate number</label>
+                            <input id="gb-dbs-number" type="text" name="_gb_dbs_cert_number" class="gb-os-input" value="<?php echo esc_attr($gb_dbs_num); ?>" maxlength="20" placeholder="12-digit number" autocomplete="off">
+                        </div>
+                        <div>
+                            <label class="gb-os-label" for="gb-dbs-issued" style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px;">Date of issue</label>
+                            <input id="gb-dbs-issued" type="date" name="_gb_dbs_issue_date" class="gb-os-input" value="<?php echo esc_attr($gb_dbs_date); ?>" max="<?php echo esc_attr(current_time('Y-m-d')); ?>">
+                        </div>
+                    </div>
+                    <div style="font-size:12.5px; margin-top:10px; color:<?php echo $gb_dbs_issue === '' ? '#166534' : '#b45309'; ?>;">
+                        <?php if ($gb_dbs_date === ''): ?>
+                            No issue date yet.
+                        <?php elseif ($gb_dbs_issue !== ''): ?>
+                            This certificate is older than <?php echo (int) gb_dbs_max_age_months(); ?> months. Ask the cleaner for a new Basic DBS.
+                        <?php else: ?>
+                            Within <?php echo (int) gb_dbs_max_age_months(); ?> months.<?php echo $gb_dbs_due ? ' Renewal due ' . esc_html(date_i18n('j M Y', $gb_dbs_due)) . '.' : ''; ?>
+                        <?php endif; ?>
+                    </div>
+                    <div style="margin-top:14px; padding-top:12px; border-top:1px solid #f1f5f9; font-size:13px; color:#334155; display:grid; gap:6px;">
+                        <div><?php echo $gb_age_at !== '' ? '<span style="color:#166534; font-weight:700;">&#10003;</span> Confirmed they are 18 or over' : '<span style="color:#b45309; font-weight:700;">Not confirmed</span> that they are 18 or over'; ?> <span style="color:#94a3b8;">(check against their photo ID)</span></div>
+                        <div><?php echo $gb_rtw_at !== '' ? '<span style="color:#166534; font-weight:700;">&#10003;</span> Confirmed they have the right to work in the UK' : '<span style="color:#b45309; font-weight:700;">Not confirmed</span> that they have the right to work in the UK'; ?></div>
+                    </div>
+                </div>
+            </div>
+
+            <?php
             $gb_refs = [];
             foreach (['1', '2'] as $rn) {
                 $gb_refs[$rn] = [
@@ -297,19 +357,28 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                     'rel'    => get_post_meta($pid, "_gb_ref{$rn}_relationship", true),
                     // '1' confirmed, '0' not confirmed, '' asked before this question existed.
                     'notrel' => (string) get_post_meta($pid, "_gb_ref{$rn}_not_relative", true),
+                    'phone'  => (string) get_post_meta($pid, "_gb_ref{$rn}_phone", true),
+                    'asked'  => (string) get_post_meta($pid, "_gb_ref{$rn}_requested", true),
+                    'reply'  => get_post_meta($pid, "_gb_ref{$rn}_response", true),
                 ];
             }
             ?>
             <div class="gb-os-card">
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Character References</div></div></div>
                 <div class="gb-os-body">
-                    <p style="margin:0; font-size:11.5px; color:#94a3b8;">Referees must be verifiable and must not be relatives. Contact each one before ticking &ldquo;2 references verified&rdquo;.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <p style="margin:0; font-size:11.5px; color:#94a3b8; flex:1 1 260px;">Referees must be verifiable and must not be relatives. Send each a short form, read their replies, then tick &ldquo;2 references verified&rdquo;.</p>
+                        <?php if (($gb_refs['1']['email'] || $gb_refs['2']['email']) && !$gb_is_declined): ?>
+                            <button type="submit" form="gb-refs-form" class="gb-btn-small-os"><?php echo ($gb_refs['1']['asked'] || $gb_refs['2']['asked']) ? 'Email both referees again' : 'Email both referees'; ?></button>
+                        <?php endif; ?>
+                    </div>
                     <?php foreach ($gb_refs as $rn => $r): ?>
                         <div style="padding:12px 0; border-bottom:1px solid #f1f5f9;">
                             <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:700; margin-bottom:6px;">Reference <?php echo esc_html($rn); ?></div>
                             <?php if ($r['name'] || $r['addr'] || $r['email']): ?>
                                 <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($r['name'] ?: 'Name not given'); ?></div>
                                 <?php if ($r['email']): ?><div style="font-size:13px;"><a href="<?php echo esc_url('mailto:' . $r['email']); ?>" style="color:#2e7d32;"><?php echo esc_html($r['email']); ?></a></div><?php endif; ?>
+                                <?php if ($r['phone']): ?><div style="font-size:13px;"><a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $r['phone'])); ?>" style="color:#2e7d32;"><?php echo esc_html($r['phone']); ?></a></div><?php endif; ?>
                                 <?php if ($r['addr']): ?><div style="font-size:13px; color:#475569;"><?php echo esc_html($r['addr']); ?></div><?php endif; ?>
                                 <div style="font-size:13px; color:#475569; margin-top:4px;">How they know them: <?php echo $r['rel'] !== '' ? '<strong style="color:#0f172a;">' . esc_html($r['rel']) . '</strong>' : '<span style="color:#94a3b8;">Not given</span>'; ?></div>
                                 <div style="font-size:12px; margin-top:4px;">
@@ -321,6 +390,16 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                         <span style="color:#b45309;">Submitted before we asked about relatives. Check this when you contact them.</span>
                                     <?php endif; ?>
                                 </div>
+                                <?php if (is_array($r['reply']) && $r['reply']): $gb_rep = $r['reply']; $gb_ok = ($gb_rep['reliable'] ?? '') === 'yes' && ($gb_rep['trust'] ?? '') === 'yes' && ($gb_rep['related'] ?? '') === 'no'; ?>
+                                    <div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:<?php echo $gb_ok ? '#f0fdf4' : '#fffbeb'; ?>; border:1px solid <?php echo $gb_ok ? '#dcfce7' : '#fde68a'; ?>; font-size:12.5px; color:#334155; line-height:1.6;">
+                                        <strong style="color:<?php echo $gb_ok ? '#166534' : '#92400e'; ?>;">Replied <?php echo esc_html(date_i18n('j M Y', strtotime((string) ($gb_rep['at'] ?? '')))); ?></strong><br>
+                                        Known for: <?php echo esc_html($gb_rep['known_for'] ?? ''); ?> &middot; How: <?php echo esc_html($gb_rep['capacity'] ?? ''); ?><br>
+                                        Honest and reliable: <strong><?php echo esc_html(ucfirst($gb_rep['reliable'] ?? '')); ?></strong> &middot; Would trust in their home: <strong><?php echo esc_html(ucfirst($gb_rep['trust'] ?? '')); ?></strong> &middot; Related: <strong><?php echo esc_html(ucfirst($gb_rep['related'] ?? '')); ?></strong>
+                                        <?php if (!empty($gb_rep['concerns'])): ?><br>Anything to know: <?php echo esc_html($gb_rep['concerns']); ?><?php endif; ?>
+                                    </div>
+                                <?php elseif ($r['asked'] !== ''): ?>
+                                    <div style="font-size:12px; color:#64748b; margin-top:6px;">Form sent <?php echo esc_html(date_i18n('j M Y', strtotime($r['asked']))); ?>, waiting for a reply. <button type="submit" form="gb-refs-form" name="gb_ref_which" value="<?php echo esc_attr($rn); ?>" class="gb-btn-small-os" style="margin-left:6px; padding:4px 10px !important;">Send again</button></div>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <div style="color:#ef4444; font-size:13px; font-weight:600;">Not provided</div>
                             <?php endif; ?>
@@ -377,7 +456,8 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             <div class="gb-os-card">
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Verification Documents</div></div></div>
                 <div class="gb-os-body">
-                    <?php if ($post->post_status === 'publish'): ?>
+                    <?php $gb_any_doc = false; foreach ((array) $verification_docs as $gb_d) { if (is_array($gb_d) && ($gb_d['status'] ?? '') === 'available') { $gb_any_doc = true; } } ?>
+                    <?php if ($post->post_status === 'publish' && !$gb_any_doc): ?>
                         <div style="font-size:12px; color:#166534; background:#f0fdf4; border:1px solid #dcfce7; border-radius:8px; padding:12px;">
                             This cleaner is verified. The ID and DBS documents they uploaded are deleted automatically once approval is granted. The audit trail records what was checked and when.
                         </div>
@@ -405,10 +485,21 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
-                        <div style="font-size:11px; color:#64748b; margin-top:12px;">Kept in private storage, never the public media library, and deleted automatically once the cleaner is verified.</div>
+                        <div style="font-size:11px; color:#64748b; margin-top:12px;">Kept in private storage, never the public media library, and deleted once you have ticked the checks and the cleaner is live. Also deleted if the application is declined or left untouched for <?php echo (int) (function_exists('gb_document_purge_months') ? gb_document_purge_months() : 6); ?> months.</div>
                     <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($pid && $post->post_status !== 'publish' && !$gb_is_declined): ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Decline application</div></div></div>
+                    <div class="gb-os-body">
+                        <p style="margin:0 0 10px; font-size:12.5px; color:#64748b;">If this applicant is not right for The Green Broom. They get a polite email with your reason, and their ID and DBS are deleted. You can reopen it later.</p>
+                        <textarea name="gb_decline_reason" form="gb-decline-form" class="gb-os-input" rows="3" maxlength="600" placeholder="Reason, shown to the cleaner (optional)" style="resize:vertical;"></textarea>
+                        <button type="submit" form="gb-decline-form" class="gb-btn-small-os" style="margin-top:10px; color:#991b1b !important; border-color:#fecaca !important;" onclick="return confirm('Decline this application and email the cleaner?');">Decline application</button>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -560,6 +651,15 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
         </div>
     </div>
 </form>
+
+<?php // Small forms for the vetting buttons above, which sit inside the main form and point here with form="". ?>
+<?php foreach (['gb-decline-form' => 'decline_cleaner', 'gb-reopen-form' => 'reopen_cleaner', 'gb-refs-form' => 'request_references'] as $gb_fid => $gb_act): ?>
+    <form method="post" id="<?php echo esc_attr($gb_fid); ?>" hidden>
+        <input type="hidden" name="post_id" value="<?php echo (int) $pid; ?>">
+        <input type="hidden" name="gb_save_action" value="<?php echo esc_attr($gb_act); ?>">
+        <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce', true, true); ?>
+    </form>
+<?php endforeach; ?>
 
 <script>
 (function () {
