@@ -211,7 +211,7 @@ function gb_profile_gaps( $cleaner_id, $overrides = array() ) {
     if ( trim( wp_strip_all_tags( (string) $bio ) ) === '' ) {
         $gaps[] = 'About me';
     }
-    $services = get_post_meta( $cleaner_id, 'gb_services', true );
+    $services = array_key_exists( 'services', $overrides ) ? $overrides['services'] : get_post_meta( $cleaner_id, 'gb_services', true );
     if ( ! is_array( $services ) || ! $services ) {
         $gaps[] = 'At least one service';
     }
@@ -319,6 +319,12 @@ function gb_decline_cleaner( $cleaner_id, $reason ) {
     $reason     = sanitize_textarea_field( (string) $reason );
     update_post_meta( $cleaner_id, '_gb_declined_at', current_time( 'mysql' ) );
     update_post_meta( $cleaner_id, '_gb_decline_reason', $reason );
+    // The documents go, so the checks made on them go too: if the application
+    // is ever reopened, new documents have to be looked at afresh.
+    foreach ( array( '_gb_check_id', '_gb_check_dbs', '_gb_check_refs' ) as $gb_key ) {
+        update_post_meta( $cleaner_id, $gb_key, '0' );
+    }
+    delete_post_meta( $cleaner_id, '_gb_dbs_cert_number' );
     wp_update_post( array( 'ID' => $cleaner_id, 'post_status' => 'draft' ) );
     if ( function_exists( 'gb_sync_cleaner_verification_state' ) ) {
         gb_sync_cleaner_verification_state( $cleaner_id, 'draft' );
@@ -409,8 +415,26 @@ function gb_send_reference_requests( $cleaner_id, $which = array( '1', '2' ) ) {
     return $sent;
 }
 
+/**
+ * The cleaner changed a referee's details: the form already sent (and any
+ * reply) belonged to the old person, so it is withdrawn. A new form is sent
+ * from Manager OS when the team is ready.
+ */
+function gb_reference_details_changed( $cleaner_id, $n ) {
+    $had = get_post_meta( $cleaner_id, "_gb_ref{$n}_token", true ) !== '' || get_post_meta( $cleaner_id, "_gb_ref{$n}_response", true );
+    foreach ( array( 'token', 'requested', 'response' ) as $k ) {
+        delete_post_meta( $cleaner_id, "_gb_ref{$n}_{$k}" );
+    }
+    if ( $had ) {
+        gb_vetting_log( $cleaner_id, 'reference_changed', array( 'reference' => $n ) );
+        if ( get_post_meta( $cleaner_id, '_gb_check_refs', true ) === '1' ) {
+            update_post_meta( $cleaner_id, '_gb_check_refs', '0' );
+        }
+    }
+}
+
 function gb_reference_from_token( $token ) {
-    $token = preg_replace( '/[^A-Za-z0-9]/', '', (string) $token );
+    $token = is_string( $token ) ? preg_replace( '/[^A-Za-z0-9]/', '', $token ) : '';
     if ( strlen( $token ) < 20 ) {
         return null;
     }
@@ -612,7 +636,9 @@ function gb_on_cleaner_status_change( $new_status, $old_status, $post ) {
     if ( ! $post || $post->post_type !== 'gb_cleaner' || $new_status !== 'publish' || $old_status === 'publish' ) {
         return;
     }
-    if ( get_post_meta( $post->ID, '_gb_live_email_sent', true ) ) {
+    // First time live only: a cleaner put back after a pause has been live
+    // before (they already have a verified date) and is not "welcomed" again.
+    if ( get_post_meta( $post->ID, '_gb_live_email_sent', true ) || get_post_meta( $post->ID, '_gb_verified_date', true ) ) {
         return;
     }
     $user = gb_vetting_cleaner_user( $post->ID );
@@ -633,6 +659,11 @@ function gb_on_cleaner_status_change( $new_status, $old_status, $post ) {
         $lines[] = 'See your dashboard:';
         $lines[] = home_url( '/cleaner-dashboard/' );
     }
+    $due = gb_dbs_renewal_due( $post->ID );
+    if ( $due && $due - current_time( 'timestamp' ) < 75 * DAY_IN_SECONDS ) {
+        $lines[] = '';
+        $lines[] = 'One thing to plan for: we ask for a new Basic DBS certificate each year, and yours will be due on ' . date_i18n( 'j F Y', $due ) . '. We will remind you nearer the time.';
+    }
     $lines = array_merge( $lines, array( '', 'Welcome aboard,', 'The Green Broom' ) );
     if ( gb_vetting_send( $user->user_email, 'You are live on The Green Broom', $lines ) ) {
         update_post_meta( $post->ID, '_gb_live_email_sent', current_time( 'mysql' ) );
@@ -643,7 +674,7 @@ add_action( 'transition_post_status', 'gb_on_cleaner_status_change', 20, 3 );
 /** The team changed the photo or the cleaner did: tell the team, so a photo never goes up unseen. */
 function gb_notify_team_of_new_photo( $cleaner_id ) {
     gb_vetting_send( gb_vetting_team_email(), 'New profile photo: ' . get_the_title( $cleaner_id ), array(
-        get_the_title( $cleaner_id ) . ' has added a new profile photo. It is already showing on their profile.',
+        get_the_title( $cleaner_id ) . ( get_post_status( $cleaner_id ) === 'publish' ? ' has added a new profile photo. It is already showing on their public profile.' : ' (an applicant, not live yet) has added a profile photo.' ),
         '',
         'If it is not suitable (not a clear photo of their face, or anything inappropriate), remove it here:',
         gb_vetting_manager_url( $cleaner_id, 'profile' ),
@@ -678,8 +709,21 @@ function gb_cleaner_last_activity( $cleaner_id ) {
 function gb_vetting_daily() {
     $now = current_time( 'timestamp' );
 
-    // 1. Applications started but not submitted: nudge at 2, 7 and 14 days.
-    $drafts = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'draft', 'posts_per_page' => 200, 'fields' => 'ids' ) );
+    // 1. Untouched for months: delete their ID and DBS. Every unfinished
+    // application, paused or not, however many there are.
+    $all_drafts = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'draft', 'posts_per_page' => -1, 'fields' => 'ids' ) );
+    foreach ( $all_drafts as $id ) {
+        if ( $now - gb_cleaner_last_activity( $id ) > gb_document_purge_months() * 30 * DAY_IN_SECONDS ) {
+            $docs = function_exists( 'gb_get_cleaner_verification_documents' ) ? gb_get_cleaner_verification_documents( $id ) : array();
+            if ( ! empty( $docs ) ) {
+                gb_vetting_log( $id, 'documents_expired', array( 'reason' => 'Application inactive for ' . gb_document_purge_months() . ' months' ) );
+                gb_purge_cleaner_verification_documents( $id );
+            }
+        }
+    }
+
+    // 2. Applications started but not submitted: nudge at 2, 7 and 14 days.
+    $drafts = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'draft', 'posts_per_page' => 300, 'fields' => 'ids' ) );
     foreach ( $drafts as $id ) {
         if ( gb_cleaner_is_declined( $id ) || ( function_exists( 'gb_cleaner_pilot_paused' ) && gb_cleaner_pilot_paused( $id ) ) ) {
             continue;
@@ -703,15 +747,6 @@ function gb_vetting_daily() {
                     }
                 }
                 break;
-            }
-        }
-
-        // 2. Untouched for months: delete their ID and DBS.
-        if ( $now - gb_cleaner_last_activity( $id ) > gb_document_purge_months() * 30 * DAY_IN_SECONDS ) {
-            $docs = function_exists( 'gb_get_cleaner_verification_documents' ) ? gb_get_cleaner_verification_documents( $id ) : array();
-            if ( ! empty( $docs ) ) {
-                gb_vetting_log( $id, 'documents_expired', array( 'reason' => 'Application inactive for ' . gb_document_purge_months() . ' months' ) );
-                gb_purge_cleaner_verification_documents( $id );
             }
         }
     }
@@ -846,6 +881,9 @@ function gb_waitlist_add( $name, $email, $area ) {
     $list = array_values( array_filter( gb_waitlist_get(), function ( $e ) use ( $email ) {
         return strtolower( $e['email'] ) !== strtolower( $email );
     } ) );
+    if ( count( $list ) >= 500 ) {
+        return false; // A full list is a sign of abuse, not 500 real cleaners.
+    }
     $list[] = array(
         'name'  => sanitize_text_field( $name ),
         'email' => $email,

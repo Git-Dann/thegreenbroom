@@ -27,10 +27,13 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
              * when the team adds their area. No account is made.
              */
             $gb_wait_area = isset($_POST['waitlist_area']) ? sanitize_text_field(wp_unslash($_POST['waitlist_area'])) : '';
-            if (!is_email($email) || $gb_wait_area === '' || trim($name) === '') {
+            $gb_wait_rate = gb_rate_limit_check('cleaner_waitlist', 3, HOUR_IN_SECONDS, '');
+            if ($gb_wait_rate['blocked']) {
+                $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">' . esc_html(gb_get_rate_limit_message($gb_wait_rate)) . '</div>';
+            } elseif (!is_email($email) || $gb_wait_area === '' || trim($name) === '') {
                 $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">Please give your name, email and the town or area where you clean.</div>';
             } else {
-                gb_record_rate_limit_hit('register', HOUR_IN_SECONDS, $email);
+                gb_record_rate_limit_hit('cleaner_waitlist', HOUR_IN_SECONDS, '');
                 gb_waitlist_add($name, $email, $gb_wait_area);
                 $gb_waitlisted = $gb_wait_area;
             }

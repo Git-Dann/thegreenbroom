@@ -184,7 +184,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
     <?php gb_os_header_open($post->post_title ?: 'New cleaner', ['back' => '?tab=cleaners', 'back_label' => 'Back to cleaners', 'sub_html' => $gb_contact_line]); ?>
         <div style="display:flex; gap:12px;">
             <?php // A new or draft profile starts on Pending, never on Live. ?>
-            <select name="post_status" class="gb-os-input" style="width:170px;" aria-label="Status">
+            <select name="post_status" class="gb-os-input" style="width:auto; min-width:190px;" aria-label="Status">
                 <option value="pending" <?php selected($gb_status, 'pending'); ?>>Pending Approval</option>
                 <option value="draft" <?php selected($gb_status, 'draft'); ?>>Draft (not applied)</option>
                 <option value="publish" <?php selected($gb_status, 'publish'); ?>>Verified (Live)</option>
@@ -524,6 +524,29 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 </div>
             </div>
 
+            <?php
+            $gb_all_services = get_posts(['post_type' => 'gb_service', 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => 'title', 'order' => 'ASC']);
+            $gb_has_services = get_post_meta($pid, 'gb_services', true);
+            $gb_has_services = is_array($gb_has_services) ? $gb_has_services : [];
+            ?>
+            <?php if ($gb_all_services): ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Services offered</div></div></div>
+                    <div class="gb-os-body">
+                        <input type="hidden" name="gb_services_present" value="1">
+                        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px;">
+                            <?php foreach ($gb_all_services as $gb_sv): ?>
+                                <label style="display:flex; gap:8px; align-items:center; padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; cursor:pointer;">
+                                    <input type="checkbox" name="gb_services_mgr[]" value="<?php echo esc_attr($gb_sv->post_title); ?>" <?php checked(in_array($gb_sv->post_title, $gb_has_services, true)); ?>>
+                                    <?php echo esc_html($gb_sv->post_title); ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <p style="margin:10px 0 0; font-size:12px; color:#64748b;">Customers filter by these. A cleaner needs at least one to go live.</p>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (function_exists('gb_render_schedule_editor')): ?>
                 <div class="gb-os-card">
                     <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Working week</div></div></div>
@@ -697,7 +720,8 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
     // Warn before leaving with unsaved changes.
     var changed = false;
     form.addEventListener('change', function () { changed = true; });
-    form.addEventListener('submit', function () { changed = false; });
+    // Any form on the page (the vetting buttons post their own small forms).
+    document.addEventListener('submit', function () { changed = false; }, true);
     window.addEventListener('beforeunload', function (e) { if (changed) { e.preventDefault(); e.returnValue = ''; } });
 })();
 </script>
