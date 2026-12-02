@@ -238,7 +238,10 @@ $active_services_count = (int) $service_post_counts->publish;
     /* Needs you today: one full-width widget above the stats. */
     .gb-todo { min-height: 0; margin-bottom: 20px; }
     .gb-todo:hover { transform: none; box-shadow: none; }
-    .gb-todo .gb-widget-body { padding: 0; }
+    /* Never taller than this, however much is waiting: the rest scrolls
+       inside the card, so the dashboard below never moves. */
+    .gb-todo .gb-widget-body { padding: 0; display: block; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; }
+    .gb-todo.is-scrolling .gb-widget-body { box-shadow: inset 0 -14px 12px -12px rgba(15,23,42,.12); }
     .gb-todo-group + .gb-todo-group { border-top: 1px solid #e2e8f0; }
     .gb-todo-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
     .gb-todo-group-head .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
@@ -275,7 +278,7 @@ $active_services_count = (int) $service_post_counts->publish;
 </div>
 
 <?php $gb_todo = function_exists('gb_manager_todo_items') ? gb_manager_todo_items() : []; ?>
-<div class="gb-widget gb-todo">
+<div class="gb-widget gb-todo" id="gb-todo">
     <div class="gb-widget-head">✅ Needs you today <span><?php echo $gb_todo ? count($gb_todo) . ' to do' : 'All clear'; ?></span></div>
     <div class="gb-widget-body">
         <?php if (!$gb_todo): ?>
@@ -337,6 +340,20 @@ $active_services_count = (int) $service_post_counts->publish;
         <?php endforeach; ?>
     </div>
 </div>
+
+<script>
+(function () {
+    // A soft edge at the bottom while there is more to scroll to.
+    var card = document.getElementById('gb-todo');
+    if (!card) return;
+    var body = card.querySelector('.gb-widget-body');
+    function mark() { card.classList.toggle('is-scrolling', body.scrollHeight - body.scrollTop - body.clientHeight > 4); }
+    body.addEventListener('scroll', mark, { passive: true });
+    card.addEventListener('toggle', mark, true);
+    window.addEventListener('resize', mark);
+    mark();
+})();
+</script>
 
 <div class="gb-grid-overview">
     
