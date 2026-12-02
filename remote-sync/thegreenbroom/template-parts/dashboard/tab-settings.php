@@ -684,9 +684,74 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Emailed when a cleaner starts an application. Leave blank to use the support email above.</p>
                     </div>
                     <div class="gb-form-row" style="margin-bottom:22px;">
-                        <label class="gb-label" for="gb-application-areas">Cleaner recruitment areas</label>
-                        <textarea id="gb-application-areas" name="_gb_application_areas" class="gb-input" rows="5" style="resize:vertical; line-height:1.6;"><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
-                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">One area per line. New cleaners choose one of these when they sign up. Anyone outside them is paused until you add their area.</p>
+                        <label class="gb-label" for="gb-area-new">Cleaner recruitment areas</label>
+                        <?php
+                        /*
+                         * Each area is a tag: these are the choices in the
+                         * "Where will you provide cleaning?" drop-down on the
+                         * sign-up form. The hidden box underneath is what is
+                         * saved (one area per line); without JavaScript it
+                         * simply shows as that box instead.
+                         */
+                        ?>
+                        <div class="gb-area-tags" data-gb-area-tags hidden>
+                            <div class="gb-area-tag-list" data-gb-area-list aria-live="polite"></div>
+                            <div style="display:flex; gap:8px; margin-top:10px; max-width:420px;">
+                                <input type="text" id="gb-area-new" class="gb-input" placeholder="Add an area, e.g. St Helens" data-gb-area-new autocomplete="off">
+                                <button type="button" class="gb-btn-small-os" data-gb-area-add>Add</button>
+                            </div>
+                        </div>
+                        <textarea id="gb-application-areas" name="_gb_application_areas" class="gb-input" rows="5" style="resize:vertical; line-height:1.6;" data-gb-area-source><?php echo esc_textarea(implode("\n", gb_application_areas())); ?></textarea>
+                        <p style="margin:8px 0 0; color:#64748b; font-size:12px;">These are the areas new cleaners can choose when they sign up. Anyone outside them is paused until you add their area. Press <strong>Update Settings</strong> to save.</p>
+                        <style>
+                            .gb-area-tag-list { display:flex; flex-wrap:wrap; gap:8px; }
+                            .gb-area-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 6px 6px 12px; border-radius:999px; background:#dcfce7; color:#166534; font-size:13px; font-weight:700; }
+                            .gb-area-tag button { width:22px; height:22px; border:0; border-radius:50%; background:transparent; color:#166534; font-size:16px; line-height:1; cursor:pointer; }
+                            .gb-area-tag button:hover, .gb-area-tag button:focus-visible { background:#bbf7d0; }
+                            .gb-area-empty { color:#94a3b8; font-size:13px; }
+                        </style>
+                        <script>
+                        (function () {
+                            var wrap = document.querySelector('[data-gb-area-tags]');
+                            var source = document.querySelector('[data-gb-area-source]');
+                            if (!wrap || !source) { return; }
+                            var list = wrap.querySelector('[data-gb-area-list]');
+                            var input = wrap.querySelector('[data-gb-area-new]');
+                            function areas() { return source.value.split('\n').map(function (a) { return a.trim(); }).filter(Boolean); }
+                            function save(next) { source.value = next.join('\n'); draw(); }
+                            function draw() {
+                                list.innerHTML = '';
+                                var all = areas();
+                                if (!all.length) { list.innerHTML = '<span class="gb-area-empty">No areas yet. Cleaners will not be able to sign up until you add one.</span>'; }
+                                all.forEach(function (area, i) {
+                                    var tag = document.createElement('span');
+                                    tag.className = 'gb-area-tag';
+                                    tag.textContent = area;
+                                    var x = document.createElement('button');
+                                    x.type = 'button';
+                                    x.setAttribute('aria-label', 'Remove ' + area);
+                                    x.textContent = '\u00d7';
+                                    x.addEventListener('click', function () { var n = areas(); n.splice(i, 1); save(n); });
+                                    tag.appendChild(x);
+                                    list.appendChild(tag);
+                                });
+                            }
+                            function add() {
+                                var v = input.value.trim().replace(/\s+/g, ' ');
+                                if (!v) { return; }
+                                var all = areas();
+                                if (!all.some(function (a) { return a.toLowerCase() === v.toLowerCase(); })) { all.push(v); }
+                                input.value = '';
+                                save(all);
+                                input.focus();
+                            }
+                            wrap.querySelector('[data-gb-area-add]').addEventListener('click', add);
+                            input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+                            source.hidden = true; source.style.display = 'none';
+                            wrap.hidden = false;
+                            draw();
+                        })();
+                        </script>
                     </div>
                     <div class="gb-form-row" style="margin-bottom:22px;">
                         <label class="gb-label">Customer Support Phone</label>
