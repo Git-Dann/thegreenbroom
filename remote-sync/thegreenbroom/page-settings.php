@@ -135,6 +135,8 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
             <div class="gb-membership-notice gb-membership-notice-ok" role="status"><?php echo $connect_notice === 'synced' ? 'Your payout status is up to date.' : 'Your payout setup has been updated.'; ?></div>
         <?php endif; ?>
 
+        <div class="gb-subpage-split">
+        <div>
         <div class="gb-card" id="gb-billing">
             <div class="gb-card-head">
                 <h2 class="gb-card-title">Membership</h2>
@@ -217,6 +219,8 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
             </div>
         </div>
 
+        </div>
+        <div>
         <form class="gb-card" id="gb-password" method="post" action="<?php echo esc_url($settings_page_url); ?>">
             <fieldset <?php disabled((bool)$gb_preview); ?>>
             <div class="gb-card-head"><h2 class="gb-card-title">Change password</h2></div>
@@ -227,7 +231,7 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
                 <label class="gb-label" for="gb-pw-current">Current password</label>
                 <input class="gb-input" id="gb-pw-current" type="password" name="gb_current_password" required autocomplete="current-password">
             </div>
-            <div class="gb-grid-2" style="gap:0 20px;">
+            <div>
                 <div class="gb-form-group">
                     <label class="gb-label" for="gb-pw-new">New password</label>
                     <input class="gb-input" id="gb-pw-new" type="password" name="gb_new_password" required minlength="8" autocomplete="new-password">
@@ -248,6 +252,8 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
             <div class="gb-card-head"><h2 class="gb-card-title">Close your account</h2></div>
             <p class="gb-hint">Closing your account removes your profile and listing for good. So nothing is lost by accident, and so booking and payment records stay correct, the team does this for you on request.</p>
             <a href="<?php echo esc_url(gb_cleaner_preview_link(add_query_arg('subject', rawurlencode('Account deletion request'), home_url('/contact-support/')), $gb_preview)); ?>" class="gb-btn gb-btn-danger">Ask to close my account</a>
+        </div>
+        </div>
         </div>
 
     </div>

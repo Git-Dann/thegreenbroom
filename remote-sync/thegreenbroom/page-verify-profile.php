@@ -225,16 +225,8 @@ gb_cleaner_preview_toolbar($gb_preview);
                         : '<span class="gb-badge gb-badge-warning">To add</span>';
                 };
                 ?>
-                <div class="gb-card" style="padding:18px 22px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:2px 12px; font-size:.9rem;">
-                        <strong style="white-space:nowrap;"><?php echo (int) $gb_saved_count; ?> of <?php echo (int) $gb_total_items; ?> saved</strong>
-                        <span style="color:var(--text-muted);">Saved is not the same as approved</span>
-                    </div>
-                    <div style="height:6px; background:#e8f5e9; border-radius:999px; overflow:hidden; margin-top:10px;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total_items; ?>" aria-valuenow="<?php echo (int) $gb_saved_count; ?>" aria-label="Requirements saved">
-                        <div style="height:100%; width:<?php echo (int) round($gb_saved_count / $gb_total_items * 100); ?>%; background:var(--color-primary);"></div>
-                    </div>
-                </div>
-
+                <div class="gb-subpage-layout">
+                <div>
                 <div class="gb-card" id="gb-contact">
                     <div class="gb-card-head"><h2 class="gb-card-title">Your phone number</h2><?php echo $gb_tag('gb-contact'); ?></div>
                     <label class="gb-label" for="gb-phone">Mobile or landline</label>
@@ -293,12 +285,31 @@ gb_cleaner_preview_toolbar($gb_preview);
                     </label>
                 </div>
 
-                <div class="gb-form-actions">
-                    <button type="submit" name="gb_save_progress" value="1" formnovalidate class="gb-btn gb-btn-secondary">Save and finish later</button>
-                    <button type="submit" class="gb-btn gb-btn-primary">Submit for verification</button>
                 </div>
-                <p data-unsaved hidden role="status" class="gb-hint" style="text-align:right; margin:10px 0 0; color:var(--text-warning);">You have unsaved changes.</p>
-                <p class="gb-hint" style="text-align:right; margin:10px 0 0;">Stuck on a document or reference? <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview)); ?>">Ask the team</a>.</p>
+                <aside class="gb-subpage-aside">
+                    <div class="gb-card">
+                        <div class="gb-card-head">
+                            <h2 class="gb-card-title">Your progress</h2>
+                            <span style="font-weight:700; font-size:.9rem;"><?php echo (int) $gb_saved_count; ?> of <?php echo (int) $gb_total_items; ?> saved</span>
+                        </div>
+                        <div style="height:6px; background:#e8f5e9; border-radius:999px; overflow:hidden; margin-bottom:14px;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total_items; ?>" aria-valuenow="<?php echo (int) $gb_saved_count; ?>" aria-label="Requirements saved">
+                            <div style="height:100%; width:<?php echo (int) round($gb_saved_count / $gb_total_items * 100); ?>%; background:var(--color-primary);"></div>
+                        </div>
+                        <div class="gb-fact-list" style="margin-bottom:16px;">
+                            <?php foreach ($gb_checklist as $gb_item): ?>
+                                <a class="gb-fact" href="#<?php echo esc_attr($gb_item['anchor']); ?>" style="color:inherit;">
+                                    <span><?php echo esc_html($gb_item['label']); ?></span>
+                                    <?php echo $gb_tag($gb_item['anchor']); ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                        <button type="submit" class="gb-btn gb-btn-primary gb-btn-block">Submit for verification</button>
+                        <button type="submit" name="gb_save_progress" value="1" formnovalidate class="gb-btn gb-btn-secondary gb-btn-block" style="margin-top:10px;">Save and finish later</button>
+                        <p data-unsaved hidden role="status" class="gb-hint" style="margin:10px 0 0; color:var(--text-warning);">You have unsaved changes.</p>
+                        <p class="gb-hint" style="margin:12px 0 0;">Saved is not the same as approved: we check everything once you submit. Stuck? <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview)); ?>">Ask the team</a>.</p>
+                    </div>
+                </aside>
+                </div>
                 </fieldset>
             </form>
         <?php endif; ?>

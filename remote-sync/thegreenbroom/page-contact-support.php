@@ -37,17 +37,8 @@ $s_btn     = gb_page_text('_gb_csup_btn',     'Send Message');
             <div class="gb-membership-notice gb-membership-notice-error" role="alert"><strong><?php echo esc_html($s_err_t); ?></strong> <?php echo esc_html($s_err_b); ?></div>
         <?php endif; ?>
 
-        <div class="gb-card">
-            <div class="gb-card-head">
-                <h2 class="gb-card-title">Call us</h2>
-                <span class="gb-hint" style="margin:0;"><?php echo esc_html($s_hours); ?></span>
-            </div>
-            <p style="margin:0; font-size:1.1rem; font-weight:700;">
-                <?php $gb_phone = $support_phone ?: '07974 903568'; ?>
-                <a href="tel:<?php echo esc_attr(preg_replace('/[^0-9+]/', '', $gb_phone)); ?>"><?php echo esc_html($gb_phone); ?></a>
-            </p>
-        </div>
-
+        <div class="gb-subpage-layout">
+        <div>
         <?php if (!$sent): ?>
         <form class="gb-card" method="post">
             <fieldset <?php disabled((bool)$gb_preview); ?>>
@@ -81,6 +72,21 @@ $s_btn     = gb_page_text('_gb_csup_btn',     'Send Message');
             </fieldset>
         </form>
         <?php endif; ?>
+        </div>
+        <aside class="gb-subpage-aside">
+        <div class="gb-card">
+            <div class="gb-card-head">
+                <h2 class="gb-card-title">Call us</h2>
+                <span class="gb-hint" style="margin:0;"><?php echo esc_html($s_hours); ?></span>
+            </div>
+            <p style="margin:0; font-size:1.1rem; font-weight:700;">
+                <?php $gb_phone = $support_phone ?: '07974 903568'; ?>
+                <a href="tel:<?php echo esc_attr(preg_replace('/[^0-9+]/', '', $gb_phone)); ?>"><?php echo esc_html($gb_phone); ?></a>
+            </p>
+        </div>
+
+        </aside>
+        </div>
     </div>
 </div>
 <?php get_footer(); ?>
