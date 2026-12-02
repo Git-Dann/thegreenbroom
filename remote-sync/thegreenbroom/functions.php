@@ -2812,3 +2812,5 @@ function gb_run_one_time_migrations() {
 add_action( 'init', 'gb_run_one_time_migrations', 9 );
 
 require_once get_template_directory() . '/inc/catalogue-update.php';
+
+require_once get_template_directory() . '/inc/application-alerts.php';

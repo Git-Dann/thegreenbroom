@@ -11,12 +11,15 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
         $name = isset($_POST['full_name']) ? sanitize_text_field(wp_unslash($_POST['full_name'])) : (isset($_POST['first_name']) ? sanitize_text_field(wp_unslash($_POST['first_name'])) : '');
         $pass = isset($_POST['password']) ? (string) wp_unslash($_POST['password']) : '';
         $type = isset($_POST['user_type']) ? sanitize_text_field(wp_unslash($_POST['user_type'])) : 'customer';
+        $service_area = isset($_POST['service_area']) ? sanitize_text_field(wp_unslash($_POST['service_area'])) : '';
         $terms_accepted = ! empty($_POST['terms_acceptance']);
         $rate_state = gb_rate_limit_check('register', 5, HOUR_IN_SECONDS, $email);
         $password_check = gb_validate_account_password($pass);
 
         if ($rate_state['blocked']) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ ' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
+        } elseif ($type === 'cleaner' && !gb_application_area_allowed($service_area)) {
+            $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">We currently accept cleaners serving ' . esc_html(implode(' or ', gb_application_areas())) . '. Choose the area where you will provide cleaning. If you work elsewhere, please contact the team before applying.</div>';
         } elseif ( ! is_email($email) ) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ Please enter a valid email address.</div>';
         } elseif ( ! $terms_accepted ) {
@@ -63,7 +66,10 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
                     $u->set_role('gb_cleaner');
                     $pid = wp_insert_post(['post_title'=>$name, 'post_type'=>'gb_cleaner', 'post_status'=>'draft', 'post_author'=>$uid]);
                     update_post_meta($pid, 'hourly_rate', '15');
+                    update_post_meta($pid, '_gb_application_service_area', $service_area);
+                    gb_set_cleaner_location($pid, $service_area);
                     gb_sync_cleaner_verification_state($pid, 'draft');
+                    if ($pid && !is_wp_error($pid)) { gb_notify_application_started($pid); }
                     // Fingerprint them (sign-up IP included, which is only
                     // known now) and flag a likely second account. Allowed
                     // through either way: see inc/identity-guard.php.
@@ -116,8 +122,17 @@ get_header();
                 <label class="gb-label" for="register-user-type">I want to...</label>
                 <select id="register-user-type" name="user_type" class="gb-input">
                     <option value="customer">Book a Clean</option>
-                    <option value="cleaner">Work as Cleaner</option>
+                    <option value="cleaner" <?php selected(isset($_POST['user_type']) ? $_POST['user_type'] : ($_GET['type'] ?? ''), 'cleaner'); ?>>Work as Cleaner</option>
                 </select>
+            </div>
+            <div id="gb-application-area" class="gb-form-group">
+                <label class="gb-label" for="register-service-area">Where will you provide cleaning?</label>
+                <select id="register-service-area" name="service_area" class="gb-input">
+                    <option value="">Choose your service area</option>
+                    <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected($service_area ?? '', $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
+                    <option value="outside">Outside these areas</option>
+                </select>
+                <p style="font-size:13px; color:#64748b;">Cleaner recruitment currently covers <?php echo esc_html(implode(' and ', gb_application_areas())); ?>. Outside these areas? Please contact the team before applying.</p>
             </div>
             <div class="gb-form-group"><label class="gb-label" for="register-full-name">Full Name</label><input id="register-full-name" type="text" name="full_name" class="gb-input" required autocomplete="name"></div>
             <div class="gb-form-group"><label class="gb-label" for="register-email">Email Address</label><input id="register-email" type="email" name="email" class="gb-input" required autocomplete="email"></div>
@@ -160,6 +175,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!typeSelect || !cleanerNote || !termsLink) return;
     var updateCleanerNote = function () {
         var isCleaner = typeSelect.value === 'cleaner';
+        document.getElementById('gb-application-area').hidden = !isCleaner;
+        document.getElementById('register-service-area').required = isCleaner;
         cleanerNote.style.display = isCleaner ? 'block' : 'none';
         termsLink.href = isCleaner ? '<?php echo esc_url(function_exists('gb_get_terms_page_url') ? gb_get_terms_page_url() : home_url('/terms/')); ?>' : '<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>';
         termsLink.textContent = isCleaner ? 'Terms of Business' : "Subscribers' Terms of Association";

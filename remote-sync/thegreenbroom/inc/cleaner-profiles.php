@@ -200,21 +200,13 @@ function gb_render_stars( $value, $size = 14 ) {
  * references.
  *
  * Each is an explicit manager-set flag, so the badge reflects a decision
- * somebody actually made rather than something inferred. Where a flag has
- * never been set the old derivation is used, so cleaners approved before these
- * controls existed do not suddenly lose badges they legitimately hold.
+ * somebody actually made rather than something inferred. Legacy ID/DBS checks
+ * can use the previous approval record after documents have been deleted.
+ * References always require an explicit manager decision, never just names.
  */
 function gb_get_cleaner_checks( $cleaner_id ) {
     $cleaner_id = (int) $cleaner_id;
     $verified   = get_post_meta( $cleaner_id, 'is_verified', true ) === '1';
-
-    $refs_ok = true;
-    foreach ( array( '1', '2' ) as $n ) {
-        if ( ! get_post_meta( $cleaner_id, "_gb_ref{$n}_name", true ) ) {
-            $refs_ok = false;
-            break;
-        }
-    }
 
     $resolve = function ( $key, $fallback ) use ( $cleaner_id ) {
         $stored = get_post_meta( $cleaner_id, $key, true );
@@ -230,7 +222,7 @@ function gb_get_cleaner_checks( $cleaner_id ) {
     return array(
         'id'   => $resolve( '_gb_check_id', $verified ),
         'dbs'  => $resolve( '_gb_check_dbs', $verified ),
-        'refs' => $resolve( '_gb_check_refs', $refs_ok ),
+        'refs' => $resolve( '_gb_check_refs', false ),
     );
 }
 
