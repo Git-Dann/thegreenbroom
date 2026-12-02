@@ -190,6 +190,26 @@ if (isset($_POST['gb_save_action'])) {
                 wp_die('Invalid cleaner target.');
             }
             break;
+        case 'decline_cleaner':
+        case 'reopen_cleaner':
+        case 'request_references':
+            // Cleaner vetting actions (inc/cleaner-vetting.php). Handled here
+            // so they never reach the generic meta saver below.
+            if (!$pid || get_post_type($pid) !== 'gb_cleaner' || !function_exists('gb_decline_cleaner')) {
+                wp_die('Invalid cleaner target.');
+            }
+            if ($save_action === 'decline_cleaner') {
+                gb_decline_cleaner($pid, isset($_POST['gb_decline_reason']) ? wp_unslash($_POST['gb_decline_reason']) : '');
+                $gb_vet_msg = 'declined';
+            } elseif ($save_action === 'reopen_cleaner') {
+                gb_reopen_cleaner($pid);
+                $gb_vet_msg = 'reopened';
+            } else {
+                $gb_which = isset($_POST['gb_ref_which']) && in_array($_POST['gb_ref_which'], ['1', '2'], true) ? [$_POST['gb_ref_which']] : ['1', '2'];
+                $gb_vet_msg = gb_send_reference_requests($pid, $gb_which) > 0 ? 'refs_sent' : 'refs_failed';
+            }
+            wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $pid . '&msg=' . $gb_vet_msg . '#verification'));
+            exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
                 wp_die('Invalid booking target.');
@@ -390,6 +410,9 @@ if (isset($_POST['gb_save_action'])) {
         ];
     }
 
+    // For the waiting list: which recruitment areas are new after this save.
+    $gb_areas_before = function_exists('gb_application_areas') ? gb_application_areas() : [];
+
     // Global Meta Saver
     foreach ($_POST as $key => $value) {
         if (strpos($key, '_gb_') === 0) {
@@ -525,8 +548,15 @@ if (isset($_POST['gb_save_action'])) {
         $gb_publish_blocked = false;
         $gb_previous_status = $pid ? (string) get_post_status($pid) : '';
         if ($cleaner_status === 'publish' && $gb_previous_status !== 'publish') {
-            $gb_missing = ($pid && function_exists('gb_cleaner_verification_missing'))
-                ? gb_cleaner_verification_missing($pid)
+            // Everything on file, all three checks ticked by the team, the DBS
+            // details recorded and a profile customers can find. The bio,
+            // rate and working week in this same form count.
+            $gb_missing = ($pid && function_exists('gb_cleaner_approval_blockers'))
+                ? gb_cleaner_approval_blockers($pid, [
+                    'bio'      => isset($_POST['post_content']) ? wp_unslash($_POST['post_content']) : get_post_field('post_content', $pid),
+                    'rate'     => isset($_POST['hourly_rate']) ? wp_unslash($_POST['hourly_rate']) : get_post_meta($pid, 'hourly_rate', true),
+                    'schedule' => !empty($_POST['gb_schedule_present']),
+                ])
                 : ['ID, DBS, references and signed terms'];
             if (!empty($gb_missing)) {
                 $cleaner_status = in_array($gb_previous_status, ['pending', 'draft'], true) ? $gb_previous_status : 'pending';
@@ -607,8 +637,17 @@ if (isset($_POST['gb_save_action'])) {
 
         // Keep verification badge state aligned with manager status selection.
         gb_sync_cleaner_verification_state($pid, $cleaner_status);
-        if ($cleaner_status === 'publish') {
-            gb_purge_cleaner_verification_documents($pid);
+        // The ID and DBS files go once the team has checked them: on going
+        // live, and again after a renewed DBS is checked. Not before, so a
+        // live cleaner's new certificate waits for the team to see it.
+        $gb_all_ticked = get_post_meta($pid, '_gb_check_id', true) === '1' && get_post_meta($pid, '_gb_check_dbs', true) === '1' && get_post_meta($pid, '_gb_check_refs', true) === '1';
+        if ($cleaner_status === 'publish' && $gb_all_ticked) {
+            $gb_docs_now = function_exists('gb_get_cleaner_verification_documents') ? gb_get_cleaner_verification_documents($pid) : [];
+            if (!empty($gb_docs_now)) {
+                if (function_exists('gb_record_dbs_details_at_approval')) { gb_record_dbs_details_at_approval($pid); }
+                gb_purge_cleaner_verification_documents($pid);
+            }
+            delete_post_meta($pid, '_gb_dbs_renewal_pending');
         }
         update_post_meta($pid, '_gb_stripe_payout_interval', $payout_interval);
 
@@ -834,7 +873,12 @@ if (isset($_POST['gb_save_action'])) {
             wp_safe_redirect(add_query_arg(['tab' => 'analytics', 'msg' => 'saved'], home_url('/manager-dashboard/'))); exit;
         }
         $settings_section = isset($_POST['_gb_settings_section']) ? sanitize_key(wp_unslash($_POST['_gb_settings_section'])) : 'env';
-        $allowed_settings_sections = ['env', 'safeguarding', 'email', 'social', 'agreement', 'monetisation', 'stripe', 'stripe-tools', 'account'];
+        $allowed_settings_sections = ['env', 'safeguarding', 'email', 'email-log', 'social', 'cookies', 'documents', 'agreement', 'monetisation', 'stripe', 'stripe-keys', 'stripe-tools', 'stripe-plans', 'pricing', 'membership', 'retention', 'account'];
+        // Anyone waiting for an area that has just been added is invited.
+        if (isset($_POST['_gb_application_areas']) && function_exists('gb_waitlist_on_areas_saved')) {
+            $gb_areas_added = array_diff(gb_application_areas(), $gb_areas_before);
+            if ($gb_areas_added) { gb_waitlist_on_areas_saved($gb_areas_added); }
+        }
         if (!in_array($settings_section, $allowed_settings_sections, true)) {
             $settings_section = 'env';
         }
@@ -961,12 +1005,15 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         // Hard block: cannot go live until DBS + ID docs, phone, two references
         // and the signed terms are all present. Proof of address is no longer
         // required (see gb_cleaner_verification_missing()).
-        $missing = function_exists('gb_cleaner_verification_missing') ? gb_cleaner_verification_missing($cleaner_id) : array();
+        // The same gate as the edit form: nothing goes live on the quick link
+        // that the team has not ticked as checked.
+        $missing = function_exists('gb_cleaner_approval_blockers') ? gb_cleaner_approval_blockers($cleaner_id) : array('Checks');
         if (!empty($missing)) {
             wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $cleaner_id . '&msg=incomplete')); exit;
         }
         wp_update_post(array('ID' => $cleaner_id, 'post_status' => 'publish'));
         gb_sync_cleaner_verification_state($cleaner_id, 'publish');
+        if (function_exists('gb_record_dbs_details_at_approval')) { gb_record_dbs_details_at_approval($cleaner_id); }
         gb_purge_cleaner_verification_documents($cleaner_id);
         wp_redirect(home_url('/manager-dashboard?tab=cleaners&msg=approved')); exit;
     }

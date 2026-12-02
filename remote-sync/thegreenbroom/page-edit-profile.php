@@ -36,8 +36,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
         $rate = isset($_POST['rate']) ? sanitize_text_field(wp_unslash($_POST['rate'])) : '';
         $loc = isset($_POST['location']) ? sanitize_text_field(wp_unslash($_POST['location'])) : '';
 
-        wp_update_post(['ID' => $cleaner_id, 'post_content' => $bio]);
-        update_post_meta($cleaner_id, 'hourly_rate', $rate);
+        /*
+         * Not saved, with a reason, rather than quietly changed:
+         * - contact details in About me (customers pay a membership to reach
+         *   cleaners and book through the site, so a number or link there is
+         *   a way round both);
+         * - an hourly rate outside the range the team has set.
+         * Everything else on the form still saves.
+         */
+        $gb_form_errors = [];
+        $gb_bio_issue = function_exists('gb_bio_contact_problem') ? gb_bio_contact_problem($bio) : '';
+        if ($gb_bio_issue !== '') {
+            $gb_form_errors[] = 'Your About me was not saved because it contains ' . $gb_bio_issue . '. Customers contact and book you through The Green Broom, so please take it out.';
+            $gb_bio_draft = $bio;
+        } else {
+            wp_update_post(['ID' => $cleaner_id, 'post_content' => $bio]);
+        }
+        $gb_rate_issue = function_exists('gb_rate_problem') ? gb_rate_problem($rate) : '';
+        if ($gb_rate_issue !== '' && $rate !== '') {
+            $gb_form_errors[] = 'Your hourly rate was not changed. ' . $gb_rate_issue;
+        } elseif ($gb_rate_issue === '') {
+            update_post_meta($cleaner_id, 'hourly_rate', $rate);
+        }
 
         /*
          * All three location keys, the same set the manager dashboard writes.
@@ -78,11 +98,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
             $gb_photo_result = gb_save_cleaner_profile_photo($cleaner_id, $_FILES['gb_profile_photo']);
             if (is_wp_error($gb_photo_result)) {
                 $gb_photo_error = $gb_photo_result->get_error_message();
+            } elseif (function_exists('gb_notify_team_of_new_photo')) {
+                // Goes up straight away; the team is told so it is never unseen.
+                gb_notify_team_of_new_photo($cleaner_id);
             }
         }
 
         gb_onboarding_record($gb_page_user->ID, 'profile_saved');
-        if ($gb_photo_error !== '') {
+        if (!empty($gb_form_errors)) {
+            $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">' . implode('<br>', array_map('esc_html', $gb_form_errors)) . ($gb_photo_error !== '' ? '<br>Your photo was not saved: ' . esc_html($gb_photo_error) : '') . '<br>Everything else is saved.</div>';
+        } elseif ($gb_photo_error !== '') {
             $msg = '<div class="gb-membership-notice gb-membership-notice-error" role="alert">Your other changes are saved, but your photo was not: ' . esc_html($gb_photo_error) . '</div>';
         } else {
             $msg = '<div class="gb-membership-notice gb-membership-notice-ok" role="status">Your profile is saved.</div>';
@@ -105,7 +130,7 @@ gb_cleaner_preview_toolbar($gb_preview);
  * "&amp;" in their own About text. Decode once for editing; saving encodes it
  * again, and the public profile shows a plain "&".
  */
-$gb_bio_edit = html_entity_decode((string) $bio, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$gb_bio_edit = html_entity_decode((string) (isset($gb_bio_draft) ? $gb_bio_draft : $bio), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 $gb_area = get_post_meta($cleaner_id, '_gb_application_service_area', true);
 $gb_services_all = get_posts([
     'post_type'   => 'gb_service',
@@ -139,13 +164,13 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                         <div class="gb-card-head"><h2 class="gb-card-title">About you</h2></div>
                         <div class="gb-form-group">
                             <label class="gb-label" for="gb-bio">About me</label>
-                            <p class="gb-hint">A few lines about you, your experience and how you work. This is the first thing customers read.</p>
+                            <p class="gb-hint">A few lines about you, your experience and how you work. This is the first thing customers read. Please do not include phone numbers, email addresses or links: customers contact you through The Green Broom.</p>
                             <textarea id="gb-bio" name="bio" class="gb-textarea" style="min-height:200px;"><?php echo esc_textarea($gb_bio_edit); ?></textarea>
                         </div>
                         <div class="gb-grid-3" style="gap:16px 20px;">
                             <div class="gb-form-group" style="margin-bottom:0;">
                                 <label class="gb-label" for="gb-rate">Hourly rate (£)</label>
-                                <input id="gb-rate" type="number" name="rate" class="gb-input" min="0" step="0.5" value="<?php echo esc_attr($rate); ?>">
+                                <input id="gb-rate" type="number" name="rate" class="gb-input" min="<?php echo esc_attr(function_exists('gb_rate_min') ? gb_rate_min() : 0); ?>" max="<?php echo esc_attr(function_exists('gb_rate_max') ? gb_rate_max() : 100); ?>" step="0.5" value="<?php echo esc_attr($rate); ?>" placeholder="e.g. 16">
                             </div>
                             <div class="gb-form-group" style="margin-bottom:0;">
                                 <label class="gb-label" for="gb-location">Town or area</label>

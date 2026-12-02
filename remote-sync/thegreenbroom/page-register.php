@@ -20,6 +20,20 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
 
         if ($rate_state['blocked']) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ ' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
+        } elseif ($type === 'cleaner' && $service_area === 'outside' && function_exists('gb_waitlist_add')) {
+            /*
+             * Outside the areas we recruit in: rather than turning them away,
+             * put them on the waiting list. They are emailed an invitation
+             * when the team adds their area. No account is made.
+             */
+            $gb_wait_area = isset($_POST['waitlist_area']) ? sanitize_text_field(wp_unslash($_POST['waitlist_area'])) : '';
+            if (!is_email($email) || $gb_wait_area === '' || trim($name) === '') {
+                $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">Please give your name, email and the town or area where you clean.</div>';
+            } else {
+                gb_record_rate_limit_hit('register', HOUR_IN_SECONDS, $email);
+                gb_waitlist_add($name, $email, $gb_wait_area);
+                $gb_waitlisted = $gb_wait_area;
+            }
         } elseif ($type === 'cleaner' && !gb_application_area_allowed($service_area)) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">We currently accept cleaners serving ' . esc_html(implode(' or ', gb_application_areas())) . '. Choose the area where you will provide cleaning. If you work elsewhere, please contact the team before applying.</div>';
         } elseif ( ! is_email($email) ) {
@@ -67,7 +81,7 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
                 if($type === 'cleaner') {
                     $u->set_role('gb_cleaner');
                     $pid = wp_insert_post(['post_title'=>$name, 'post_type'=>'gb_cleaner', 'post_status'=>'draft', 'post_author'=>$uid]);
-                    update_post_meta($pid, 'hourly_rate', '15');
+                    // No made-up rate: the cleaner sets their own before going live.
                     update_post_meta($pid, '_gb_application_service_area', $service_area);
                     gb_set_cleaner_location($pid, $service_area);
                     gb_sync_cleaner_verification_state($pid, 'draft');
@@ -108,6 +122,12 @@ get_header();
         <p class="text-center text-muted mb-20">Join The Green Broom today.</p>
         <?php echo $msg; ?>
 
+        <?php if (!empty($gb_waitlisted)): ?>
+            <div class="gb-membership-notice gb-membership-notice-ok" role="status" style="text-align:left;">
+                <strong>You are on the waiting list.</strong> We will email you as soon as we start taking cleaners in <?php echo esc_html($gb_waitlisted); ?>. Thank you for your interest in The Green Broom.
+            </div>
+            <p class="text-center"><a href="<?php echo esc_url(home_url('/')); ?>">Back to the home page</a></p>
+        <?php else: ?>
         <form method="post">
             <input type="hidden" name="gb_register" value="1">
             <?php wp_nonce_field('gb_register_action', 'gb_register_nonce'); ?>
@@ -132,9 +152,14 @@ get_header();
                 <select id="register-service-area" name="service_area" class="gb-input">
                     <option value="">Choose your service area</option>
                     <?php foreach (gb_application_areas() as $area): ?><option value="<?php echo esc_attr($area); ?>" <?php selected($service_area ?? '', $area); ?>><?php echo esc_html($area); ?></option><?php endforeach; ?>
-                    <option value="outside">Outside these areas</option>
+                    <option value="outside" <?php selected($service_area ?? '', 'outside'); ?>>Outside these areas</option>
                 </select>
-                <p style="font-size:13px; color:#64748b;">Cleaner recruitment currently covers <?php echo esc_html(implode(' and ', gb_application_areas())); ?>. Outside these areas? Please contact the team before applying.</p>
+                <p style="font-size:13px; color:#64748b;">We are taking cleaners in <?php echo esc_html(implode(', ', gb_application_areas())); ?>. Somewhere else? Choose "Outside these areas" and we will let you know when we reach you.</p>
+            </div>
+            <div id="gb-waitlist-area" class="gb-form-group" hidden>
+                <label class="gb-label" for="register-waitlist-area">Which town or area do you clean in?</label>
+                <input id="register-waitlist-area" type="text" name="waitlist_area" class="gb-input" maxlength="80" placeholder="e.g. Warrington" value="<?php echo esc_attr(isset($_POST['waitlist_area']) ? sanitize_text_field(wp_unslash($_POST['waitlist_area'])) : ''); ?>">
+                <p style="font-size:13px; color:#64748b;">We will add you to our waiting list and email you when we start taking cleaners there. You will not need a password yet.</p>
             </div>
             <div class="gb-form-group"><label class="gb-label" for="register-full-name">Full Name</label><input id="register-full-name" type="text" name="full_name" class="gb-input" required autocomplete="name"></div>
             <div class="gb-form-group"><label class="gb-label" for="register-email">Email Address</label><input id="register-email" type="email" name="email" class="gb-input" required autocomplete="email"></div>
@@ -152,17 +177,18 @@ get_header();
             $gb_reg_show_free = $gb_reg_free !== '' && (!function_exists('gb_pricing_panel_enabled') || gb_pricing_panel_enabled('cleaner'));
             ?>
             <p id="gb-cleaner-signup-note" style="display:none; margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><?php if ($gb_reg_show_free): ?><strong><?php echo esc_html($gb_reg_free); ?>.</strong> Nothing to pay today. <?php endif; ?>Cleaner applications include email references and a 15-minute WhatsApp or FaceTime call.</p>
-            <div class="gb-form-group">
+            <div class="gb-form-group" id="gb-register-password-group">
                 <label class="gb-label" for="register-password">Password</label>
                 <input id="register-password" type="password" name="password" class="gb-input" required autocomplete="new-password" aria-describedby="register-password-help">
                 <p id="register-password-help" style="margin:8px 0 0; font-size:12px; color:#64748b;">Use at least 10 characters with upper and lower case letters plus a number.</p>
             </div>
-            <label style="display:flex; gap:10px; align-items:flex-start; margin:0 0 18px; font-size:13px; line-height:1.5; color:#334155;">
+            <label id="gb-register-terms" style="display:flex; gap:10px; align-items:flex-start; margin:0 0 18px; font-size:13px; line-height:1.5; color:#334155;">
                 <input type="checkbox" name="terms_acceptance" value="1" required style="margin-top:3px;">
                 <span id="gb-terms-acceptance-copy">I have read and agree to the <a id="gb-terms-acceptance-link" href="<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>" target="_blank" rel="noopener">Subscribers' Terms of Association</a>.</span>
             </label>
-            <button type="submit" class="gb-btn gb-btn-primary gb-btn-block">Sign Up</button>
+            <button type="submit" class="gb-btn gb-btn-primary gb-btn-block" id="gb-register-submit">Sign Up</button>
         </form>
+        <?php endif; ?>
         
         <p class="text-center mt-20" style="font-size:0.9rem;">
             Already have an account? <a href="<?php echo home_url('/login'); ?>">Log In</a>
@@ -183,8 +209,23 @@ document.addEventListener('DOMContentLoaded', function () {
         termsLink.href = isCleaner ? '<?php echo esc_url(function_exists('gb_get_terms_page_url') ? gb_get_terms_page_url() : home_url('/terms/')); ?>' : '<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>';
         termsLink.textContent = isCleaner ? 'Terms of Business' : "Subscribers' Terms of Association";
     };
-    typeSelect.addEventListener('change', updateCleanerNote);
+    // Outside the recruitment areas: a waiting list, not an account.
+    var areaSelect = document.getElementById('register-service-area');
+    var updateWaitlist = function () {
+        var waiting = typeSelect.value === 'cleaner' && areaSelect && areaSelect.value === 'outside';
+        document.getElementById('gb-waitlist-area').hidden = !waiting;
+        document.getElementById('register-waitlist-area').required = waiting;
+        document.getElementById('gb-register-password-group').hidden = waiting;
+        document.getElementById('gb-register-terms').style.display = waiting ? 'none' : 'flex';
+        document.getElementById('register-password').required = !waiting;
+        document.querySelector('input[name="terms_acceptance"]').required = !waiting;
+        cleanerNote.style.display = (typeSelect.value === 'cleaner' && !waiting) ? 'block' : 'none';
+        document.getElementById('gb-register-submit').textContent = waiting ? 'Join the waiting list' : 'Sign Up';
+    };
+    typeSelect.addEventListener('change', function () { updateCleanerNote(); updateWaitlist(); });
+    if (areaSelect) { areaSelect.addEventListener('change', updateWaitlist); }
     updateCleanerNote();
+    updateWaitlist();
 });
 </script>
 <?php get_footer(); ?>

@@ -169,7 +169,18 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
      * left, and help with the step people get stuck on (the DBS), so finishing
      * feels close. Each item opens the form at the right section.
      */
-    $gb_applying = $cleaner_id && !$is_live && !$gb_pilot_paused && $profile_status !== 'pending' && $gb_block === 'not_live';
+    $gb_declined = $cleaner_id && function_exists('gb_cleaner_is_declined') && gb_cleaner_is_declined($cleaner_id);
+    $gb_applying = $cleaner_id && !$is_live && !$gb_pilot_paused && !$gb_declined && $profile_status !== 'pending' && $gb_block === 'not_live';
+    if ($gb_declined): ?>
+        <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
+            <div class="gb-card" style="padding:20px 24px; margin-bottom:20px;">
+                <h2 style="margin:0 0 6px; font-size:1.15rem;">Your application was not accepted</h2>
+                <?php $gb_dr = (string) get_post_meta($cleaner_id, '_gb_decline_reason', true); ?>
+                <?php if ($gb_dr !== ''): ?><p style="margin:0 0 8px;"><?php echo nl2br(esc_html($gb_dr)); ?></p><?php endif; ?>
+                <p style="margin:0; font-size:14px; color:var(--text-muted);">Your ID and DBS certificate have been deleted. Questions? <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/contact-support/'), $gb_preview)); ?>">Contact the team</a>.</p>
+            </div>
+        </div>
+    <?php endif;
     if ($gb_applying):
         $gb_gaps = function_exists('gb_get_cleaner_vetting_gaps') ? gb_get_cleaner_vetting_gaps($cleaner_id) : [];
         $gb_steps = [
@@ -214,7 +225,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
             </div>
         </div>
     <?php endif; ?>
-    <?php if ($gb_block !== true && !$gb_pilot_paused && empty($gb_applying)): ?>
+    <?php if ($gb_block !== true && !$gb_pilot_paused && empty($gb_applying) && empty($gb_declined)): ?>
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
             <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:12px; padding:20px 22px; margin-bottom:20px;">
                 <div style="font-weight:800; color:#92400e; font-size:16px; margin-bottom:6px;">

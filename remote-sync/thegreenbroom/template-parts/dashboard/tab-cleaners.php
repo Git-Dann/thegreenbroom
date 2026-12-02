@@ -207,6 +207,30 @@
         <?php endif; ?>
         </div>
     </div>
+
+    <?php $gb_wait = function_exists('gb_waitlist_get') ? gb_waitlist_get() : []; ?>
+    <?php if ($gb_wait): ?>
+        <div class="gb-os-card" style="padding:0; overflow:hidden; margin-top:24px;">
+            <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Waiting list: outside your areas (<?php echo count($gb_wait); ?>)</div></div></div>
+            <div style="padding:12px 18px 0; font-size:12.5px; color:#64748b;">Cleaners who asked to join somewhere you are not recruiting yet. Add their area under Settings &gt; Website &gt; Contact &amp; social &gt; Recruitment areas and they are emailed an invitation automatically. Removed after a year.</div>
+            <div class="gb-table-scroll">
+                <table class="gb-booking-table">
+                    <thead><tr><th>Name</th><th>Email</th><th>Area</th><th>Joined</th><th>Invited</th></tr></thead>
+                    <tbody>
+                        <?php foreach (array_reverse($gb_wait) as $gb_w): ?>
+                            <tr>
+                                <td><strong><?php echo esc_html($gb_w['name']); ?></strong></td>
+                                <td><a href="<?php echo esc_url('mailto:' . $gb_w['email']); ?>"><?php echo esc_html($gb_w['email']); ?></a></td>
+                                <td><?php echo esc_html($gb_w['area']); ?></td>
+                                <td><?php echo esc_html(date_i18n('j M Y', strtotime($gb_w['at']))); ?></td>
+                                <td><?php echo $gb_w['invited'] !== '' ? '<span class="pill-active">' . esc_html(date_i18n('j M', strtotime($gb_w['invited']))) . '</span>' : '<span style="color:#94a3b8;">Not yet</span>'; ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
 <?php } ?>
 
 <script>

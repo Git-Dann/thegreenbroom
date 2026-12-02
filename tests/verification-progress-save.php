@@ -9,6 +9,8 @@ function gb_onboarding_record($uid,$event,$detail=''){$GLOBALS['events'][]=$even
 function gb_rate_limit_check(...$args){return ['blocked'=>false];}
 function gb_record_rate_limit_hit(...$args){}
 function update_post_meta($id,$key,$v){$GLOBALS['saved'][$key]=$v;}
+function delete_post_meta($id,$key){unset($GLOBALS['saved'][$key]);}
+function current_time($t){return $t==='timestamp'?time():date('Y-m-d H:i:s');}
 function sanitize_text_field($v){return $v;}
 function sanitize_key($v){return $v;}
 function wp_unslash($v){return $v;}
