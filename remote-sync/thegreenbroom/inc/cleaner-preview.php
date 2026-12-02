@@ -66,7 +66,7 @@ function gb_cleaner_preview_toolbar($preview = null) {
         #gb-preview-notice p { margin:4px 0 12px; font-size:13px; color:#64748b; }
         #gb-preview-notice form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0; }
         #gb-preview-notice label { margin:0; font-size:13px; font-weight:600; }
-        #gb-preview-notice select { appearance:none; -webkit-appearance:none; box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 38px 0 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; color:#0f172a; font:inherit; font-size:14px; text-overflow:ellipsis; cursor:pointer; }
+        #gb-preview-notice select { box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#0f172a; font:inherit; font-size:14px; cursor:pointer; }
         #gb-preview-notice select:hover { border-color:#94a3b8; }
         #gb-preview-notice select:focus-visible, #gb-preview-notice button:focus-visible { outline:2px solid #166534; outline-offset:3px; }
         #gb-preview-notice button { height:40px; min-height:0; padding:0 16px; border:0; border-radius:8px; font:inherit; font-size:14px; font-weight:600; line-height:40px; white-space:nowrap; }

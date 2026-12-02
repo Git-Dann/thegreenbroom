@@ -43,6 +43,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Nothing is copied to the live site unless the code parses and the
+      # unit tests pass. (The slower browser journeys run on every pull
+      # request in tests.yml.)
+      - name: Check the code before deploying
+        run: |
+          set -e
+          find remote-sync -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /tmp/lint.log || { grep -v "^No syntax errors" /tmp/lint.log; exit 1; }
+          for t in tests/*.php; do php "$t" > /dev/null || { echo "FAILED: $t"; php "$t"; exit 1; }; done
+          echo "Code checks passed."
+
       - name: Register password mask
         if: inputs.ssh_password != ''
         # Read straight from the run's event data. Passing it in through this
@@ -82,6 +92,34 @@ jobs:
       - name: Install sshpass (password mode)
         if: inputs.ssh_password != ''
         run: sudo apt-get update && sudo apt-get install -y sshpass
+
+      # A copy of the live theme and plugin exactly as they are before this
+      # deploy, kept on the run for 30 days. To roll back, download the
+      # "live-before-deploy" artifact and upload its folders over the live ones.
+      - name: Back up the live theme and plugin
+        env:
+          SSHPASS: ${{ inputs.ssh_password }}
+          HOST: ${{ steps.conn.outputs.host }}
+          SSH_LOGIN: ${{ steps.conn.outputs.user }}
+        run: |
+          mkdir -p live-before-deploy
+          for d in themes/thegreenbroom plugins/greenbroom-core; do
+            if [ "${{ steps.conn.outputs.use_password }}" = "true" ]; then
+              sshpass -e rsync -az -e "ssh -p 22 -o StrictHostKeyChecking=no" "$SSH_LOGIN@$HOST:$d/" "live-before-deploy/$d/"
+            else
+              rsync -az -e "ssh -i ~/.ssh/greenbroom -p 22" "$SSH_LOGIN@$HOST:$d/" "live-before-deploy/$d/"
+            fi
+          done
+          # Never keep one-time self-test tokens in a backup.
+          find live-before-deploy -name '.gb-*selftest-token.php' -delete
+          du -sh live-before-deploy
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-before-deploy
+          path: live-before-deploy
+          retention-days: 30
+          include-hidden-files: false
 
       - name: Deploy theme
         env:

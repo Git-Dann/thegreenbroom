@@ -179,7 +179,7 @@ get_header();
             $gb_reg_free = function_exists('gb_pricing_field') ? trim((string) gb_pricing_field('_gb_price_clean_free')) : '';
             $gb_reg_show_free = $gb_reg_free !== '' && (!function_exists('gb_pricing_panel_enabled') || gb_pricing_panel_enabled('cleaner'));
             ?>
-            <p id="gb-cleaner-signup-note" style="display:none; margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><?php if ($gb_reg_show_free): ?><strong><?php echo esc_html($gb_reg_free); ?>.</strong> Nothing to pay today. <?php endif; ?>Cleaner applications include email references and a 15-minute WhatsApp or FaceTime call.</p>
+            <p id="gb-cleaner-signup-note" style="display:none; margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><?php if ($gb_reg_show_free): ?><strong><?php echo esc_html($gb_reg_free); ?>.</strong> Nothing to pay today. <?php endif; ?>To join, you will need photo ID, a Basic DBS certificate and two references. You can save as you go.</p>
             <div class="gb-form-group" id="gb-register-password-group">
                 <label class="gb-label" for="register-password">Password</label>
                 <input id="register-password" type="password" name="password" class="gb-input" required autocomplete="new-password" aria-describedby="register-password-help">

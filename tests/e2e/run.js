@@ -1,0 +1,212 @@
+/*
+ * End-to-end journeys through the real theme, on the WordPress stand-in in
+ * this folder. Run with tests/e2e/run.sh (it starts the server and seeds it).
+ *
+ * Covers: cleaner sign-up and email confirmation, Get verified (mistakes
+ * caught, then submitted), Edit profile rules, Schedule, Manager OS blocking
+ * go-live, emailing referees, referees answering on a phone, going live,
+ * declining, DBS renewal, the waiting list and the daily reminder job, and
+ * that no page scrolls sideways on a phone.
+ *
+ * Any failed check stops the run with a non-zero exit code.
+ */
+const { chromium } = require('playwright');
+const path = require('path');
+
+const PORT = process.env.GB_E2E_PORT || '8765';
+const B = `http://127.0.0.1:${PORT}`;
+const SHOTS = process.env.GB_E2E_SHOTS || '';
+const DOC = path.join(__dirname, 'fixtures', 'document.pdf');
+
+let failures = 0;
+function check(ok, what) {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`);
+  if (!ok) failures++;
+}
+const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+
+(async () => {
+  const b = await chromium.launch();
+  const jsErrors = [];
+  const page = async (w = 1280, h = 900) => {
+    const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage();
+    p.on('pageerror', (e) => { if (!/jQuery|wp is not defined/.test(e.message)) jsErrors.push(e.message); });
+    p.on('dialog', (d) => d.accept());
+    return p;
+  };
+  const go = async (p, sel) => { await Promise.all([p.waitForNavigation({ timeout: 20000 }), p.click(sel)]); await p.waitForLoadState(); };
+  const api = async (p, url) => (await p.request.get(B + url));
+  const mails = async (p) => (await (await api(p, '/fw-mail')).json());
+  const userId = async (p, email) => (await (await api(p, '/fw-user?email=' + encodeURIComponent(email))).text()).trim();
+  const cleanerId = async (p, name) => (await (await api(p, '/fw-find?t=' + encodeURIComponent(name))).text()).trim();
+  const meta = async (p, id) => (await (await api(p, '/fw-meta?id=' + id)).json());
+  const notices = async (p) => (await p.locator('.gb-membership-notice, .gb-card[style*="padding:12px 14px"]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ');
+  const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); };
+
+  /* ---------------- Applicant ---------------- */
+  const amyP = await page();
+  await amyP.goto(B + '/register/?type=cleaner');
+  await amyP.selectOption('#register-user-type', 'cleaner');
+  await amyP.selectOption('#register-service-area', 'Merseyside');
+  await amyP.fill('#register-full-name', 'amy applicant');
+  await amyP.fill('#register-email', 'amy@example.com');
+  await amyP.fill('#register-password', 'Abcdefgh1234');
+  await amyP.check('input[name=terms_acceptance]');
+  await go(amyP, '#gb-register-submit');
+  check(/verify-email/.test(amyP.url()), 'Sign-up sends the cleaner to "check your inbox"');
+  const vm = (await mails(amyP)).reverse().find((m) => m.to === 'amy@example.com');
+  check(!!vm, 'Verification email sent');
+  const link = vm && (vm.body.match(new RegExp(`http://127\\.0\\.0\\.1:${PORT}[^\\s"<]+`)) || [])[0];
+  if (link) await amyP.goto(link.replace(/&amp;/g, '&'));
+
+  await amyP.goto(B + '/verify-profile/');
+  check(await amyP.locator('#gb-phone').count() === 1, 'Get verified opens after confirming email');
+  await amyP.fill('#gb-phone', '12345');
+  await amyP.setInputFiles('#gb-doc-id', DOC);
+  await amyP.setInputFiles('#gb-doc-dbs', DOC);
+  await amyP.fill('#gb-dbs-date', days(800));
+  for (const [n, name, email, phone] of [['1', 'Ann Lee', 'ann@example.com', '07111 111111'], ['2', 'Bob Ray', 'amy@example.com', '0711']]) {
+    await amyP.fill(`#gb-r${n}-name`, name); await amyP.fill(`#gb-r${n}-email`, email); await amyP.fill(`#gb-r${n}-phone`, phone);
+    await amyP.fill(`#gb-r${n}-addr`, '1 High St, Crosby'); await amyP.fill(`#gb-r${n}-rel`, 'Former employer');
+    await amyP.check(`input[name=ref${n}_not_relative]`);
+  }
+  for (const n of ['confirm_age', 'confirm_rtw', 'toa_agree']) await amyP.check(`input[name=${n}]`);
+  await go(amyP, 'button:has-text("Submit for verification")');
+  let t = await notices(amyP);
+  check(/A UK phone number for you/.test(t), 'Bad phone number is caught');
+  check(/last 12 months/.test(t), 'Old DBS certificate is caught');
+  check(/your own email address/.test(t), 'Own email as a referee is caught');
+  await amyP.fill('#gb-phone', '07444 555666');
+  await amyP.fill('#gb-dbs-date', days(60));
+  await amyP.fill('#gb-r2-email', 'bob@example.com');
+  await amyP.fill('#gb-r2-phone', '07333 333333');
+  for (const n of ['confirm_age', 'confirm_rtw', 'toa_agree', 'ref1_not_relative', 'ref2_not_relative']) {
+    if (!(await amyP.isChecked(`input[name=${n}]`))) await amyP.check(`input[name=${n}]`);
+  }
+  await go(amyP, 'button:has-text("Submit for verification")');
+  check(/Everything received/.test(await notices(amyP)), 'Application submits once everything is right');
+  const subMails = (await mails(amyP)).filter((m) => m.subject === 'We have your application' || /^Application ready to review/.test(m.subject));
+  check(subMails.length === 2, 'Cleaner and team are emailed on submission');
+
+  await amyP.goto(B + '/edit-profile/');
+  await amyP.fill('#gb-bio', 'Call me on 07123 456789 for a quote');
+  await amyP.fill('#gb-rate', '9');
+  await go(amyP, '.gb-only-wide button:has-text("Save changes")');
+  t = await notices(amyP);
+  check(/contains a phone number/.test(t) && /between £13 and £35/.test(t), 'Edit profile blocks contact details and out-of-range rates');
+  await amyP.fill('#gb-bio', 'I have cleaned homes in Crosby for six years and bring my own eco products.');
+  await amyP.fill('#gb-rate', '16');
+  await amyP.check('input[value="Regular clean"]');
+  await go(amyP, '.gb-only-wide button:has-text("Save changes")');
+  check(/Your profile is saved/.test(await notices(amyP)), 'Edit profile saves');
+  await amyP.goto(B + '/schedule/');
+  await go(amyP, 'button:has-text("Save schedule")');
+  check(/schedule is saved/.test(await notices(amyP)), 'Schedule saves');
+
+  /* ---------------- Manager OS ---------------- */
+  const admin = await userId(amyP, 'nick@example.com');
+  const amy = await cleanerId(amyP, 'amy');
+  const nick = await page(1440, 900);
+  await nick.goto(`${B}/fw-login?u=${admin}&to=${encodeURIComponent('/manager-dashboard/?tab=cleaners&action=edit&id=' + amy)}`);
+  await nick.selectOption('select[name=post_status]', 'publish');
+  await go(nick, 'button:has-text("Save Changes")');
+  check(/not made live/.test(await notices(nick)), 'Going live is blocked until the checks are done');
+  check((await meta(nick, amy)).post.post_status !== 'publish', 'Blocked cleaner is not live');
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}#verification`);
+  await go(nick, 'button:has-text("Email both referees")');
+  const refMails = (await mails(nick)).filter((m) => /^Reference for/.test(m.subject));
+  check(refMails.length === 2, 'Both referees are emailed');
+  const refLinks = refMails.map((m) => (m.body.match(/\?gb_reference=[A-Za-z0-9]+/) || [])[0]);
+
+  const ref = await page(390, 844);
+  for (let i = 0; i < refLinks.length; i++) {
+    await ref.goto(B + '/' + refLinks[i]);
+    await ref.fill('#gb-r-known', '3 years'); await ref.fill('#gb-r-cap', 'Neighbour');
+    await ref.check(`input[name=reliable][value=${i ? 'unsure' : 'yes'}]`);
+    await ref.check('input[name=trust][value=yes]');
+    await ref.check('input[name=related][value=no]');
+    await go(ref, 'button:has-text("Send reference")');
+    check(/Thank you/.test(await ref.locator('.gb-card').innerText()), `Referee ${i + 1} can answer on a phone`);
+  }
+  const teamRef = (await mails(nick)).filter((m) => /^Reference (received|needs a look)/.test(m.subject)).map((m) => m.subject);
+  check(teamRef.some((s) => /needs a look/.test(s)), 'A referee concern is flagged to the team');
+
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}#verification`);
+  await nick.fill('#gb-dbs-number', '001234567890');
+  for (const k of ['_gb_check_id', '_gb_check_dbs', '_gb_check_refs']) await nick.check(`input[type=checkbox][name=${k}]`);
+  await nick.selectOption('select[name=post_status]', 'publish');
+  await go(nick, 'button:has-text("Save Changes")');
+  check((await meta(nick, amy)).post.post_status === 'publish', 'Cleaner goes live once checks are ticked');
+  check((await mails(nick)).some((m) => m.to === 'amy@example.com' && m.subject === 'You are live on The Green Broom'), 'Live email sent');
+
+  const ben = await cleanerId(nick, 'ben');
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${ben}#verification`);
+  await nick.fill('textarea[name=gb_decline_reason]', 'Neither referee confirmed your experience.');
+  await go(nick, 'button:has-text("Decline application")');
+  check(/Application declined/.test(await notices(nick)), 'An application can be declined');
+
+  /* ---------------- DBS renewal ---------------- */
+  const cara = await cleanerId(nick, 'cara');
+  const caraUser = await userId(nick, 'cara@example.com');
+  const caraP = await page(390, 844);
+  await caraP.goto(`${B}/fw-login?u=${caraUser}&to=/verify-profile/`);
+  await caraP.setInputFiles('#gb-renew-file', DOC);
+  await caraP.fill('#gb-renew-date', days(5));
+  await go(caraP, 'button:has-text("Send my new DBS")');
+  check(/with our team to check/.test(await notices(caraP)), 'A renewed DBS can be uploaded');
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${cara}`);
+  await go(nick, 'button:has-text("Save Changes")');
+  check(!!(await meta(nick, cara)).meta._gb_doc_dbs, 'An unrelated save keeps the renewed DBS');
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${cara}#verification`);
+  await nick.fill('#gb-dbs-issued', days(5));
+  await go(nick, 'button:has-text("Save Changes")');
+  const cm = (await meta(nick, cara)).meta;
+  check(!cm._gb_doc_dbs && !cm._gb_dbs_renewal_pending, 'Recording the new date clears the renewal and deletes the file');
+
+  /* ---------------- Waiting list ---------------- */
+  const w = await page(390, 844);
+  await w.goto(B + '/register/?type=cleaner');
+  await w.selectOption('#register-user-type', 'cleaner');
+  await w.selectOption('#register-service-area', 'outside');
+  await w.fill('#register-waitlist-area', 'St Helens');
+  await w.fill('#register-full-name', 'Will Waiting');
+  await w.fill('#register-email', 'will@example.com');
+  await go(w, '#gb-register-submit');
+  check(/waiting list/.test(await notices(w)), 'Cleaners outside the areas join the waiting list');
+  await nick.goto(`${B}/manager-dashboard/?tab=settings&section=social`);
+  await nick.fill('[data-gb-area-new]', 'St Helens');
+  await nick.click('[data-gb-area-add]');
+  await go(nick, 'button:has-text("Update Settings")');
+  check((await mails(nick)).some((m) => m.to === 'will@example.com' && /now taking cleaners/.test(m.subject)), 'Adding their area invites them');
+
+  /* ---------------- Daily job ---------------- */
+  const before = (await mails(nick)).length;
+  await api(nick, '/fw-cron');
+  const cron = (await mails(nick)).slice(before);
+  check(cron.some((m) => m.to === 'cara@example.com' && /cannot book you yet/.test(m.subject)), 'Daily job reminds a live cleaner to set up payouts');
+  await api(nick, '/fw-cron');
+  check((await mails(nick)).length === before + cron.length, 'Daily job does not send the same reminder twice');
+
+  /* ---------------- Phones: nothing scrolls sideways ---------------- */
+  const pages = [
+    [0, '/register/?type=cleaner'], [amy, ''], [amy, '/verify-profile/'], [amy, '/edit-profile/'], [amy, '/schedule/'], [amy, '/settings/'], [amy, '/contact-support/'], [amy, '/inbox/'],
+    ['admin', '/manager-dashboard/?tab=overview'], ['admin', '/manager-dashboard/?tab=cleaners'], ['admin', '/manager-dashboard/?tab=cleaners&action=edit&id=' + amy],
+    ['admin', '/manager-dashboard/?tab=settings'], ['admin', '/manager-dashboard/?tab=helpdesk'], ['admin', '/manager-dashboard/?tab=support'], ['admin', '/manager-dashboard/?tab=bookings'],
+  ];
+  const amyUser = await userId(nick, 'amy@example.com');
+  for (const [who, url] of pages) {
+    const p = await page(390, 844);
+    const uid = who === 'admin' ? admin : (who ? amyUser : 0);
+    await p.goto(uid ? `${B}/fw-login?u=${uid}&to=${encodeURIComponent(url || '/cleaner-dashboard/')}` : B + url);
+    await p.waitForLoadState('networkidle').catch(() => {});
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+    check(sw <= 390, `No sideways scroll on a phone: ${url || '/cleaner-dashboard/'}`);
+    await shot(p, 'phone' + (url || '/cleaner-dashboard/').replace(/[^a-z0-9]+/gi, '-'));
+    await p.context().close();
+  }
+
+  check(jsErrors.length === 0, 'No JavaScript errors' + (jsErrors.length ? ': ' + jsErrors.join(' | ') : ''));
+  await b.close();
+  console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

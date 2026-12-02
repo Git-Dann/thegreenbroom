@@ -1,0 +1,64 @@
+name: Tests
+
+# Runs on every pull request and every change to main, so a change that
+# breaks sign-up, vetting, Manager OS or a phone layout is caught before it
+# reaches the live site.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP version
+        run: php -v
+
+      - name: Syntax check every PHP file
+        run: |
+          set -e
+          find remote-sync tests -name '*.php' -not -path '*/node_modules/*' -print0 \
+            | xargs -0 -n1 -P4 php -l > /tmp/lint.log || { grep -v "^No syntax errors" /tmp/lint.log; exit 1; }
+          echo "All PHP files parse."
+
+      - name: Unit tests
+        run: |
+          set -e
+          failed=0
+          for t in tests/*.php; do
+            if php "$t"; then :; else echo "FAILED: $t"; failed=1; fi
+          done
+          exit $failed
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install the test browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: End-to-end journeys
+        env:
+          GB_E2E_SHOTS: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$GB_E2E_SHOTS"
+          bash tests/e2e/run.sh
+
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14

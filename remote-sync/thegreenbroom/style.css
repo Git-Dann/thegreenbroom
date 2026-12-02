@@ -795,6 +795,17 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
             .gb-cookie-link { order: 3; flex-basis: 100%; }
             .gb-cookie-row, .gb-cookie-panel-actions { padding-left: 16px; padding-right: 16px; }
         }
+        /* Small phones: the bar took a third of the screen and sat over the
+           form people had come to fill in. Tighter spacing and smaller type;
+           the wording and the cookie policy link stay in full. */
+        @media (max-width: 480px) {
+            .gb-cookie-inner { padding: 12px 14px; gap: 10px; }
+            .gb-cookie-title { font-size: 14px; margin: 0 0 2px; }
+            .gb-cookie-text { font-size: 12.5px; line-height: 1.45; }
+            .gb-cookie-actions { gap: 6px; }
+            .gb-cookie-actions .gb-cookie-btn { padding: 9px 8px; font-size: 13px; white-space: nowrap; }
+            .gb-cookie-link { padding-top: 2px; padding-bottom: 2px; }
+        }
 
 /* ==========================================================================
    MANAGER DASHBOARD SHARED BITS
