@@ -298,6 +298,15 @@ function gb_save_cleaner_schedule( $cleaner_id, $posted ) {
     return $days;
 }
 
+/**
+ * A time as the site writes it everywhere a customer reads one: 4pm, 4:30pm.
+ * The same style as a cleaner's working hours, so the booking form, emails
+ * and My account all agree.
+ */
+function gb_clock( $ts ) {
+    return $ts ? str_replace( ':00', '', date( 'g:ia', (int) $ts ) ) : '';
+}
+
 function gb_format_schedule_time( $t ) {
     $ts = strtotime( '2000-01-01 ' . $t );
     return $ts ? str_replace( ':00', '', date( 'g:ia', $ts ) ) : $t;
@@ -396,4 +405,52 @@ function gb_sync_saved_schedules() {
         }
     }
     update_option( 'gb_schedules_synced_v1', 1, false );
+}
+
+/**
+ * Does a booking fit the cleaner's working week? '' when it does (or when the
+ * cleaner has not saved a schedule), otherwise a sentence for the customer.
+ * The booking page used to accept any day and any end time, so a Sunday
+ * evening booking could be paid for with someone who works Monday to Friday.
+ */
+function gb_booking_schedule_problem( $cleaner_id, $date, $time, $hours ) {
+    $schedule = gb_get_cleaner_schedule( $cleaner_id );
+    $ts       = strtotime( $date . ' ' . $time );
+    if ( ! $schedule['saved'] || ! $ts ) {
+        return '';
+    }
+    $name  = get_the_title( $cleaner_id );
+    $key   = strtolower( date( 'l', $ts ) );
+    $row   = isset( $schedule['days'][ $key ] ) ? $schedule['days'][ $key ] : array( 'enabled' => 0 );
+    $hours_line = gb_schedule_summary( $cleaner_id );
+    if ( empty( $row['enabled'] ) ) {
+        return sprintf( '%s does not work on %ss. Their hours are %s.', $name, ucfirst( $key ), $hours_line );
+    }
+    $start = strtotime( $date . ' ' . $row['start'] );
+    $end   = strtotime( $date . ' ' . $row['end'] );
+    if ( $ts < $start || $ts + (int) $hours * HOUR_IN_SECONDS > $end ) {
+        return sprintf(
+            '%s works %s to %s on %ss, so the clean needs to start at %s or later and finish by %s.',
+            $name,
+            gb_format_schedule_time( $row['start'] ),
+            gb_format_schedule_time( $row['end'] ),
+            ucfirst( $key ),
+            gb_format_schedule_time( $row['start'] ),
+            gb_format_schedule_time( $row['end'] )
+        );
+    }
+    return '';
+}
+
+/** The working week as day => [start, end] for the booking page's script. */
+function gb_booking_schedule_for_script( $cleaner_id ) {
+    $schedule = gb_get_cleaner_schedule( $cleaner_id );
+    if ( ! $schedule['saved'] ) {
+        return null;
+    }
+    $out = array();
+    foreach ( $schedule['days'] as $key => $row ) {
+        $out[ $key ] = ! empty( $row['enabled'] ) ? array( $row['start'], $row['end'] ) : null;
+    }
+    return $out;
 }

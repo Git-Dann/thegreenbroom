@@ -46,3 +46,180 @@ function gb_os_header_open( $title, $args = array() ) {
 function gb_os_header_close() {
     echo "\n    </div>\n";
 }
+
+/**
+ * Everything waiting on the team, for the "Needs you today" card on the
+ * Manager OS dashboard. Only things the team has to do: an application
+ * waiting on a referee, or on the cleaner, is not listed.
+ *
+ * Each item: who, what (plain English), url, button, and optionally
+ * 'seen' => cleaner id for a "Looks fine" button.
+ */
+function gb_manager_todo_items() {
+    $items = array();
+    $now   = current_time( 'timestamp' );
+
+    // Submitted applications: what the team still has to do for each.
+    $pending = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'pending', 'posts_per_page' => -1, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'ASC' ) );
+    foreach ( $pending as $id ) {
+        if ( function_exists( 'gb_cleaner_is_declined' ) && gb_cleaner_is_declined( $id ) ) {
+            continue;
+        }
+        $steps = array();
+        if ( get_post_meta( $id, '_gb_check_id', true ) !== '1' ) {
+            $steps[] = 'check their photo ID';
+        }
+        if ( get_post_meta( $id, '_gb_check_dbs', true ) !== '1' || trim( (string) get_post_meta( $id, '_gb_dbs_cert_number', true ) ) === '' ) {
+            $steps[] = 'check their DBS';
+        }
+        $asked   = get_post_meta( $id, '_gb_ref1_requested', true ) || get_post_meta( $id, '_gb_ref2_requested', true );
+        $replied = get_post_meta( $id, '_gb_ref1_response', true ) || get_post_meta( $id, '_gb_ref2_response', true );
+        if ( ! $asked ) {
+            $steps[] = 'email their referees';
+        } elseif ( $replied && get_post_meta( $id, '_gb_check_refs', true ) !== '1' ) {
+            $steps[] = 'read the referee replies';
+        }
+        $ready = function_exists( 'gb_cleaner_approval_blockers' ) && ! gb_cleaner_approval_blockers( $id );
+        if ( $ready ) {
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Everything is checked. Ready to go live.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Set live', 'tone' => 'ok', 'group' => 'applications' );
+        } elseif ( $steps ) {
+            $what    = ucfirst( implode( ', ', array_slice( $steps, 0, -1 ) ) . ( count( $steps ) > 1 ? ' and ' : '' ) . end( $steps ) ) . '.';
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review', 'group' => 'applications' );
+        }
+    }
+
+    // Live cleaners: new photos nobody has looked at, and DBS renewals.
+    $live = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) );
+    foreach ( array_merge( $pending, $live ) as $id ) {
+        if ( get_post_meta( $id, '_gb_photo_new', true ) ) {
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Check it is a clear photo of their face.', 'url' => gb_vetting_manager_url( $id, 'profile' ), 'button' => 'View photo', 'seen' => $id, 'group' => 'photos' );
+        }
+    }
+    foreach ( $live as $id ) {
+        $due = function_exists( 'gb_dbs_renewal_due' ) ? gb_dbs_renewal_due( $id ) : 0;
+        if ( $due && $due <= $now + 30 * DAY_IN_SECONDS ) {
+            $items[] = array(
+                'who'    => get_the_title( $id ),
+                'what'   => ( $due < $now ? 'Overdue since ' : 'Due ' ) . date_i18n( 'j F', $due ) . '. Record their new certificate.',
+                'url'    => gb_vetting_manager_url( $id, 'verification' ),
+                'button' => 'Open',
+                'tone'   => $due < $now ? 'warn' : '',
+                'group'  => 'renewals',
+            );
+        }
+    }
+
+    // Customers and cleaners waiting on a reply.
+    $tickets = 0;
+    $unread  = 0;
+    foreach ( get_posts( array( 'post_type' => 'gb_message', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $mid ) {
+        if ( get_post_meta( $mid, '_gb_is_helpdesk', true ) === '1' ) {
+            $tickets += sanitize_key( (string) get_post_meta( $mid, '_gb_helpdesk_status', true ) ) !== 'resolved' ? 1 : 0;
+        } elseif ( trim( (string) get_post_meta( $mid, '_gb_responded_date', true ) ) === '' ) {
+            $unread++;
+        }
+    }
+    if ( $tickets ) {
+        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle', 'group' => 'messages' );
+    }
+    if ( $unread ) {
+        $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages' );
+    }
+
+    // Reviews held for approval.
+    $reviews = function_exists( 'gb_get_pending_review_count' ) ? (int) gb_get_pending_review_count() : 0;
+    if ( $reviews ) {
+        $items[] = array( 'who' => '', 'what' => $reviews . ( $reviews === 1 ? ' review is' : ' reviews are' ) . ' waiting for approval.', 'url' => home_url( '/manager-dashboard/?tab=reviews' ), 'button' => 'Approve', 'group' => 'reviews' );
+    }
+
+    // People waiting to join somewhere you do not recruit yet.
+    if ( function_exists( 'gb_waitlist_get' ) ) {
+        $waiting = count( array_filter( gb_waitlist_get(), static function ( $e ) {
+            return empty( $e['invited'] );
+        } ) );
+        if ( $waiting ) {
+            $items[] = array( 'who' => '', 'what' => $waiting . ( $waiting === 1 ? ' cleaner wants' : ' cleaners want' ) . ' to join outside your areas.', 'url' => home_url( '/manager-dashboard/?tab=cleaners#gb-waitlist' ), 'button' => 'View', 'group' => 'waiting' );
+        }
+    }
+
+    return $items;
+}
+
+/** The sections of the Needs you today card, in the order they show. */
+function gb_manager_todo_groups() {
+    return array(
+        'applications' => array( 'label' => 'Applications', 'icon' => 'dashicons-id-alt' ),
+        'renewals'     => array( 'label' => 'DBS renewals', 'icon' => 'dashicons-shield' ),
+        'photos'       => array( 'label' => 'New photos', 'icon' => 'dashicons-format-image' ),
+        'messages'     => array( 'label' => 'Messages', 'icon' => 'dashicons-email-alt' ),
+        'reviews'      => array( 'label' => 'Reviews', 'icon' => 'dashicons-star-filled' ),
+        'waiting'      => array( 'label' => 'Waiting list', 'icon' => 'dashicons-groups' ),
+    );
+}
+
+
+/**
+ * The grouped list inside the Needs you panel: a heading, icon and count per
+ * section, the first three in each, and the rest behind "Show N more".
+ */
+function gb_render_manager_todo_list( array $gb_todo ) {
+    ?>
+        <?php if (!$gb_todo): ?>
+            <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
+        <?php endif; ?>
+        <?php
+        // Grouped into sections, each with its own heading and count, in a fixed order.
+        $gb_todo_groups = function_exists('gb_manager_todo_groups') ? gb_manager_todo_groups() : [];
+        $gb_todo_by     = [];
+        foreach ($gb_todo as $gb_t) {
+            $gb_todo_by[$gb_t['group'] ?? 'other'][] = $gb_t;
+        }
+        ?>
+        <?php foreach ($gb_todo_groups + ['other' => ['label' => 'Other', 'icon' => 'dashicons-flag']] as $gb_gk => $gb_g): ?>
+            <?php if (empty($gb_todo_by[$gb_gk])) { continue; } ?>
+            <section class="gb-todo-group" aria-label="<?php echo esc_attr($gb_g['label']); ?>">
+                <div class="gb-todo-group-head">
+                    <span class="dashicons <?php echo esc_attr($gb_g['icon']); ?>" aria-hidden="true"></span>
+                    <?php echo esc_html($gb_g['label']); ?>
+                    <span class="gb-todo-count"><?php echo count($gb_todo_by[$gb_gk]); ?></span>
+                </div>
+                <?php
+                // The first three show; the rest open in place, so fifty
+                // applications is still a short card.
+                $gb_rows  = $gb_todo_by[$gb_gk];
+                // Overdue and ready-to-go-live first, then oldest first.
+                $gb_rank  = ['warn' => 0, 'ok' => 1];
+                uasort($gb_rows, static function ($a, $b) use ($gb_rank) {
+                    return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2);
+                });
+                $gb_rows  = array_values($gb_rows);
+                $gb_shown = array_slice($gb_rows, 0, 3);
+                $gb_more  = array_slice($gb_rows, 3);
+                $gb_row = static function ($gb_t) { ?>
+                    <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
+                        <div class="gb-todo-text"><?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><?php endif; ?><?php echo esc_html($gb_t['what']); ?></div>
+                        <div class="gb-todo-actions">
+                            <?php if (!empty($gb_t['seen'])): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="photo_seen">
+                                    <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['seen']; ?>">
+                                    <button type="submit" class="gb-btn-small-os">Looks fine</button>
+                                </form>
+                            <?php endif; ?>
+                            <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                        </div>
+                    </div>
+                <?php };
+                foreach ($gb_shown as $gb_t) { $gb_row($gb_t); }
+                ?>
+                <?php if ($gb_more): ?>
+                    <details class="gb-todo-more">
+                        <summary><span class="gb-more-show">Show <?php echo count($gb_more); ?> more</span><span class="gb-more-less">Show fewer</span></summary>
+                        <?php foreach ($gb_more as $gb_t) { $gb_row($gb_t); } ?>
+                    </details>
+                <?php endif; ?>
+            </section>
+        <?php endforeach; ?>
+    <?php
+}

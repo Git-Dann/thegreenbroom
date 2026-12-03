@@ -73,7 +73,10 @@ $gb_rv_card = function ( $comment, $context ) use ( $gb_rv_button ) {
     $stars     = (int) get_comment_meta( $cid, 'gb_rating', true );
     $flag      = get_comment_meta( $cid, 'gb_verified_client', true );
     // Reviews from before this form have no stored flag; check live instead.
-    $verified  = $flag !== '' ? $flag === '1' : ( function_exists( 'gb_is_verified_client' ) && gb_is_verified_client( $comment->comment_author_email, $cleaner ) );
+    // Only what was recorded when the review came in, the same as the public
+    // profile. Working it out from the typed email let anyone borrow a real
+    // customer's address to get the badge.
+    $verified  = $flag === '1';
     $score     = get_comment_meta( $cid, 'gb_spam_score', true );
     ?>
     <article class="gb-os-card gb-rv-card">

@@ -1821,6 +1821,8 @@ function gb_get_default_meta_descriptions() {
         'how-we-do-it'     => 'How The Green Broom vets its cleaners, why we insist on eco-friendly products, and what our verification badge actually means.',
         'cleaner-listings' => 'Browse vetted eco-friendly cleaners near you. Compare rates, services and reviews, then book directly with the cleaner you choose.',
         'eco-products'     => 'Free guides to eco-friendly cleaning: plant-based products worth buying, and how to make effective cleaners from four everyday ingredients.',
+        'register'         => 'Create a free Green Broom account to book vetted eco-friendly cleaners, or apply to join as a self-employed cleaner in Merseyside.',
+        'login'            => 'Log in to your Green Broom account to manage your bookings, messages and profile.',
         'join'             => 'Join The Green Broom as a self-employed cleaner. Set your own rates, choose your own hours, and reach customers across Merseyside.',
         'contact'          => 'Get in touch with The Green Broom. Call, email or send us a message, and we will come back to you Monday to Friday, 9am to 5pm.',
         'contact-support'  => 'Contact The Green Broom support team about a booking, a payment or your account.',
@@ -2297,6 +2299,12 @@ function gb_resolve_meta_description() {
         }
         if ( $description === '' ) {
             $description = get_post_field( 'post_content', $post_id );
+        }
+        // A page built from its template (sign-up, log in) has no text of its
+        // own, so it uses the default written for its address.
+        if ( $description === '' && get_post_type( $post_id ) === 'page' ) {
+            $slug        = (string) get_post_field( 'post_name', $post_id );
+            $description = isset( $descriptions[ $slug ] ) ? $descriptions[ $slug ] : '';
         }
         // A cleaner who has not written a bio still deserves a snippet.
         if ( $description === '' && get_post_type( $post_id ) === 'gb_cleaner' ) {

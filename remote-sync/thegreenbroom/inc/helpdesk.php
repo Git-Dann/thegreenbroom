@@ -194,7 +194,9 @@ add_action('init', function () {
     if ($new !== $confirm) {
         $bounce('mismatch');
     }
-    if (strlen($new) < 8) {
+    // Same rule as signing up (inc/anti-spam.php), so a password that was
+    // refused at registration cannot be set here instead.
+    if (function_exists('gb_validate_account_password') ? is_wp_error(gb_validate_account_password($new)) : strlen($new) < 10) {
         $bounce('weak');
     }
 
@@ -220,7 +222,7 @@ function gb_password_notice_html() {
         'success'  => ['#f0fdf4', '#dcfce7', '#166534', '✅ Your password has been updated.'],
         'wrong'    => ['#fef2f2', '#fee2e2', '#991b1b', 'Your current password was incorrect.'],
         'mismatch' => ['#fef2f2', '#fee2e2', '#991b1b', 'The new passwords did not match.'],
-        'weak'     => ['#fffbeb', '#fde68a', '#92400e', 'Please choose a password with at least 8 characters.'],
+        'weak'     => ['#fffbeb', '#fde68a', '#92400e', 'Please choose a password of at least 10 characters with upper and lower case letters plus a number.'],
         'missing'  => ['#fffbeb', '#fde68a', '#92400e', 'Please fill in all three password fields.'],
         'error'    => ['#fef2f2', '#fee2e2', '#991b1b', 'Could not change your password. Please try again.'],
     ];
@@ -297,7 +299,8 @@ add_action('init', function () {
 
     // Authorization.
     $user = wp_get_current_user();
-    $can_reply = current_user_can('manage_options') || in_array('gb_manager', (array) $user->roles, true);
+    $is_team = current_user_can('manage_options') || in_array('gb_manager', (array) $user->roles, true);
+    $can_reply = $is_team;
     if (!$can_reply) {
         $related = (int) get_post_meta($mid, '_gb_related_cleaner', true);
         if ($related) {
@@ -338,18 +341,42 @@ add_action('init', function () {
         if (is_email($reply_to)) {
             $headers[] = 'Reply-To: ' . $reply_to;
         }
-        $sent = gb_send_brevo_template_email(
-            $to,
-            $subject,
-            $body,
-            $headers,
-            gb_get_brevo_template_id( 'support_reply' ),
-            [
-                'first_name'     => gb_brevo_first_name( (string) get_post_meta($mid, '_gb_sender_name', true) ),
-                'reply_message'  => $reply_body,
-                'inbox_url'      => gb_get_email_recipient_url( $to ),
-            ]
-        );
+
+        /*
+         * A cleaner answering an enquiry from their own inbox. The team's
+         * "Our team has replied" email was wrong for this: it is the cleaner
+         * talking, and the customer has no messages page to reply from. So
+         * it names the cleaner, and says plainly how to answer them: another
+         * message from the cleaner's profile. Their reply-to stays the team's
+         * address, which is watched, because cleaners' contact details are
+         * kept private.
+         */
+        $related_cleaner = (int) get_post_meta($mid, '_gb_related_cleaner', true);
+        if (!$is_team && $related_cleaner && get_post_type($related_cleaner) === 'gb_cleaner') {
+            $gb_reply_plain = gb_cleaner_reply_email_body($mid, $related_cleaner, $reply_body);
+            $sent = function_exists('gb_send_branded_email')
+                ? gb_send_branded_email($to, gb_cleaner_reply_email_subject($related_cleaner), 'cleaner_reply', [
+                    'first_name'       => gb_brevo_first_name((string) get_post_meta($mid, '_gb_sender_name', true)),
+                    'cleaner_name'     => function_exists('gb_cleaner_first_name') ? gb_cleaner_first_name($related_cleaner) : get_the_title($related_cleaner),
+                    'reply_message'    => $reply_body,
+                    'original_message' => trim((string) get_post_field('post_content', $mid)),
+                    'profile_url'      => get_permalink($related_cleaner),
+                ], $gb_reply_plain, $headers)
+                : wp_mail($to, gb_cleaner_reply_email_subject($related_cleaner), $gb_reply_plain, $headers);
+        } else {
+            $sent = gb_send_brevo_template_email(
+                $to,
+                $subject,
+                $body,
+                $headers,
+                gb_get_brevo_template_id( 'support_reply' ),
+                [
+                    'first_name'     => gb_brevo_first_name( (string) get_post_meta($mid, '_gb_sender_name', true) ),
+                    'reply_message'  => $reply_body,
+                    'inbox_url'      => gb_get_email_recipient_url( $to ),
+                ]
+            );
+        }
     }
 
     /*
@@ -364,6 +391,35 @@ add_action('init', function () {
 
     $bounce($sent ? 'reply_sent' : ($queued ? 'reply_queued' : 'replied_nomail'));
 }, 5);
+
+/**
+ * The email a customer gets when a cleaner answers their enquiry.
+ */
+function gb_cleaner_reply_email_subject($cleaner_id) {
+    $cleaner = function_exists('gb_cleaner_first_name') ? gb_cleaner_first_name($cleaner_id) : html_entity_decode((string) get_post_field('post_title', $cleaner_id), ENT_QUOTES, 'UTF-8');
+
+    return sprintf('%s has replied to your message', $cleaner);
+}
+
+function gb_cleaner_reply_email_body($message_id, $cleaner_id, $reply_body) {
+    $cleaner  = function_exists('gb_cleaner_first_name') ? gb_cleaner_first_name($cleaner_id) : html_entity_decode((string) get_post_field('post_title', $cleaner_id), ENT_QUOTES, 'UTF-8');
+    $hello    = gb_brevo_first_name((string) get_post_meta($message_id, '_gb_sender_name', true));
+    $original = trim((string) get_post_field('post_content', $message_id));
+    $site     = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+
+    $body = "Hello {$hello},\n\n"
+        . "{$cleaner} has replied to your message on {$site}:\n\n"
+        . $reply_body . "\n\n";
+    if ($original !== '') {
+        $body .= "Your message was:\n" . $original . "\n\n";
+    }
+    $body .= "To reply to {$cleaner}, send another message from their profile:\n"
+        . get_permalink($cleaner_id) . "\n\n"
+        . "Replying to this email reaches The Green Broom team, not {$cleaner}. We are happy to help with anything else.\n\n"
+        . "The Green Broom team\n";
+
+    return $body;
+}
 
 /**
  * Bulk message actions for the manager Inbox / Helpdesk.

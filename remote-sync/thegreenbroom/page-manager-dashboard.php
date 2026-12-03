@@ -210,6 +210,18 @@ if (isset($_POST['gb_save_action'])) {
             }
             wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $pid . '&msg=' . $gb_vet_msg . '#verification'));
             exit;
+        case 'photo_seen':
+            // "Looks fine" on the dashboard's Needs you today card.
+            if ($pid && get_post_type($pid) === 'gb_cleaner') {
+                delete_post_meta($pid, '_gb_photo_new');
+            }
+            // Back to the page they were on, with the panel open again.
+            $gb_back = function_exists('wp_get_referer') ? (string) wp_get_referer() : '';
+            if ($gb_back === '' || strpos($gb_back, home_url('/manager-dashboard')) !== 0) {
+                $gb_back = home_url('/manager-dashboard/?tab=overview');
+            }
+            wp_safe_redirect(strtok($gb_back, '#') . '#needs-you');
+            exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
                 wp_die('Invalid booking target.');
@@ -641,6 +653,9 @@ if (isset($_POST['gb_save_action'])) {
 
         // Keep location keys synced for manager/public cleaner pages.
         gb_set_cleaner_location($pid, $location);
+        if (isset($_POST['_gb_postcodes']) && function_exists('gb_normalise_postcode_districts')) {
+            update_post_meta($pid, '_gb_postcodes', gb_normalise_postcode_districts(wp_unslash($_POST['_gb_postcodes'])));
+        }
 
         // Keep verification badge state aligned with manager status selection.
         gb_sync_cleaner_verification_state($pid, $cleaner_status);
@@ -1079,6 +1094,57 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-mobile-bar { display: none; }
         .gb-sidebar-backdrop { display: none; }
 
+        /* ---- Needs you: notification centre --------------------------------
+           A button in the sidebar (a bell in the phone top bar) with a count,
+           opening a panel from the right. Kept off the dashboard itself so a
+           busy day never pushes everything else down the page. */
+        .gb-nav-item.gb-needs-btn { width: 100%; background: none; border-top: 0; border-right: 0; border-bottom: 0; font-family: inherit; cursor: pointer; text-align: left; }
+        .gb-nav-count { margin-left: auto; background: #f59e0b; color: #0f172a; font-size: 11px; font-weight: 800; line-height: 1; padding: 4px 8px; border-radius: 999px; }
+        .gb-bell-btn { position: relative; display: none; }
+        .gb-bell-btn .gb-nav-count { position: absolute; top: -6px; right: -6px; margin: 0; padding: 3px 6px; font-size: 10px; }
+        .gb-needs-backdrop { position: fixed; inset: 0; z-index: 480; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+        .gb-needs-backdrop.is-open { opacity: 1; pointer-events: auto; }
+        .gb-needs-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 490; width: 440px; max-width: 100vw; background: #fff; box-shadow: -12px 0 40px rgba(15,23,42,.18); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
+        .gb-needs-panel.is-open { transform: translateX(0); visibility: visible; transition: transform .25s ease, visibility 0s linear 0s; }
+        .gb-needs-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px; border-bottom: 1px solid #e2e8f0; }
+        .gb-needs-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: #0f172a; }
+        .gb-needs-head p { margin: 2px 0 0; font-size: 12.5px; color: #64748b; }
+        .gb-needs-close { margin-left: auto; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155; cursor: pointer; }
+        .gb-needs-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+    .gb-todo-group + .gb-todo-group { border-top: 1px solid #e2e8f0; }
+        .gb-todo-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
+        .gb-todo-group-head .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
+        .gb-todo-count { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; }
+        .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+        .gb-todo-row + .gb-todo-row { border-top: 1px solid #f1f5f9; }
+        .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 14px; }
+        .gb-todo-more > summary { list-style: none; cursor: pointer; padding: 8px 16px 14px; font-size: 13px; font-weight: 700; color: #2e7d32; }
+        .gb-todo-more > summary::-webkit-details-marker { display: none; }
+        .gb-todo-more > summary:hover { text-decoration: underline; }
+        .gb-todo-more .gb-more-less, .gb-todo-more[open] .gb-more-show { display: none; }
+        .gb-todo-more[open] .gb-more-less { display: inline; }
+        .gb-todo-more > .gb-todo-row { border-top: 1px solid #f1f5f9; }
+        .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
+        .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
+        .gb-todo-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+        .gb-todo-actions form { margin: 0; display: flex; }
+        /* The form button and the link next to it, the same size. */
+        .gb-todo-actions .gb-btn-small-os { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; box-sizing: border-box; font-family: inherit; font-size: 12px; line-height: 1; white-space: nowrap; }
+        .gb-todo-ok .gb-todo-text strong { color: #166534; }
+        .gb-todo-warn .gb-todo-text strong { color: #92400e; }
+        .gb-todo-empty { padding: 16px; font-size: 13.5px; color: #64748b; }
+        @media (max-width: 640px) {
+            .gb-todo-row { flex-wrap: wrap; gap: 8px; }
+            .gb-todo-actions { width: 100%; }
+            .gb-todo-actions > * { flex: 1 1 0; text-align: center; }
+            .gb-todo-actions form .gb-btn-small-os, .gb-todo-actions > .gb-btn-small-os { width: 100%; height: 40px; }
+        }
+
+        @media (max-width: 1024px) {
+            .gb-bell-btn { display: inline-flex; }
+            .gb-mobile-title { margin-left: auto; }
+        }
+
         @media (max-width: 1024px) {
             .gb-main { margin-left: 0; width: 100%; padding: 20px; padding-top: 84px; }
 
@@ -1203,6 +1269,11 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
 </head>
 <body>
 
+<?php
+// Everything waiting on the team, for the Needs you panel (inc/manager-ui.php).
+$gb_todo   = function_exists('gb_manager_todo_items') ? gb_manager_todo_items() : [];
+$gb_todo_n = count($gb_todo);
+?>
 <div class="gb-app">
     <header class="gb-mobile-bar">
         <button type="button" class="gb-menu-btn" id="gb-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="gb-sidebar">
@@ -1210,8 +1281,26 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         </button>
         <img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-main-logo.png" alt="Green Broom">
         <span class="gb-mobile-title"><?php echo esc_html(str_replace('-', ' ', $tab === 'overview' ? 'Dashboard' : $tab)); ?></span>
+        <button type="button" class="gb-menu-btn gb-bell-btn" data-needs-open aria-label="Needs you<?php echo $gb_todo_n ? ': ' . (int) $gb_todo_n . ' waiting' : ''; ?>" aria-controls="gb-needs-panel" aria-expanded="false">
+            <span class="dashicons dashicons-bell" aria-hidden="true"></span>
+            <?php if ($gb_todo_n): ?><span class="gb-nav-count" aria-hidden="true"><?php echo (int) $gb_todo_n; ?></span><?php endif; ?>
+        </button>
     </header>
     <div class="gb-sidebar-backdrop" id="gb-sidebar-backdrop" hidden></div>
+
+    <div class="gb-needs-backdrop" id="gb-needs-backdrop"></div>
+    <aside class="gb-needs-panel" id="gb-needs-panel" role="dialog" aria-modal="true" aria-labelledby="gb-needs-title">
+        <div class="gb-needs-head">
+            <div>
+                <h2 id="gb-needs-title">Needs you</h2>
+                <p><?php echo $gb_todo_n ? (int) $gb_todo_n . ($gb_todo_n === 1 ? ' thing is' : ' things are') . ' waiting on you' : 'All clear'; ?></p>
+            </div>
+            <button type="button" class="gb-needs-close" data-needs-close aria-label="Close"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+        </div>
+        <div class="gb-needs-body">
+            <?php if (function_exists('gb_render_manager_todo_list')) { gb_render_manager_todo_list($gb_todo); } ?>
+        </div>
+    </aside>
 
     <nav class="gb-sidebar" id="gb-sidebar">
         <div class="gb-brand">
@@ -1222,6 +1311,10 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         
         <div class="gb-nav-scroll">
         <a href="?tab=overview" class="gb-nav-item <?php echo $tab=='overview'||$tab=='dashboard'?'active':''; ?>"><span class="dashicons dashicons-dashboard"></span> Dashboard</a>
+        <button type="button" class="gb-nav-item gb-needs-btn" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false">
+            <span class="dashicons dashicons-bell" aria-hidden="true"></span> Needs you
+            <?php if ($gb_todo_n): ?><span class="gb-nav-count"><?php echo (int) $gb_todo_n; ?><span class="screen-reader-text" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"> waiting</span></span><?php endif; ?>
+        </button>
         <a href="?tab=analytics" class="gb-nav-item <?php echo $tab=='analytics'?'active':''; ?>"><span class="dashicons dashicons-chart-bar"></span> Analytics</a>
         <a href="?tab=bookings" class="gb-nav-item <?php echo $tab=='bookings'?'active':''; ?>"><span class="dashicons dashicons-calendar-alt"></span> Bookings</a>
         <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Manage Cleaners</a>
@@ -1550,6 +1643,16 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
                 .gb-main:not(.gb-tab-overview) .booking-controls,
                 .gb-main .gb-os-header { align-items: stretch !important; }
                 .gb-os-header-actions { justify-content: flex-start; }
+                /* The buttons beside a page title (a status box and Save, a
+                   filter and a button) sit side by side at equal width, not a
+                   half-width box over a full-width button. */
+                .gb-main .gb-os-header > div:last-child:not(:first-child):has(> select) { display: flex !important; flex-wrap: wrap; gap: 10px; width: 100%; }
+                .gb-main .gb-os-header > div:last-child:not(:first-child):has(> select) > * { flex: 1 1 140px; min-width: 0 !important; width: auto !important; height: 44px; }
+                /* Search boxes take the full row; filters and Apply share the next. */
+                .gb-main .gb-filter-bar form .gb-search-container { flex: 1 1 100% !important; min-width: 0; }
+                .gb-main .gb-filter-bar form select, .gb-main .gb-filter-bar form button { flex: 1 1 auto; }
+                /* Cleaners list: the email link goes under the name instead of being cut off. */
+                .gb-main .gb-fleet-table td:nth-child(2) a[href^="mailto:"] { display: block; margin: 2px 0 0 !important; font-size: 12px; }
             }
 
             .gb-main:not(.gb-tab-overview) .gb-filter-bar {
@@ -1663,31 +1766,46 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
                over two lines is what made those rows so tall. */
             .gb-main .pill-verified, .gb-main .pill-trial, .gb-main .pill-active { white-space: nowrap; }
 
-            /* The native select arrow renders hard against the right border,
-               which looked cramped next to the 8px radius. Swap in our own
-               chevron with a real gutter and reserve room for it so a long
-               option never runs underneath. Applies to every dashboard select,
-               not just Eco Products. Listed at both specificities so it also
-               beats the rule above, which forces a white background. */
-            .gb-main:not(.gb-tab-overview) select.gb-input,
-            .gb-main:not(.gb-tab-overview) select.gb-os-input,
-            .gb-main:not(.gb-tab-overview) select.gb-header-select,
+            /* Drop-downs are the browser's own control (its own arrow), in the
+               same white box as every other input. No hand-drawn chevron. */
             .gb-main select.gb-input,
             .gb-main select.gb-os-input,
             .gb-main select.gb-header-select {
-                -webkit-appearance: none !important;
-                -moz-appearance: none !important;
-                appearance: none !important;
                 background-color: #ffffff !important;
-                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
-                background-repeat: no-repeat !important;
-                background-position: right 14px center !important;
-                background-size: 12px 8px !important;
-                padding-right: 40px !important;
+                background-image: none !important;
+                cursor: pointer;
             }
         </style>
     </main>
 </div>
+
+<script>
+/* Needs you panel: open from the sidebar item or the phone bell, close with
+   the cross, the backdrop or Escape. Focus goes into the panel and back to
+   the button that opened it. */
+(function () {
+    var panel = document.getElementById('gb-needs-panel');
+    var backdrop = document.getElementById('gb-needs-backdrop');
+    if (!panel || !backdrop) { return; }
+    var openers = document.querySelectorAll('[data-needs-open]');
+    var last = null;
+    function setOpen(open) {
+        panel.classList.toggle('is-open', open);
+        backdrop.classList.toggle('is-open', open);
+        openers.forEach(function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        document.body.style.overflow = open ? 'hidden' : '';
+        if (open) { panel.querySelector('[data-needs-close]').focus(); } else if (last) { last.focus(); }
+    }
+    openers.forEach(function (b) { b.addEventListener('click', function () { last = b; setOpen(true); }); });
+    panel.querySelector('[data-needs-close]').addEventListener('click', function () { setOpen(false); });
+    backdrop.addEventListener('click', function () { setOpen(false); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && panel.classList.contains('is-open')) { setOpen(false); }
+    });
+    // Back on the dashboard after "Looks fine": open again where they were.
+    if (location.hash === '#needs-you') { setOpen(true); }
+})();
+</script>
 
 <script>
 (function () {
@@ -1711,6 +1829,10 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
     backdrop.addEventListener('click', function () { setOpen(false); });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && sidebar.classList.contains('is-open')) { setOpen(false); btn.focus(); }
+    });
+    // The Needs you panel opens over the menu, so the menu closes first.
+    document.querySelectorAll('[data-needs-open]').forEach(function (b) {
+        b.addEventListener('click', function () { if (sidebar.classList.contains('is-open')) { setOpen(false); } });
     });
     // Leaving mobile width with the drawer open would otherwise lock scrolling.
     window.addEventListener('resize', function () {

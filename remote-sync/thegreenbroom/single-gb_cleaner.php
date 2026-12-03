@@ -203,7 +203,16 @@ if ( ! empty( $gb_selected_services ) ) {
         .gb-profile-sidebar { border-left: none; border-top: 1px solid #e8ecf1; }
         .gb-profile-content { padding: 30px 22px; }
         .gb-profile-header { padding: 48px 18px 96px; }
+
+        /* On a phone the sidebar stacks below every review, so Book and
+           Message sit in a bar along the bottom of the screen as well. */
+        .gb-profile-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e8ecf1; box-shadow: 0 -6px 20px rgba(15,23,42,.08); }
+        .gb-profile-bar .gb-profile-bar-rate { flex: 0 0 auto; font-weight: 800; color: #0f172a; font-size: 17px; }
+        .gb-profile-bar .gb-profile-bar-rate small { font-weight: 600; color: #64748b; font-size: 12px; }
+        .gb-profile-bar .gb-btn-book, .gb-profile-bar .gb-btn-msg { flex: 1 1 0; width: auto; margin: 0; padding: 12px 10px; font-size: 14px; box-shadow: none; }
+        body.single-gb_cleaner { padding-bottom: 76px; }
     }
+    @media (min-width: 861px) { .gb-profile-bar { display: none; } }
 </style>
 
 <div class="gb-profile-header">
@@ -307,8 +316,11 @@ if ( ! empty( $gb_selected_services ) ) {
                     $comments = get_comments(['post_id' => $cleaner_id, 'status' => 'approve', 'type' => 'comment']);
                     if ($comments) :
                         foreach ($comments as $comment) :
-                            $c_email    = $comment->comment_author_email;
-                            $is_client  = function_exists('gb_is_verified_client') ? gb_is_verified_client($c_email, $cleaner_id) : false;
+                            // Stored when the review was written, from the reviewer's own
+                            // booking (inc/reviews.php). Working it out here from the
+                            // email on the review let anyone who typed a customer's
+                            // address borrow their badge.
+                            $is_client  = get_comment_meta($comment->comment_ID, 'gb_verified_client', true) === '1';
                             $c_rating   = (int) get_comment_meta($comment->comment_ID, 'gb_rating', true);
                     ?>
                         <div class="gb-review-card">
@@ -328,7 +340,7 @@ if ( ! empty( $gb_selected_services ) ) {
                         </div>
                     <?php endforeach;
                     else : ?>
-                        <p style="color:#64748b;">No reviews yet. If you have booked with this cleaner, be the first to leave one.</p>
+                        <p style="color:#64748b;">No reviews yet.</p>
                     <?php endif; ?>
                 </div>
 
@@ -435,11 +447,21 @@ if ( ! empty( $gb_selected_services ) ) {
     </div>
 </div>
 
+<?php if ( ! function_exists('gb_can_contact_cleaners') || gb_can_contact_cleaners() ) : ?>
+<div class="gb-profile-bar" aria-label="Book or message <?php echo esc_attr(get_the_title()); ?>">
+    <span class="gb-profile-bar-rate">£<?php echo esc_html($rate); ?><small>/hr</small></span>
+    <?php if ( ! function_exists('gb_cleaner_can_take_bookings') || gb_cleaner_can_take_bookings($cleaner_id) ) : ?>
+        <a href="<?php echo esc_url(home_url('/book-now/?cleaner=' . $cleaner_id)); ?>" class="gb-btn-book">Book Now</a>
+    <?php endif; ?>
+    <button type="button" onclick="openMsgModal()" class="gb-btn-msg">Message</button>
+</div>
+<?php endif; ?>
+
 <div id="gb-msg-modal" class="gb-modal">
     <div class="gb-modal-content">
         <span class="gb-close-modal" onclick="closeMsgModal()">&times;</span>
         <h3 style="margin-top:0; color:#0f172a;">Message <?php the_title(); ?></h3>
-        <p style="color:#64748b; font-size:14px; margin-bottom:20px;">Ask a question before you book. We'll notify them immediately.</p>
+        <p style="color:#64748b; font-size:14px; margin-bottom:20px;">Ask a question before you book. We'll email <?php echo esc_html(function_exists('gb_cleaner_first_name') ? gb_cleaner_first_name($cleaner_id) : get_the_title()); ?> straight away, and their reply will come to you by email.</p>
 
         <form id="gb-msg-form">
             <input type="hidden" name="action" value="gb_send_message">
@@ -457,16 +479,35 @@ if ( ! empty( $gb_selected_services ) ) {
              * collide, but a duplicate id would break the association anyway.
              */
             $gb_msg_uid = 'gb-msg-' . (int) $cleaner_id;
+
+            /*
+             * Signed in: the message goes out under the account's own name
+             * and email (inc/messaging.php ignores anything typed here), so
+             * show them filled in and fixed rather than invite an edit that
+             * would not count.
+             */
+            $gb_msg_sender = is_user_logged_in() && function_exists('gb_message_sender_from_account')
+                ? gb_message_sender_from_account(wp_get_current_user())
+                : null;
+            $gb_msg_fixed  = 'readonly style="background:#f7f9fb; color:#475569;"';
             ?>
             <div style="display:none;" aria-hidden="true">
                 <input type="text" name="gb_honeypot" value="" autocomplete="off" tabindex="-1">
             </div>
 
             <label for="<?php echo esc_attr($gb_msg_uid); ?>-name">Your Name</label>
-            <input id="<?php echo esc_attr($gb_msg_uid); ?>-name" type="text" name="sender_name" required placeholder="e.g. John Smith" autocomplete="name">
+            <?php if ($gb_msg_sender) : ?>
+                <input id="<?php echo esc_attr($gb_msg_uid); ?>-name" type="text" name="sender_name" value="<?php echo esc_attr($gb_msg_sender[0]); ?>" <?php echo $gb_msg_fixed; ?>>
+            <?php else : ?>
+                <input id="<?php echo esc_attr($gb_msg_uid); ?>-name" type="text" name="sender_name" required placeholder="e.g. John Smith" autocomplete="name">
+            <?php endif; ?>
 
             <label for="<?php echo esc_attr($gb_msg_uid); ?>-email">Your Email</label>
-            <input id="<?php echo esc_attr($gb_msg_uid); ?>-email" type="email" name="sender_email" required placeholder="john@example.com" autocomplete="email">
+            <?php if ($gb_msg_sender) : ?>
+                <input id="<?php echo esc_attr($gb_msg_uid); ?>-email" type="email" name="sender_email" value="<?php echo esc_attr($gb_msg_sender[1]); ?>" <?php echo $gb_msg_fixed; ?>>
+            <?php else : ?>
+                <input id="<?php echo esc_attr($gb_msg_uid); ?>-email" type="email" name="sender_email" required placeholder="john@example.com" autocomplete="email">
+            <?php endif; ?>
 
             <label for="<?php echo esc_attr($gb_msg_uid); ?>-body">Message</label>
             <textarea id="<?php echo esc_attr($gb_msg_uid); ?>-body" name="message_body" required placeholder="Hi, do you bring your own vacuum?"></textarea>

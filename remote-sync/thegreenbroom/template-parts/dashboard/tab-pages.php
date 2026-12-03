@@ -321,7 +321,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
             '_gb_bs_paid_title'    => 'Booking Confirmed!',
             '_gb_bs_pending_title' => 'Payment Pending',
             '_gb_bs_thanks'        => 'Thanks, {name}.',
-            '_gb_bs_account_sub'   => 'Create a password to manage this appointment, reschedule, or cancel anytime.',
+            '_gb_bs_account_sub'   => 'Create a password to keep this booking in your account, where you can cancel it if your plans change.',
             '_gb_bs_account_btn'   => 'Create Account & View Dashboard',
             '_gb_bs_not_found'     => 'No Booking Found',
         ];

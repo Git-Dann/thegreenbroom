@@ -25,6 +25,10 @@ if ( ! defined( 'ABSPATH' ) ) {
    through the form printed by gb_render_review_form() and the handler below,
    which:
 
+     - only takes a review from a signed-in customer who has had a
+       confirmed booking with that cleaner (gb_review_eligibility() below),
+       and records that on the review, which is what the Verified Client
+       badge reads;
      - always stores a review as pending (comment_approved = 0), so nothing
        reaches a profile until a manager presses Approve in Manager OS;
      - drops honeypot and too-fast submissions without storing anything;
@@ -169,6 +173,107 @@ function gb_review_text_seen_elsewhere( $email, $text ) {
 }
 
 /**
+ * Has this booking happened, so its customer can review the cleaner?
+ *
+ * Only a confirmed booking counts: not one still waiting for payment, and
+ * never a cancelled or deleted one. And only once the clean has started, so
+ * nobody reviews a clean that has not happened yet.
+ *
+ * @param array $booking post_status, status, date (Y-m-d) and time (H:i).
+ * @return string 'done', 'upcoming', or '' when it does not count at all.
+ */
+function gb_booking_review_state( array $booking, $now = null ) {
+    $now         = $now === null ? time() : (int) $now;
+    $post_status = isset( $booking['post_status'] ) ? (string) $booking['post_status'] : '';
+    $status      = isset( $booking['status'] ) ? sanitize_key( (string) $booking['status'] ) : '';
+    $date        = isset( $booking['date'] ) ? trim( (string) $booking['date'] ) : '';
+    $time        = isset( $booking['time'] ) ? trim( (string) $booking['time'] ) : '';
+
+    if ( ! in_array( $post_status, array( 'publish', 'private' ), true ) || $status !== 'confirmed' || $date === '' ) {
+        return '';
+    }
+
+    $start = function_exists( 'gb_booking_moment' ) ? gb_booking_moment( $date, $time ) : (int) strtotime( trim( $date . ' ' . $time ) );
+    if ( ! $start ) {
+        return '';
+    }
+
+    return $start <= $now ? 'done' : 'upcoming';
+}
+
+/**
+ * Can this account review this cleaner?
+ *
+ * Their bookings are the ones they made (post_author) and, once their email
+ * address is confirmed, any booked under that address (a manager may have
+ * entered it for them).
+ *
+ * @return array{state:string,booking_id:int} state is 'ok', 'login', 'own',
+ *         'upcoming' (booked, clean not happened yet) or 'none'.
+ */
+function gb_review_eligibility( $user_id, $cleaner_id ) {
+    $user_id    = (int) $user_id;
+    $cleaner_id = (int) $cleaner_id;
+
+    if ( $user_id < 1 ) {
+        return array( 'state' => 'login', 'booking_id' => 0 );
+    }
+    if ( function_exists( 'gb_get_cleaner_author_id' ) && gb_get_cleaner_author_id( $cleaner_id ) === $user_id ) {
+        return array( 'state' => 'own', 'booking_id' => 0 );
+    }
+
+    $base = array(
+        'post_type'      => 'gb_booking',
+        'post_status'    => array( 'publish', 'private' ),
+        'posts_per_page' => 100,
+        'fields'         => 'ids',
+        'no_found_rows'  => true,
+        'meta_query'     => array(
+            array( 'key' => '_gb_booking_cleaner_id', 'value' => $cleaner_id ),
+        ),
+    );
+
+    $ids = get_posts( array_merge( $base, array( 'author' => $user_id ) ) );
+
+    $user  = get_userdata( $user_id );
+    $email = $user ? strtolower( trim( (string) $user->user_email ) ) : '';
+    $email_confirmed = ! ( function_exists( 'gb_user_requires_email_verification' ) && $user && gb_user_requires_email_verification( $user ) );
+    if ( $email !== '' && $email_confirmed ) {
+        $by_email = $base;
+        $by_email['meta_query'][] = array( 'key' => '_gb_customer_email', 'value' => $email );
+        $ids = array_merge( (array) $ids, (array) get_posts( $by_email ) );
+    }
+
+    $state = 'none';
+    foreach ( array_unique( array_map( 'intval', (array) $ids ) ) as $booking_id ) {
+        // Re-checked here rather than trusted to the query: this cleaner,
+        // and this customer's own booking.
+        if ( (int) get_post_meta( $booking_id, '_gb_booking_cleaner_id', true ) !== $cleaner_id ) {
+            continue;
+        }
+        $theirs = (int) get_post_field( 'post_author', $booking_id ) === $user_id
+            || ( $email !== '' && $email_confirmed && strtolower( trim( (string) get_post_meta( $booking_id, '_gb_customer_email', true ) ) ) === $email );
+        if ( ! $theirs ) {
+            continue;
+        }
+        $found = gb_booking_review_state( array(
+            'post_status' => get_post_status( $booking_id ),
+            'status'      => get_post_meta( $booking_id, '_gb_booking_status', true ),
+            'date'        => get_post_meta( $booking_id, '_gb_booking_date', true ),
+            'time'        => get_post_meta( $booking_id, '_gb_booking_time', true ),
+        ) );
+        if ( $found === 'done' ) {
+            return array( 'state' => 'ok', 'booking_id' => $booking_id );
+        }
+        if ( $found === 'upcoming' ) {
+            $state = 'upcoming';
+        }
+    }
+
+    return array( 'state' => $state, 'booking_id' => 0 );
+}
+
+/**
  * Messages for the ?review= flag the handler redirects back with.
  *
  * Only for mistakes a genuine visitor can fix. Anything a spam check decided
@@ -184,6 +289,7 @@ function gb_review_notice_messages() {
         'short'   => sprintf( 'Your review needs at least %d characters. A sentence or two about the clean is perfect.', GB_REVIEW_MIN_LENGTH ),
         'long'    => sprintf( 'Your review is a little long. Please keep it under %d characters.', GB_REVIEW_MAX_LENGTH ),
         'own'     => 'You cannot review your own profile.',
+        'booking' => 'Only customers who have booked this cleaner can leave a review.',
         'already' => 'You have already reviewed this cleaner, thank you. If you would like to change it, please email us at %s.',
     );
 }
@@ -233,21 +339,21 @@ function gb_handle_review_submission() {
         $back( 'expired' );
     }
 
-    // 4. Who is writing. A signed-in account always reviews as itself:
-    //    whatever was posted in the name and email boxes is ignored.
-    $user_id = get_current_user_id();
-    if ( $user_id ) {
-        $user  = wp_get_current_user();
-        $name  = trim( (string) $user->display_name ) !== '' ? $user->display_name : $user->user_login;
-        $email = $user->user_email;
-
-        if ( function_exists( 'gb_get_cleaner_author_id' ) && gb_get_cleaner_author_id( $cleaner_id ) === $user_id ) {
-            $back( 'own' );
-        }
-    } else {
-        $name  = isset( $_POST['gb_review_name'] ) ? sanitize_text_field( wp_unslash( $_POST['gb_review_name'] ) ) : '';
-        $email = isset( $_POST['gb_review_email'] ) ? sanitize_email( wp_unslash( $_POST['gb_review_email'] ) ) : '';
+    // 4. Who is writing. Only a signed-in customer who has had a booking
+    //    with this cleaner, always as themselves. Anyone could once review
+    //    under any name and email, and a customer's typed-in address was
+    //    enough to borrow their Verified Client badge.
+    $user_id     = get_current_user_id();
+    $eligibility = gb_review_eligibility( $user_id, $cleaner_id );
+    if ( $eligibility['state'] === 'own' ) {
+        $back( 'own' );
     }
+    if ( $eligibility['state'] !== 'ok' ) {
+        $back( 'booking' );
+    }
+    $user  = wp_get_current_user();
+    $name  = trim( (string) $user->display_name ) !== '' ? $user->display_name : $user->user_login;
+    $email = $user->user_email;
     $name  = mb_substr( trim( wp_strip_all_tags( $name ) ), 0, 80 );
     $email = strtolower( trim( (string) $email ) );
 
@@ -299,7 +405,10 @@ function gb_handle_review_submission() {
     $spam_score = gb_message_spam_score( $name, $email, '', $raw_text );
     $is_spam    = gb_message_looks_like_spam( $name, $email, '', $raw_text ) || gb_review_text_seen_elsewhere( $email, $text );
 
-    $verified = function_exists( 'gb_is_verified_client' ) && gb_is_verified_client( $email, $cleaner_id );
+    // Every review now comes from a customer with a booking: that is the
+    // badge, recorded against the booking that earned it.
+    $verified   = true;
+    $booking_id = (int) $eligibility['booking_id'];
 
     if ( $existing && ! $is_spam ) {
         // Replace the pending review with the newer words and score.
@@ -313,6 +422,7 @@ function gb_handle_review_submission() {
         ) );
         update_comment_meta( $existing->comment_ID, 'gb_rating', $rating );
         update_comment_meta( $existing->comment_ID, 'gb_verified_client', $verified ? '1' : '0' );
+        update_comment_meta( $existing->comment_ID, 'gb_review_booking_id', $booking_id );
         update_comment_meta( $existing->comment_ID, 'gb_spam_score', $spam_score );
         gb_notify_team_of_review( (int) $existing->comment_ID, true );
         $back( 'sent' );
@@ -332,12 +442,13 @@ function gb_handle_review_submission() {
         // Never 1. Approval is the manager's decision, always.
         'comment_approved'     => $is_spam ? 'spam' : 0,
         'comment_meta'         => array(
-            'gb_rating'          => $rating,
+            'gb_rating'            => $rating,
             // Recorded at the time of writing: a booking made later should
             // not retro-fit a badge, and the team sees what was true then.
-            'gb_verified_client' => $verified ? '1' : '0',
-            'gb_spam_score'      => $spam_score,
-            'gb_review_source'   => 'profile_form',
+            'gb_verified_client'   => $verified ? '1' : '0',
+            'gb_review_booking_id' => $booking_id,
+            'gb_spam_score'        => $spam_score,
+            'gb_review_source'     => 'profile_form',
         ),
     ) );
 
@@ -543,11 +654,37 @@ function gb_render_review_notice() {
  */
 function gb_render_review_form( $cleaner_id ) {
     $cleaner_id = (int) $cleaner_id;
+    $user       = wp_get_current_user();
+    $signed_in  = $user && $user->exists();
+
+    /*
+     * Only customers who have had a booking with this cleaner get the form.
+     * Everybody else gets one plain line saying who can review, instead of
+     * a form that would turn them away after they had written it.
+     */
+    $eligibility = gb_review_eligibility( $signed_in ? (int) $user->ID : 0, $cleaner_id );
+    if ( $eligibility['state'] !== 'ok' ) {
+        if ( $eligibility['state'] === 'own' ) {
+            return;
+        }
+        $first = function_exists( 'gb_cleaner_first_name' ) ? gb_cleaner_first_name( $cleaner_id ) : 'this cleaner';
+        if ( $eligibility['state'] === 'upcoming' ) {
+            $line = sprintf( 'You can review %s once your clean has taken place.', $first );
+        } else {
+            $line = sprintf( 'Only customers who have booked %s can leave a review.', $first );
+        }
+        echo '<p style="color:#64748b; margin:0;">' . esc_html( $line );
+        if ( $eligibility['state'] === 'login' ) {
+            $login = add_query_arg( 'redirect_to', rawurlencode( get_permalink( $cleaner_id ) . '#gb-reviews' ), home_url( '/login/' ) );
+            echo ' <a href="' . esc_url( $login ) . '" style="color:#2e7d32; font-weight:700;">Log in</a> if you have.';
+        }
+        echo '</p>';
+        return;
+    }
+
     $code       = isset( $_GET['review'] ) ? sanitize_key( wp_unslash( $_GET['review'] ) ) : '';
     // Open straight away when coming back with something to fix.
     $open       = $code !== '' && $code !== 'sent';
-    $user       = wp_get_current_user();
-    $signed_in  = $user && $user->exists();
     $uid        = 'gb-review-' . $cleaner_id;
     $field_css  = 'width:100%; padding:11px; border:1px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:16px; box-sizing:border-box;';
     $label_css  = 'display:block; margin-bottom:6px; font-weight:600; font-size:13px; color:#334155;';
@@ -575,29 +712,17 @@ function gb_render_review_form( $cleaner_id ) {
                 <span class="gb-star-pick">
                     <?php // Reversed order so the CSS sibling selector can fill stars to the left. ?>
                     <?php for ( $i = 5; $i >= 1; $i-- ) : ?>
-                        <input type="radio" id="<?php echo esc_attr( $uid . '-star-' . $i ); ?>" name="gb_rating" value="<?php echo (int) $i; ?>"<?php checked( $i, 5 ); ?>>
+                        <?php // No star chosen in advance: the customer picks one. ?>
+                        <input type="radio" id="<?php echo esc_attr( $uid . '-star-' . $i ); ?>" name="gb_rating" value="<?php echo (int) $i; ?>" required>
                         <label for="<?php echo esc_attr( $uid . '-star-' . $i ); ?>" title="<?php echo esc_attr( $i . ' star' . ( $i === 1 ? '' : 's' ) ); ?>">&#9733;</label>
                     <?php endfor; ?>
                 </span>
             </fieldset>
 
-            <?php if ( $signed_in ) : ?>
-                <p style="margin:0 0 14px; font-size:13.5px; color:#334155;">
-                    Reviewing as <strong><?php echo esc_html( $user->display_name ); ?></strong>
-                    (<?php echo esc_html( $user->user_email ); ?>)
-                </p>
-            <?php else : ?>
-                <div class="gb-review-who" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:14px;">
-                    <p style="margin:0;">
-                        <label for="<?php echo esc_attr( $uid ); ?>-name" style="<?php echo esc_attr( $label_css ); ?>">Your Name</label>
-                        <input type="text" id="<?php echo esc_attr( $uid ); ?>-name" name="gb_review_name" required maxlength="80" autocomplete="name" style="<?php echo esc_attr( $field_css ); ?>">
-                    </p>
-                    <p style="margin:0;">
-                        <label for="<?php echo esc_attr( $uid ); ?>-email" style="<?php echo esc_attr( $label_css ); ?>">Your Email</label>
-                        <input type="email" id="<?php echo esc_attr( $uid ); ?>-email" name="gb_review_email" required maxlength="190" autocomplete="email" style="<?php echo esc_attr( $field_css ); ?>">
-                    </p>
-                </div>
-            <?php endif; ?>
+            <p style="margin:0 0 14px; font-size:13.5px; color:#334155;">
+                Reviewing as <strong><?php echo esc_html( $user->display_name ); ?></strong>
+                (<?php echo esc_html( $user->user_email ); ?>)
+            </p>
 
             <p style="margin:0 0 14px;">
                 <label for="<?php echo esc_attr( $uid ); ?>-text" style="<?php echo esc_attr( $label_css ); ?>">Your Review</label>

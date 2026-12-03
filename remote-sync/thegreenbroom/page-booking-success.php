@@ -36,7 +36,7 @@ if ($booking_id) {
             $duration = (int) get_post_meta($booking_id, '_gb_booking_duration', true);
             $start_ts = strtotime("$date $time");
             $end_ts = $start_ts + ($duration * 3600);
-            $end_time_display = date('g:i A', $end_ts);
+            $end_time_display = gb_clock($end_ts);
             // The real moment, for calendars. $start_ts above is the wall
             // clock for display only; as a timestamp it is an hour out in
             // British Summer Time.
@@ -164,8 +164,8 @@ get_header();
     .gb-icon-circle { width: 80px; height: 80px; background: white; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; color: #10b981; font-size: 40px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
     .gb-success-body { padding: 40px; }
     .gb-details-list { text-align: left; background: #f8fafc; border-radius: 12px; padding: 20px; margin: 30px 0; border: 1px solid #e2e8f0; }
-    .gb-detail-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; color: #475569; }
-    .gb-detail-row strong { color: #0f172a; font-weight: 600; }
+    .gb-detail-row { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: 14px; color: #475569; }
+    .gb-detail-row strong { color: #0f172a; font-weight: 600; text-align: right; }
     
     .gb-cal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px; }
     .gb-btn-cal { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #e2e8f0; transition: 0.2s; background: white; color: #334155; }
@@ -187,7 +187,15 @@ get_header();
 $b_paid_title = gb_page_text( '_gb_bs_paid_title', 'Booking Confirmed!', 'booking-success' );
 $b_pend_title = gb_page_text( '_gb_bs_pending_title', 'Payment Pending', 'booking-success' );
 $b_thanks     = gb_page_text( '_gb_bs_thanks', 'Thanks, {name}.', 'booking-success' );
-$b_acct_sub   = gb_page_text( '_gb_bs_account_sub', 'Create a password to manage this appointment, reschedule, or cancel anytime.', 'booking-success' );
+$b_acct_sub   = gb_page_text( '_gb_bs_account_sub', 'Create a password to keep this booking in your account, where you can cancel it if your plans change.', 'booking-success' );
+// The old default promised rescheduling, which the site cannot do. Pages
+// seeded with it still hold it word for word; anything typed by hand is kept.
+if ( $b_acct_sub === 'Create a password to manage this appointment, reschedule, or cancel anytime.' ) {
+    $b_acct_sub = 'Create a password to keep this booking in your account, where you can cancel it if your plans change.';
+}
+// The cancellation policy, from the same settings the refund is worked out
+// from (inc/refunds.php), so the promise and the refund always agree.
+$b_policy     = function_exists( 'gb_refund_policy_sentence' ) ? gb_refund_policy_sentence() : '';
 $b_acct_btn   = gb_page_text( '_gb_bs_account_btn', 'Create Account & View Dashboard', 'booking-success' );
 $b_none       = gb_page_text( '_gb_bs_not_found', 'No Booking Found', 'booking-success' );
 ?>
@@ -222,13 +230,20 @@ $b_none       = gb_page_text( '_gb_bs_not_found', 'No Booking Found', 'booking-s
                 <div class="gb-details-list">
                     <div class="gb-detail-row"><span>Service</span> <strong><?php echo esc_html($service); ?></strong></div>
                     <div class="gb-detail-row"><span>Professional</span> <strong><?php echo esc_html($cleaner_name); ?></strong></div>
-                    <div class="gb-detail-row"><span>Date</span> <strong><?php echo date('l, M jS', strtotime($date)); ?></strong></div>
-                    <div class="gb-detail-row"><span>Time</span> <strong><?php echo date('g:i A', strtotime($time)); ?> – <?php echo esc_html($end_time_display); ?></strong></div>
+                    <div class="gb-detail-row"><span>Date</span> <strong><?php echo esc_html(date_i18n('l j F Y', strtotime($date))); ?></strong></div>
+                    <div class="gb-detail-row"><span>Time</span> <strong><?php echo esc_html(gb_clock(strtotime($time))); ?> to <?php echo esc_html($end_time_display); ?></strong></div>
                     <div class="gb-detail-row"><span>Payment</span> <strong><?php echo $is_paid ? 'Paid' : 'Pending'; ?></strong></div>
                     <?php if ($refunded_gbp > 0): ?>
                         <div class="gb-detail-row"><span>Refunded</span> <strong>£<?php echo esc_html(number_format($refunded_gbp, 2)); ?></strong></div>
                     <?php endif; ?>
                 </div>
+
+                <?php if ($is_paid && !$is_cancelled && $b_policy !== '' && !$can_create_guest_account): ?>
+                    <p style="margin:-14px 0 24px; font-size:13px; color:#64748b; text-align:left;">
+                        <?php if (is_user_logged_in()): ?>Need to cancel? You can from <a href="<?php echo esc_url(home_url('/my-account/')); ?>">your account</a>.<?php else: ?>Need to cancel? <a href="<?php echo esc_url(home_url('/contact-support/')); ?>">Get in touch</a> and we will sort it.<?php endif; ?>
+                        <?php echo esc_html($b_policy); ?>
+                    </p>
+                <?php endif; ?>
 
                 <?php if ($is_paid && !$is_cancelled): ?>
                     <div class="gb-cal-grid">
@@ -244,7 +259,7 @@ $b_none       = gb_page_text( '_gb_bs_not_found', 'No Booking Found', 'booking-s
                         <input type="hidden" name="gb_create_account" value="1">
                         <?php wp_nonce_field('gb_create_account_' . $booking_id, 'gb_create_account_nonce'); ?>
                         <span class="gb-account-title">Don't lose this booking!</span>
-                        <p style="margin:0; font-size:13px; color:#064e3b;"><?php echo esc_html($b_acct_sub); ?></p>
+                        <p style="margin:0; font-size:13px; color:#064e3b;"><?php echo esc_html($b_acct_sub); ?><?php echo $b_policy !== '' ? ' ' . esc_html($b_policy) : ''; ?></p>
                         <?php echo $msg; ?>
                         <input type="password" name="new_password" class="gb-input-pwd" placeholder="Create a password..." required>
                         <p style="margin:10px 0 0; font-size:12px; color:#065f46;">Use at least 10 characters with upper and lower case letters plus a number.</p>

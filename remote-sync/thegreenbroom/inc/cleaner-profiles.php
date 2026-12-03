@@ -2105,6 +2105,17 @@ add_action( 'template_redirect', 'gb_handle_public_route_fixes', 0 );
  * cleaner_location first: it is one of the two the cleaner's own screen
  * writes, so when the keys disagree it is the more recently set.
  */
+/**
+ * The postcode districts a cleaner covers, tidied to "L21, L22, L23".
+ * Customers search Find a Cleaner by postcode, but a cleaner's location is a
+ * town name ("Crosby"), so "L23 1AB" found nobody. Anything that is not a
+ * district (a full postcode keeps only its first half) is dropped.
+ */
+function gb_normalise_postcode_districts( $text ) {
+    preg_match_all( '/\b([A-Z]{1,2}[0-9][A-Z0-9]?)(?:\s*[0-9][A-Z]{2})?\b/', strtoupper( (string) $text ), $m );
+    return implode( ', ', array_slice( array_values( array_unique( $m[1] ) ), 0, 30 ) );
+}
+
 function gb_cleaner_location_keys() {
     return array( 'cleaner_location', 'location', '_gb_location' );
 }

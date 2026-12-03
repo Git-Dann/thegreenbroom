@@ -1051,7 +1051,7 @@ function gb_send_booking_confirmation_emails($booking_id) {
 
     $site_name  = get_bloginfo('name');
     $date_fmt   = $date ? date_i18n('l j F Y', strtotime($date)) : $date;
-    $time_fmt   = $time ? date_i18n('g:i A', strtotime($time)) : $time;
+    $time_fmt   = $time ? gb_clock(strtotime($time)) : $time;
     $total_fmt  = $total_gbp > 0 ? '£' . number_format($total_gbp, 2) : '';
     $booking_url = add_query_arg(
         ['bid' => $booking_id, 't' => gb_generate_booking_access_token($booking_id)],

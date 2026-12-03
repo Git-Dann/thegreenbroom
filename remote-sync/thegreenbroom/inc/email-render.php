@@ -208,3 +208,25 @@ function gb_email_html_to_text( $html ) {
 
     return trim( $text );
 }
+
+/**
+ * Send one of the site's own branded designs that has no Brevo template id
+ * (the enquiry and cleaner-reply emails). Same route as the others: the
+ * finished HTML goes through wp_mail, which is Brevo, then the backup
+ * mailbox, then the server. Falls back to the plain text if the design file
+ * is missing.
+ */
+function gb_send_branded_email( $to, $subject, $kind, array $params, $plain_message, $headers = array() ) {
+    $params = array_filter( $params, function ( $v ) {
+        return is_scalar( $v ) && trim( (string) $v ) !== '';
+    } );
+    $html    = gb_render_local_email_template( $kind, $params );
+    $message = $html !== '' ? $html : $plain_message;
+    $headers = $html !== '' ? gb_email_headers_as_html( $headers ) : $headers;
+
+    if ( function_exists( 'gb_outbox_hand_to_wp_mail' ) ) {
+        gb_outbox_hand_to_wp_mail( 0, $kind, array( 'to' => $to, 'subject' => $subject, 'message' => $message, 'headers' => $headers ) );
+    }
+
+    return wp_mail( $to, $subject, $message, $headers );
+}

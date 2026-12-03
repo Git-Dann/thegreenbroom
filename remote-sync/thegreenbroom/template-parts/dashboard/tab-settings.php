@@ -788,9 +788,6 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <input type="tel" name="_gb_support_phone" class="gb-input" value="<?php echo esc_attr($support_phone); ?>" placeholder="07974 903568">
                         <p style="margin:8px 0 0; color:#64748b; font-size:12px;">Shown on Contact Us with Monday to Friday, 9 am to 5 pm opening hours.</p>
                     </div>
-                    <div class="gb-form-row" style="margin-bottom:22px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px;">
-                        <strong>WhatsApp / FaceTime call:</strong> booking link coming soon.
-                    </div>
                     <div style="margin:0 0 8px; color:#64748b; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Social Media Links</div>
                     <p style="margin:0 0 16px; color:#64748b; font-size:12px;">Add a full URL to show that icon in the site footer. Leave a field blank and it stays hidden.</p>
                     <div class="gb-link-row" style="margin-bottom:20px;">
@@ -1487,12 +1484,12 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         <input type="password" name="gb_current_password" class="gb-input" required autocomplete="current-password">
                     </div>
                     <div class="gb-form-row">
-                        <label class="gb-label">New Password (min. 8 characters)</label>
-                        <input type="password" name="gb_new_password" class="gb-input" required minlength="8" autocomplete="new-password">
+                        <label class="gb-label">New Password (10+ characters, upper and lower case and a number)</label>
+                        <input type="password" name="gb_new_password" class="gb-input" required minlength="10" autocomplete="new-password">
                     </div>
                     <div class="gb-form-row">
                         <label class="gb-label">Confirm New Password</label>
-                        <input type="password" name="gb_confirm_password" class="gb-input" required minlength="8" autocomplete="new-password">
+                        <input type="password" name="gb_confirm_password" class="gb-input" required minlength="10" autocomplete="new-password">
                     </div>
                     <button type="submit" class="gb-header-btn" style="background:#2e7d32; color:#fff; border:none; height:44px; padding:0 24px; border-radius:8px; font-weight:700; cursor:pointer;">Update Password</button>
                 </form>

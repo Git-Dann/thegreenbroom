@@ -12,3 +12,6 @@ node_modules/
 # local safety backups pulled from live server
 scratch-live-backup/
 gb-debug-temp.log
+
+# created when the unit tests run
+tests/gb-private-docs/
