@@ -66,7 +66,7 @@ function gb_cleaner_preview_toolbar($preview = null) {
         #gb-preview-notice p { margin:4px 0 12px; font-size:13px; color:#64748b; }
         #gb-preview-notice form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0; }
         #gb-preview-notice label { margin:0; font-size:13px; font-weight:600; }
-        #gb-preview-notice select { box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#0f172a; font:inherit; font-size:14px; cursor:pointer; }
+        #gb-preview-notice select { -webkit-appearance:none; appearance:none; background-image:none; box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#0f172a; font:inherit; font-size:14px; cursor:pointer; }
         #gb-preview-notice select:hover { border-color:#94a3b8; }
         #gb-preview-notice select:focus-visible, #gb-preview-notice button:focus-visible { outline:2px solid #166534; outline-offset:3px; }
         #gb-preview-notice button { height:40px; min-height:0; padding:0 16px; border:0; border-radius:8px; font:inherit; font-size:14px; font-weight:600; line-height:40px; white-space:nowrap; }

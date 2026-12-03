@@ -742,6 +742,17 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
         input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
     }
 
+/* Drop-downs everywhere on the site: no arrow, ours or the browser's. They
+   sit in the same box as every other field and still open on click or tap. */
+select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+    cursor: pointer;
+}
+select::-ms-expand { display: none; }
+
 /* --- Cookie consent bar (was inline in inc/cookie-consent.php) --- */
 .gb-cookie-bar[hidden] { display: none; }
 /* A pop-up the visitor opened (Message a cleaner) sits above the cookie bar,

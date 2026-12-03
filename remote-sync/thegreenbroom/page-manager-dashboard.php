@@ -1766,11 +1766,12 @@ $gb_todo_n = count($gb_todo);
                over two lines is what made those rows so tall. */
             .gb-main .pill-verified, .gb-main .pill-trial, .gb-main .pill-active { white-space: nowrap; }
 
-            /* Drop-downs are the browser's own control (its own arrow), in the
-               same white box as every other input. No hand-drawn chevron. */
-            .gb-main select.gb-input,
-            .gb-main select.gb-os-input,
-            .gb-main select.gb-header-select {
+            /* Drop-downs: no arrow of any kind, ours or the browser's. The same
+               white box as every other input; it still opens on click or tap. */
+            .gb-main select {
+                -webkit-appearance: none !important;
+                -moz-appearance: none !important;
+                appearance: none !important;
                 background-color: #ffffff !important;
                 background-image: none !important;
                 cursor: pointer;
