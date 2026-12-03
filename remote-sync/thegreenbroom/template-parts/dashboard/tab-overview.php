@@ -238,7 +238,14 @@ $active_services_count = (int) $service_post_counts->publish;
 </style>
 
 <?php gb_os_header_open($greeting . ', ' . $user_name, ['eyebrow' => 'Dashboard', 'sub' => 'How The Green Broom is doing on ' . date_i18n('l j F Y') . '.']); ?>
-    <a href="<?php echo home_url(); ?>" target="_blank" class="gb-btn-small-os" style="background: #2e7d32; color: #fff; border: none; padding: 10px 20px;">View Live Site ↗</a>
+    <div class="gb-os-header-actions">
+        <?php $gb_todo_count = function_exists('gb_manager_todo_items') ? count(gb_manager_todo_items()) : 0; ?>
+        <button type="button" class="gb-needs-btn" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false">
+            <span class="dashicons dashicons-bell" aria-hidden="true"></span> Needs you
+            <?php if ($gb_todo_count): ?><span class="gb-nav-count"><?php echo (int) $gb_todo_count; ?><span class="screen-reader-text" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"> waiting</span></span><?php endif; ?>
+        </button>
+        <a href="<?php echo home_url(); ?>" target="_blank" class="gb-btn-small-os" style="background: #2e7d32; color: #fff; border: none; padding: 10px 20px; height: 40px; box-sizing: border-box; display: inline-flex; align-items: center;">View Live Site ↗</a>
+    </div>
 </div>
 
 <div class="gb-grid-overview">

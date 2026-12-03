@@ -1098,11 +1098,18 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
            A button in the sidebar (a bell in the phone top bar) with a count,
            opening a panel from the right. Kept off the dashboard itself so a
            busy day never pushes everything else down the page. */
-        .gb-nav-item.gb-needs-btn { width: 100%; background: none; border-top: 0; border-right: 0; border-bottom: 0; font-family: inherit; cursor: pointer; text-align: left; }
+        /* The Needs you button sits next to View Live Site on the dashboard. */
+        .gb-needs-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px !important; background: #fff; color: #0f172a; border: 1px solid #dbe3ec; border-radius: 8px; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; box-sizing: border-box; cursor: pointer; }
+        .gb-needs-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .gb-needs-btn .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
+        .gb-needs-btn .gb-nav-count { margin-left: 2px; }
+        /* On a phone the two dashboard buttons sit side by side, equal width. */
+        @media (max-width: 760px) {
+            .gb-main .gb-os-header .gb-os-header-actions { display: flex !important; flex-wrap: nowrap; gap: 10px; width: 100%; }
+            .gb-main .gb-os-header .gb-os-header-actions > * { flex: 1 1 0 !important; width: auto !important; min-width: 0; justify-content: center; margin: 0 !important; }
+        }
         .gb-nav-count { margin-left: auto; background: #f59e0b; color: #0f172a; font-size: 11px; font-weight: 800; line-height: 1; padding: 4px 8px; border-radius: 999px; }
-        .gb-bell-btn { position: relative; display: none; }
-        .gb-bell-btn .gb-nav-count { position: absolute; top: -6px; right: -6px; margin: 0; padding: 3px 6px; font-size: 10px; }
-        .gb-needs-backdrop { position: fixed; inset: 0; z-index: 480; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+                .gb-needs-backdrop { position: fixed; inset: 0; z-index: 480; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
         .gb-needs-backdrop.is-open { opacity: 1; pointer-events: auto; }
         .gb-needs-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 490; width: 440px; max-width: 100vw; background: #fff; box-shadow: -12px 0 40px rgba(15,23,42,.18); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s; }
         .gb-needs-panel.is-open { transform: translateX(0); visibility: visible; transition: transform .25s ease, visibility 0s linear 0s; }
@@ -1141,7 +1148,6 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         }
 
         @media (max-width: 1024px) {
-            .gb-bell-btn { display: inline-flex; }
             .gb-mobile-title { margin-left: auto; }
         }
 
@@ -1281,10 +1287,6 @@ $gb_todo_n = count($gb_todo);
         </button>
         <img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-main-logo.png" alt="Green Broom">
         <span class="gb-mobile-title"><?php echo esc_html(str_replace('-', ' ', $tab === 'overview' ? 'Dashboard' : $tab)); ?></span>
-        <button type="button" class="gb-menu-btn gb-bell-btn" data-needs-open aria-label="Needs you<?php echo $gb_todo_n ? ': ' . (int) $gb_todo_n . ' waiting' : ''; ?>" aria-controls="gb-needs-panel" aria-expanded="false">
-            <span class="dashicons dashicons-bell" aria-hidden="true"></span>
-            <?php if ($gb_todo_n): ?><span class="gb-nav-count" aria-hidden="true"><?php echo (int) $gb_todo_n; ?></span><?php endif; ?>
-        </button>
     </header>
     <div class="gb-sidebar-backdrop" id="gb-sidebar-backdrop" hidden></div>
 
@@ -1311,10 +1313,6 @@ $gb_todo_n = count($gb_todo);
         
         <div class="gb-nav-scroll">
         <a href="?tab=overview" class="gb-nav-item <?php echo $tab=='overview'||$tab=='dashboard'?'active':''; ?>"><span class="dashicons dashicons-dashboard"></span> Dashboard</a>
-        <button type="button" class="gb-nav-item gb-needs-btn" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false">
-            <span class="dashicons dashicons-bell" aria-hidden="true"></span> Needs you
-            <?php if ($gb_todo_n): ?><span class="gb-nav-count"><?php echo (int) $gb_todo_n; ?><span class="screen-reader-text" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"> waiting</span></span><?php endif; ?>
-        </button>
         <a href="?tab=analytics" class="gb-nav-item <?php echo $tab=='analytics'?'active':''; ?>"><span class="dashicons dashicons-chart-bar"></span> Analytics</a>
         <a href="?tab=bookings" class="gb-nav-item <?php echo $tab=='bookings'?'active':''; ?>"><span class="dashicons dashicons-calendar-alt"></span> Bookings</a>
         <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Manage Cleaners</a>
@@ -1672,7 +1670,8 @@ $gb_todo_n = count($gb_todo);
             .gb-main:not(.gb-tab-overview) textarea.gb-input {
                 border: 1px solid #dbe3ec !important;
                 border-radius: 8px !important;
-                background: #ffffff !important;
+                /* Colour only: the shorthand wiped the drop-down chevron. */
+                background-color: #ffffff !important;
                 color: #0f172a !important;
                 font-size: 13px !important;
             }
@@ -1766,13 +1765,19 @@ $gb_todo_n = count($gb_todo);
                over two lines is what made those rows so tall. */
             .gb-main .pill-verified, .gb-main .pill-trial, .gb-main .pill-active { white-space: nowrap; }
 
-            /* Drop-downs are the browser's own control (its own arrow), in the
-               same white box as every other input. No hand-drawn chevron. */
-            .gb-main select.gb-input,
-            .gb-main select.gb-os-input,
-            .gb-main select.gb-header-select {
+            /* Drop-downs: the white box of every other input, with the
+               site-wide chevron from style.css (Dashicons arrow-down-alt2). */
+            body .gb-main select,
+            body .gb-main:not(.gb-tab-overview) select {
+                -webkit-appearance: none !important;
+                -moz-appearance: none !important;
+                appearance: none !important;
                 background-color: #ffffff !important;
-                background-image: none !important;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 6l5 5 5-5 2 1-7 7-7-7 2-1z' fill='%2364748b'/%3E%3C/svg%3E") !important;
+                background-repeat: no-repeat !important;
+                background-position: right 12px center !important;
+                background-size: 16px 16px !important;
+                padding-right: 40px !important;
                 cursor: pointer;
             }
         </style>

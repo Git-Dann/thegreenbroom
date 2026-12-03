@@ -66,7 +66,7 @@ function gb_cleaner_preview_toolbar($preview = null) {
         #gb-preview-notice p { margin:4px 0 12px; font-size:13px; color:#64748b; }
         #gb-preview-notice form { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0; }
         #gb-preview-notice label { margin:0; font-size:13px; font-weight:600; }
-        #gb-preview-notice select { box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#0f172a; font:inherit; font-size:14px; cursor:pointer; }
+        #gb-preview-notice select { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:280px; max-width:100%; min-width:0; height:40px; margin:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background-color:#fff; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 6l5 5 5-5 2 1-7 7-7-7 2-1z' fill='%2364748b'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; background-size:16px 16px; padding-right:36px; color:#0f172a; font:inherit; font-size:14px; cursor:pointer; }
         #gb-preview-notice select:hover { border-color:#94a3b8; }
         #gb-preview-notice select:focus-visible, #gb-preview-notice button:focus-visible { outline:2px solid #166534; outline-offset:3px; }
         #gb-preview-notice button { height:40px; min-height:0; padding:0 16px; border:0; border-radius:8px; font:inherit; font-size:14px; font-weight:600; line-height:40px; white-space:nowrap; }

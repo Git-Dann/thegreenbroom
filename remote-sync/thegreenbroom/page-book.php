@@ -454,7 +454,7 @@ get_header();
     .gb-step-title { font-size: 13px; text-transform: uppercase; color: #64748b; font-weight: 800; margin-bottom: 15px; display: block; letter-spacing: 0.04em; }
     .gb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
     label { display: block; margin-bottom: 8px; font-weight: 700; color: #334155; font-size: 14px; }
-    input, select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+    input, select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background-color: #fff; }
     input:focus, select:focus { border-color: #10b981; outline: none; box-shadow: 0 0 0 3px rgba(16,185,129,0.12); }
     .gb-total-row { display: flex; justify-content: space-between; font-size: 19px; font-weight: 800; margin-top: 18px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.2); }
     .gb-btn-submit { width: 100%; background: #047857; color: white; border: none; padding: 16px; border-radius: 8px; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 18px; transition: 0.2s; }
