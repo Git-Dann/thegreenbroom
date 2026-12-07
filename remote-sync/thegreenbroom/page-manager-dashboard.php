@@ -211,36 +211,15 @@ if (isset($_POST['gb_save_action'])) {
             wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $pid . '&msg=' . $gb_vet_msg . '#verification'));
             exit;
         case 'needs_restore':
-            delete_user_meta(get_current_user_id(), '_gb_needs_dismissed');
-            wp_safe_redirect(home_url('/manager-dashboard/#needs-you'));
-            exit;
         case 'needs_dismiss':
         case 'needs_view':
-            $key = sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? ''));
-            $target = home_url('/manager-dashboard/#needs-you');
-            foreach (gb_manager_todo_items(true) as $item) {
-                if (!hash_equals($item['key'], $key)) { continue; }
-                if ($save_action === 'needs_view' && $item['group'] !== 'waiting') { break; }
-                $dismissed = (array) get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true);
-                $dismissed[$key] = time();
-                // Bound storage; restoring never alters the underlying records.
-                update_user_meta(get_current_user_id(), '_gb_needs_dismissed', array_slice($dismissed, -200, null, true));
-                if ($save_action === 'needs_view') { $target = $item['url']; }
-                break;
-            }
+        case 'needs_snooze':
+        case 'needs_claim':
+        case 'needs_release':
+        case 'needs_photo':
+            $result = gb_needs_act(substr($save_action, 6), sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? '')));
+            $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?needs_notice=' . rawurlencode($result['status']) . '#needs-you');
             wp_safe_redirect($target);
-            exit;
-        case 'photo_seen':
-            // "Looks fine" on the dashboard's Needs you today card.
-            if ($pid && get_post_type($pid) === 'gb_cleaner') {
-                delete_post_meta($pid, '_gb_photo_new');
-            }
-            // Back to the page they were on, with the panel open again.
-            $gb_back = function_exists('wp_get_referer') ? (string) wp_get_referer() : '';
-            if ($gb_back === '' || strpos($gb_back, home_url('/manager-dashboard')) !== 0) {
-                $gb_back = home_url('/manager-dashboard/?tab=overview');
-            }
-            wp_safe_redirect(strtok($gb_back, '#') . '#needs-you');
             exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
@@ -1142,7 +1121,7 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
         .gb-todo-group-head .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
         .gb-todo-count { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; }
-        .gb-todo-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+        .gb-todo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 16px; }
         .gb-todo-row + .gb-todo-row { border-top: 1px solid #f1f5f9; }
         .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 14px; }
         .gb-todo-more > summary { list-style: none; cursor: pointer; padding: 8px 16px 14px; font-size: 13px; font-weight: 700; color: #2e7d32; }
@@ -1153,7 +1132,7 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-more > .gb-todo-row { border-top: 1px solid #f1f5f9; }
         .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
         .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
-        .gb-todo-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+        .gb-todo-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
         .gb-todo-actions form { margin: 0; display: flex; }
         /* The form button and the link next to it, the same size. */
         .gb-todo-actions .gb-btn-small-os { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; box-sizing: border-box; font-family: inherit; font-size: 12px; line-height: 1; white-space: nowrap; }
