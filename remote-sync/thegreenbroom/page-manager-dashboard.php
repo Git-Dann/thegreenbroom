@@ -1829,6 +1829,9 @@ $gb_todo_n = count($gb_todo);
     });
     // Back on the dashboard after "Looks fine": open again where they were.
     if (location.hash === '#needs-you') { setOpen(true); }
+    window.addEventListener('hashchange', function () {
+        if (location.hash === '#needs-you') { setOpen(true); }
+    });
 })();
 </script>
 
