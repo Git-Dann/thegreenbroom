@@ -36,6 +36,7 @@ class WP_Query { public $posts = []; public $post_count = 0; public $found_posts
   function __construct($a = []) { $this->query_vars = $a; $this->posts = fw_query($a); $this->post_count = count($this->posts); $this->found_posts = count($this->posts); }
   function have_posts() { return $this->i < count($this->posts); } function the_post() { $GLOBALS['post'] = $this->posts[$this->i++]; } function get_posts() { return $this->posts; } function get($k) { return $this->query_vars[$k] ?? ''; } function reset_postdata() {} }
 class WPDB { public $prefix = 'wp_'; public $posts = 'wp_posts'; public $postmeta = 'wp_postmeta'; public $users = 'wp_users'; public $usermeta = 'wp_usermeta'; public $options = 'wp_options'; public $comments = 'wp_comments'; public $insert_id = 0; public $last_error = '';
+  function delete($table, $where) { if ($table === $this->options && ($GLOBALS['W']['opt'][$where['option_name']] ?? null) === $where['option_value']) { unset($GLOBALS['W']['opt'][$where['option_name']]); return 1; } return 0; }
   function __call($n, $a) { if (in_array($n, ['get_results', 'get_col'])) return []; if ($n === 'prepare') return $a[0]; if ($n === 'esc_like') return $a[0]; if ($n === 'get_charset_collate') return ''; return null; } }
 $GLOBALS['wpdb'] = new WPDB();
 
@@ -86,14 +87,14 @@ function wp_trash_post($id) { return wp_update_post(['ID' => $id, 'post_status' 
 function get_post_meta($id, $k = '', $s = false) { $m = $GLOBALS['W']['meta'][(int) $id] ?? []; if ($k === '') return array_map(function ($v) { return [$v]; }, $m); if (!array_key_exists($k, $m)) return $s ? '' : []; return $s ? $m[$k] : [$m[$k]]; }
 function update_post_meta($id, $k, $v, $p = '') { $GLOBALS['W']['meta'][(int) $id][$k] = is_string($v) ? wp_unslash($v) : $v; return true; }
 function add_post_meta($id, $k, $v, $u = false) { if ($u && isset($GLOBALS['W']['meta'][$id][$k])) return false; return update_post_meta($id, $k, $v); }
-function delete_post_meta($id, $k, $v = '') { unset($GLOBALS['W']['meta'][(int) $id][$k]); return true; }
+function delete_post_meta($id, $k, $v = '') { if (!isset($GLOBALS['W']['meta'][(int)$id][$k]) || ($v !== '' && $GLOBALS['W']['meta'][(int)$id][$k] !== $v)) return false; unset($GLOBALS['W']['meta'][(int) $id][$k]); return true; }
 function get_user_meta($id, $k = '', $s = false) { $m = $GLOBALS['W']['umeta'][(int) $id] ?? []; if ($k === '') return array_map(function ($v) { return [$v]; }, $m); if (!array_key_exists($k, $m)) return $s ? '' : []; return $s ? $m[$k] : [$m[$k]]; }
 function update_user_meta($id, $k, $v, $p = '') { $GLOBALS['W']['umeta'][(int) $id][$k] = $v; return true; }
 function add_user_meta($id, $k, $v, $u = false) { return update_user_meta($id, $k, $v); }
 function delete_user_meta($id, $k, $v = '') { unset($GLOBALS['W']['umeta'][(int) $id][$k]); return true; }
 function get_option($k, $d = false) { return array_key_exists($k, $GLOBALS['W']['opt']) ? $GLOBALS['W']['opt'][$k] : $d; }
 function update_option($k, $v, $a = null) { $GLOBALS['W']['opt'][$k] = $v; return true; }
-function add_option($k, $v = '', $d = '', $a = null) { if (!array_key_exists($k, $GLOBALS['W']['opt'])) $GLOBALS['W']['opt'][$k] = $v; return true; }
+function add_option($k, $v = '', $d = '', $a = null) { if (array_key_exists($k, $GLOBALS['W']['opt'])) return false; $GLOBALS['W']['opt'][$k] = $v; return true; }
 function delete_option($k) { unset($GLOBALS['W']['opt'][$k]); return true; }
 function get_transient($k) { return $GLOBALS['W']['trans'][$k] ?? false; }
 function set_transient($k, $v, $e = 0) { $GLOBALS['W']['trans'][$k] = $v; return true; }
