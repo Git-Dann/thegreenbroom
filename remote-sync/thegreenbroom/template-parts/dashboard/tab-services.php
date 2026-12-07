@@ -36,6 +36,7 @@ $connected_cleaners = get_posts([
     .gb-services-table th:nth-child(6) { width:15%; }
     .gb-services-table th:nth-child(7) { width:6%; text-align:right; }
     .gb-service-main { display:flex; align-items:center; gap:12px; min-width:0; }
+    .gb-service-main > div:last-child { flex:1 1 0; min-width:0; }
     .gb-service-icon { display:flex; align-items:center; justify-content:center; flex:0 0 36px; width:36px; height:36px; border-radius:9px; background:#f0fdf4; font-size:19px; }
     .gb-service-heading { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
     .gb-service-heading h2 { margin:0; color:#1b5e20; font-size:15px; line-height:1.3; }
