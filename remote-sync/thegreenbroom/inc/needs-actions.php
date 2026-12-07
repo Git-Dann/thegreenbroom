@@ -66,11 +66,11 @@ function gb_needs_act($action, $key = '') {
             $active = array_column($items, 'identity');
             $claims = array_intersect_key($claims, array_flip($active));
             $owner = (int) ($claims[$item['identity']] ?? 0);
-            if ($owner && $owner !== $uid) { return ['status'=>'owned']; }
+            if ($owner && $owner !== $uid && !($action === 'release' && current_user_can('manage_options'))) { return ['status'=>'owned']; }
             if ($action === 'claim' && !$owner) {
                 $claims[$item['identity']] = $uid;
                 gb_needs_log('taken ownership', $item);
-            } elseif ($action === 'release' && $owner === $uid) {
+            } elseif ($action === 'release' && $owner) {
                 unset($claims[$item['identity']]);
                 gb_needs_log('released ownership', $item);
             }

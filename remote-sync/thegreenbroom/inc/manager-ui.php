@@ -281,7 +281,7 @@ function gb_render_manager_todo_list( array $gb_todo ) {
                             <?php else: ?>
                                 <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
                             <?php endif; ?>
-                            <?php if (!$gb_t['owner'] || $gb_t['owner'] === get_current_user_id()): ?>
+                            <?php if (!$gb_t['owner'] || $gb_t['owner'] === get_current_user_id() || current_user_can('manage_options')): ?>
                                 <form method="post">
                                     <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
                                     <input type="hidden" name="gb_save_action" value="<?php echo $gb_t['owner'] ? 'needs_release' : 'needs_claim'; ?>">

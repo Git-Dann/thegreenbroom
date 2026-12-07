@@ -1,7 +1,7 @@
 <?php
 define('ABSPATH', __DIR__); define('DAY_IN_SECONDS',86400);
 $waiting = [['name'=>'Cleaner','email'=>'cleaner@example.test','area'=>'York','at'=>'2026-12-07','invited'=>'']];
-$options=[]; $umeta=[]; $meta=[]; $pending=[]; $live=[]; $messages=[]; $reviews=[]; $uid=1; $allowed=true; $declined=[];
+$options=[]; $umeta=[]; $meta=[]; $pending=[]; $live=[]; $messages=[]; $reviews=[]; $uid=1; $allowed=true; $declined=[]; $admin=false;
 function get_posts($args){global $pending,$live,$messages; if($args['post_type']==='gb_cleaner')return $args['post_status']==='pending'?$pending:$live; return $messages;}
 function get_user_meta($id,$key,$single=true){global $umeta;return $umeta[$id][$key]??'';}
 function update_user_meta($id,$key,$v){global $umeta;$umeta[$id][$key]=$v;}
@@ -10,7 +10,7 @@ function get_post_meta($id,$key,$single=true){global $meta;return $meta[$id][$ke
 function delete_post_meta($id,$key,$v=''){global $meta;if(!isset($meta[$id][$key])||($v!==''&&$meta[$id][$key]!==$v))return false;unset($meta[$id][$key]);return true;}
 function get_current_user_id(){global $uid;return $uid;}
 function wp_get_current_user(){global $allowed;return (object)['roles'=>$allowed?['gb_manager']:[]];}
-function current_user_can($cap){return false;}
+function current_user_can($cap){global $admin;return $admin;}
 function current_time($format){return time();}
 function gb_waitlist_get(){global $waiting;return $waiting;}
 function home_url($p){return 'https://example.test'.$p;}
@@ -71,3 +71,8 @@ $options['gb_needs_action_lock']=time().':other';expect(gb_needs_act('restore')[
 $options['gb_needs_action_lock']=(time()-121).':abandoned';expect(gb_needs_act('restore')['status']==='restored','Expired lock safely recovered');
 $options['gb_needs_action_lock']=time().':replacement';gb_needs_unlock('old');expect(isset($options['gb_needs_action_lock']),'Old request cannot release newer lock');
 echo "All task-centre edge checks passed.\n";
+
+$admin=true;$uid=3;
+$wpdb->delete($wpdb->options,['option_name'=>'gb_needs_action_lock','option_value'=>$options['gb_needs_action_lock']]);
+$reviews=[31];$review=task('reviews');$options['gb_needs_claims'][$review['identity']]=99;
+expect(gb_needs_act('release',$review['key'])['status']==='saved','Administrator can release abandoned ownership');
