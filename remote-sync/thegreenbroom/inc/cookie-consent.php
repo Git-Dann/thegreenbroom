@@ -152,12 +152,18 @@ function gb_render_cookie_consent_bar() {
         var panel = document.getElementById('gb-cookie-panel');
         if (!bar) { return; }
 
+        function valid(choice) {
+            var age = choice && Date.now() - Date.parse(choice.at);
+            return !!choice && choice.v === VERSION && typeof choice.analytics === 'boolean' &&
+                typeof choice.marketing === 'boolean' && Number.isFinite(age) && age >= 0 && age < 182 * 864e5;
+        }
+
         function read() {
             try {
                 var m = document.cookie.match(new RegExp('(?:^|; )' + NAME + '=([^;]*)'));
-                if (m) { return JSON.parse(decodeURIComponent(m[1])); }
+                if (m) { var saved = JSON.parse(decodeURIComponent(m[1])); if (valid(saved)) { return saved; } }
                 var ls = window.localStorage.getItem(NAME);
-                if (ls) { return JSON.parse(ls); }
+                if (ls) { var local = JSON.parse(ls); if (valid(local)) { return local; } }
             } catch (e) { /* private mode, blocked storage - treat as undecided */ }
             return null;
         }

@@ -76,7 +76,7 @@ function gb_helpdesk_ticket_counts() {
     return $counts;
 }
 
-function gb_manager_todo_items() {
+function gb_manager_todo_items( $include_dismissed = false ) {
     $items = array();
     $now   = current_time( 'timestamp' );
 
@@ -113,7 +113,7 @@ function gb_manager_todo_items() {
     $live = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) );
     foreach ( array_merge( $pending, $live ) as $id ) {
         if ( get_post_meta( $id, '_gb_photo_new', true ) ) {
-            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Check it is a clear photo of their face.', 'url' => gb_vetting_manager_url( $id, 'profile' ), 'button' => 'View photo', 'seen' => $id, 'group' => 'photos' );
+            $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Check it is a clear photo of their face.', 'url' => gb_vetting_manager_url( $id, 'profile' ), 'button' => 'View photo', 'seen' => $id, 'group' => 'photos', 'revision' => get_post_meta( $id, '_gb_photo_new', true ) );
         }
     }
     foreach ( $live as $id ) {
@@ -133,10 +133,12 @@ function gb_manager_todo_items() {
     // Customers and cleaners waiting on a reply.
     $tickets = 0;
     $unread  = 0;
+    $message_ids = array();
     foreach ( get_posts( array( 'post_type' => 'gb_message', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $mid ) {
         if ( get_post_meta( $mid, '_gb_spam', true ) === '1' ) {
             continue;
         }
+        $message_ids[] = $mid;
         if ( get_post_meta( $mid, '_gb_is_helpdesk', true ) === '1' ) {
             $tickets += gb_helpdesk_ticket_bucket( $mid ) === 'active' ? 1 : 0;
         } elseif ( trim( (string) get_post_meta( $mid, '_gb_responded_date', true ) ) === '' ) {
@@ -144,10 +146,10 @@ function gb_manager_todo_items() {
         }
     }
     if ( $tickets ) {
-        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle', 'group' => 'messages' );
+        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle', 'group' => 'messages', 'revision' => $message_ids );
     }
     if ( $unread ) {
-        $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages' );
+        $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages', 'revision' => $message_ids );
     }
 
     // Reviews held for approval.
@@ -162,11 +164,19 @@ function gb_manager_todo_items() {
             return empty( $e['invited'] );
         } ) );
         if ( $waiting ) {
-            $items[] = array( 'who' => '', 'what' => $waiting . ( $waiting === 1 ? ' cleaner wants' : ' cleaners want' ) . ' to join outside your areas.', 'url' => home_url( '/manager-dashboard/?tab=cleaners#gb-waitlist' ), 'button' => 'View', 'group' => 'waiting' );
+            $items[] = array( 'who' => '', 'what' => $waiting . ( $waiting === 1 ? ' cleaner wants' : ' cleaners want' ) . ' to join outside your areas.', 'url' => home_url( '/manager-dashboard/?tab=cleaners#gb-waitlist' ), 'button' => 'View & clear', 'group' => 'waiting', 'revision' => gb_waitlist_get() );
         }
     }
 
-    return $items;
+    $dismissed = (array) get_user_meta( get_current_user_id(), '_gb_needs_dismissed', true );
+    foreach ( $items as &$item ) {
+        $item['key'] = hash( 'sha256', serialize( $item ) );
+    }
+    unset( $item );
+    if ( $include_dismissed ) { return $items; }
+    return array_values( array_filter( $items, static function ( $item ) use ( $dismissed ) {
+        return ! isset( $dismissed[ $item['key'] ] );
+    } ) );
 }
 
 /** The sections of the Needs you today card, in the order they show. */
@@ -188,6 +198,14 @@ function gb_manager_todo_groups() {
  */
 function gb_render_manager_todo_list( array $gb_todo ) {
     ?>
+        <p style="padding:0 24px; color:#64748b; font-size:13px;">Dismiss clears an alert for you, without changing the record. Changed items appear again.</p>
+        <?php if (get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true)): ?>
+            <form method="post" style="padding:0 24px 16px;">
+                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                <input type="hidden" name="gb_save_action" value="needs_restore">
+                <button class="gb-btn-small-os" type="submit">Restore dismissed alerts</button>
+            </form>
+        <?php endif; ?>
         <?php if (!$gb_todo): ?>
             <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
         <?php endif; ?>
@@ -231,7 +249,22 @@ function gb_render_manager_todo_list( array $gb_todo ) {
                                     <button type="submit" class="gb-btn-small-os">Looks fine</button>
                                 </form>
                             <?php endif; ?>
-                            <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                            <?php if ($gb_t['group'] === 'waiting'): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="needs_view">
+                                    <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
+                                    <button type="submit" class="gb-btn-small-os">View &amp; clear</button>
+                                </form>
+                            <?php else: ?>
+                                <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
+                            <?php endif; ?>
+                            <form method="post">
+                                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                <input type="hidden" name="gb_save_action" value="needs_dismiss">
+                                <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
+                                <button type="submit" class="gb-btn-small-os">Dismiss</button>
+                            </form>
                         </div>
                     </div>
                 <?php };

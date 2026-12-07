@@ -767,6 +767,7 @@ select::-ms-expand { display: none; }
 .gb-modal { z-index: 10000 !important; }
         .gb-cookie-bar {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998;
+            max-height: 90vh; max-height: 90dvh; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom);
             background: #0f172a; color: #e2e8f0;
             border-top: 3px solid #2e7d32;
             box-shadow: 0 -10px 30px rgba(15, 23, 42, .25);

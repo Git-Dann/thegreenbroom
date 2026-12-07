@@ -515,7 +515,7 @@ function gb_tracking_print_footer_script() {
                 fd.append('m', metric);
                 fd.append('l', label || '');
                 if (navigator.sendBeacon) { navigator.sendBeacon(C.ajax, fd); }
-                else { fetch(C.ajax, { method: 'POST', body: fd, keepalive: true, credentials: 'omit' }); }
+                else { fetch(C.ajax, { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' }); }
             } catch (e) { /* counting must never break the page */ }
         }
 
@@ -601,6 +601,12 @@ add_action( 'wp_footer', 'gb_tracking_print_footer_script', 20 );
  * labels are cut down to size, and obvious robots are ignored.
  */
 function gb_tracking_handle_hit() {
+    // Authenticated staff browsing the public site should not inflate traffic.
+    $user = wp_get_current_user();
+    if (current_user_can('manage_options') || in_array('gb_manager', (array) $user->roles, true)) {
+        status_header(204);
+        exit;
+    }
     $allowed = array( 'page_view', 'landing', 'profile_view', 'join_view', 'listing_search', 'consent' );
     $metric  = isset( $_POST['m'] ) ? sanitize_key( wp_unslash( $_POST['m'] ) ) : '';
     $label   = isset( $_POST['l'] ) ? sanitize_text_field( wp_unslash( $_POST['l'] ) ) : '';

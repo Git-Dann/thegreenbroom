@@ -59,6 +59,12 @@ $gb_svc_defaults = [
     ],
 ];
 
+$gb_svc_defaults += [
+    4 => ['icon'=>'🔑', 'title'=>'End of Tenancy', 'desc'=>'Get an empty property ready for its next occupants.', 'list'=>"Kitchen and bathroom cleaning\nFloors and surfaces\nAgree appliances and extras before booking", 'btn'=>'Find End of Tenancy Cleaners', 'link'=>'/cleaner-listings/?service=end-of-tenancy', 'style'=>'gb-btn-outline'],
+    5 => ['icon'=>'📦', 'title'=>'Move In / Move Out', 'desc'=>'A fresh start before moving in or after moving out.', 'list'=>"Empty rooms and cupboards\nKitchen and bathroom surfaces\nAgree the scope with your cleaner", 'btn'=>'Find Moving Cleaners', 'link'=>'/cleaner-listings/?service=move-in-move-out', 'style'=>'gb-btn-outline'],
+    6 => ['icon'=>'🧹', 'title'=>'Carpet Cleaning', 'desc'=>'Specialist care for your carpets, arranged with your professional.', 'list'=>"Discuss carpet type and condition\nConfirm equipment and method\nAgree treatment and drying time", 'btn'=>'Find Carpet Cleaners', 'link'=>'/cleaner-listings/?service=carpet-cleaning', 'style'=>'gb-btn-outline'],
+];
+
 $gb_svc_cards = [];
 foreach ($gb_svc_defaults as $n => $d) {
     $gb_svc_cards[] = [
@@ -109,7 +115,7 @@ $cta_link   = get_post_meta(get_the_ID(), '_gb_svc_cta_link', true)   ?: '/clean
     .gb-trust-text { font-weight: 600; color: #2e7d32; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
 
     /* CARDS */
-    .gb-svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 30px; margin-top: 50px; }
+    .gb-svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; margin-top: 50px; }
     .gb-svc-card { background: white; border: 1px solid #eee; border-radius: 16px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; display: flex; flex-direction: column; }
     .gb-svc-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); border-color: #2e7d32; }
     .gb-svc-header { background: #e8f5e9; padding: 40px 20px; text-align: center; }

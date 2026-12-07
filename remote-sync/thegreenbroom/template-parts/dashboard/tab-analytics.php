@@ -215,12 +215,12 @@ $an_fmt_money = static function ($n) { return '£' . number_format((float) $n, $
     <div class="gb-an-two">
         <section class="gb-card gb-an-block">
             <h3>Where visitors come from</h3>
-            <p class="gb-an-small">Counted when someone arrives from outside the website. Facebook and Instagram adverts show as "Facebook or Instagram ad".</p>
+            <p class="gb-an-small">Counted when someone arrives from outside the website. Source codes are shown as readable names where known. Campaign values are kept after the slash. Signed-in managers and administrators are excluded from new page-view counts; signed-out visits still count.</p>
             <?php if ($an_sources): ?>
                 <ul class="gb-an-list">
                     <?php foreach ($an_sources as $row): $share = $an_source_total ? round($row->hits / $an_source_total * 100) : 0; ?>
                         <li>
-                            <span class="gb-an-list-label"><?php echo esc_html($row->label); ?></span>
+                            <span class="gb-an-list-label"><?php $source_parts = explode(' / ', $row->label, 2); $source_names = ['fb' => 'Facebook', 'ig' => 'Instagram', 'an' => 'Meta Audience Network', 'msg' => 'Messenger']; $source_name = $source_names[strtolower($source_parts[0])] ?? $source_parts[0]; echo esc_html($source_name . (isset($source_parts[1]) ? ' / ' . $source_parts[1] : '')); ?><small style="display:block; font-weight:normal;"><?php if (strtolower($source_parts[0]) === 'an'): ?>Ads shown in other apps and websites through Meta. <?php endif; ?><?php if ($source_name !== $source_parts[0]): ?>Tracking value: <?php echo esc_html($row->label); ?><?php endif; ?></small></span>
                             <span class="gb-an-list-val"><?php echo esc_html(number_format_i18n($row->hits)); ?> <small><?php echo (int) $share; ?>%</small></span>
                             <span class="gb-an-meter"><span style="width:<?php echo (int) $share; ?>%"></span></span>
                         </li>
