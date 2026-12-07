@@ -863,6 +863,7 @@ function gb_stripe_api_request_v2($endpoint, $params = [], $method = 'POST') {
         'headers' => [
             'Authorization' => 'Bearer ' . $config['secret_key'],
             'Content-Type'  => 'application/json',
+            'Stripe-Version' => '2026-11-18.endive',
         ],
     ];
 

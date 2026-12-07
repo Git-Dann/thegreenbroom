@@ -18,3 +18,14 @@ if(count($GLOBALS['posts'])!==2||$GLOBALS['posts'][0]['post_content']!=='Manager
 $GLOBALS['posts']=[];gb_seed_equipment_and_carpet();
 if($GLOBALS['posts'])throw new Exception('Recreated removed content');
 echo "Catalogue seed, manager edit and removal checks passed.\n";
+
+function update_post_meta(...$args) {}
+$GLOBALS['options']=[]; $GLOBALS['posts']=[];
+gb_seed_moving_services();
+if(count($GLOBALS['posts'])!==2)throw new Exception('Moving services missing');
+$GLOBALS['posts'][0]['post_content']='Edited service';
+gb_seed_moving_services();
+if(count($GLOBALS['posts'])!==2 || $GLOBALS['posts'][0]['post_content']!=='Edited service')throw new Exception('Moving service edit overwritten');
+$GLOBALS['posts']=[];gb_seed_moving_services();
+if($GLOBALS['posts'])throw new Exception('Deleted moving service recreated');
+echo "Moving service seed checks passed.\n";

@@ -210,6 +210,26 @@ if (isset($_POST['gb_save_action'])) {
             }
             wp_redirect(home_url('/manager-dashboard?tab=cleaners&action=edit&id=' . $pid . '&msg=' . $gb_vet_msg . '#verification'));
             exit;
+        case 'needs_restore':
+            delete_user_meta(get_current_user_id(), '_gb_needs_dismissed');
+            wp_safe_redirect(home_url('/manager-dashboard/#needs-you'));
+            exit;
+        case 'needs_dismiss':
+        case 'needs_view':
+            $key = sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? ''));
+            $target = home_url('/manager-dashboard/#needs-you');
+            foreach (gb_manager_todo_items(true) as $item) {
+                if (!hash_equals($item['key'], $key)) { continue; }
+                if ($save_action === 'needs_view' && $item['group'] !== 'waiting') { break; }
+                $dismissed = (array) get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true);
+                $dismissed[$key] = time();
+                // Bound storage; restoring never alters the underlying records.
+                update_user_meta(get_current_user_id(), '_gb_needs_dismissed', array_slice($dismissed, -200, null, true));
+                if ($save_action === 'needs_view') { $target = $item['url']; }
+                break;
+            }
+            wp_safe_redirect($target);
+            exit;
         case 'photo_seen':
             // "Looks fine" on the dashboard's Needs you today card.
             if ($pid && get_post_type($pid) === 'gb_cleaner') {
@@ -1809,6 +1829,9 @@ $gb_todo_n = count($gb_todo);
     });
     // Back on the dashboard after "Looks fine": open again where they were.
     if (location.hash === '#needs-you') { setOpen(true); }
+    window.addEventListener('hashchange', function () {
+        if (location.hash === '#needs-you') { setOpen(true); }
+    });
 })();
 </script>
 

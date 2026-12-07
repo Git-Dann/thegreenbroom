@@ -462,7 +462,7 @@ function gb_stripe_selftest_connect_platform( $secret ) {
 
     $response = wp_remote_get( 'https://api.stripe.com/v2/core/accounts?limit=3', array(
         'timeout' => 20,
-        'headers' => array( 'Authorization' => 'Bearer ' . $secret ),
+        'headers' => array( 'Authorization' => 'Bearer ' . $secret, 'Stripe-Version' => '2026-11-18.endive' ),
     ) );
 
     if ( is_wp_error( $response ) ) {

@@ -18,3 +18,20 @@ function gb_seed_equipment_and_carpet() {
     }
 }
 add_action('init', 'gb_seed_equipment_and_carpet', 20);
+
+/** Additional services: create once, preserving manager edits and removals. */
+function gb_seed_moving_services() {
+    foreach (['end-of-tenancy' => 'End of Tenancy', 'move-in-move-out' => 'Move In / Move Out'] as $slug => $title) {
+        $flag = 'gb_service_20261207_' . $slug;
+        if (get_option($flag)) { continue; }
+        $existing = get_posts(['post_type'=>'gb_service', 'post_status'=>['publish','draft','pending','private','trash'], 'name'=>$slug, 'posts_per_page'=>1]);
+        if (!$existing) {
+            $id = wp_insert_post(wp_slash(['post_type'=>'gb_service', 'post_status'=>'publish', 'post_name'=>$slug, 'post_title'=>$title, 'post_content'=>'A clean for an empty home before or after moving. Agree the rooms, appliances and required work with your cleaner before booking.']), true);
+            if (is_wp_error($id) || !$id) { continue; }
+            update_post_meta($id, '_gb_service_duration', 4);
+            update_post_meta($id, 'service_price', 0);
+        }
+        update_option($flag, 1, false);
+    }
+}
+add_action('init', 'gb_seed_moving_services', 21);
