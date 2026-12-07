@@ -155,7 +155,7 @@ function gb_manager_todo_items( $include_dismissed = false ) {
     // Reviews held for approval.
     $reviews = function_exists( 'gb_get_pending_review_count' ) ? (int) gb_get_pending_review_count() : 0;
     if ( $reviews ) {
-        $items[] = array( 'who' => '', 'what' => $reviews . ( $reviews === 1 ? ' review is' : ' reviews are' ) . ' waiting for approval.', 'url' => home_url( '/manager-dashboard/?tab=reviews' ), 'button' => 'Approve', 'group' => 'reviews' );
+        $items[] = array( 'who' => '', 'what' => $reviews . ( $reviews === 1 ? ' review is' : ' reviews are' ) . ' waiting for approval.', 'url' => home_url( '/manager-dashboard/?tab=reviews' ), 'button' => 'Approve', 'group' => 'reviews', 'revision' => get_comments( array( 'post_type' => 'gb_cleaner', 'status' => 'hold', 'type' => 'comment', 'fields' => 'ids' ) ) );
     }
 
     // People waiting to join somewhere you do not recruit yet.
