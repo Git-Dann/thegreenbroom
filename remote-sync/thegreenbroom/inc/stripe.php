@@ -1183,6 +1183,29 @@ function gb_get_service_destination_account_id($service_id) {
     return sanitize_text_field((string) get_post_meta($cleaner_id, '_gb_stripe_account_id', true));
 }
 
+/** Service catalogue links and sync status are independent in each Stripe mode. */
+function gb_service_stripe_meta_key($key) {
+    return $key . '__' . (gb_get_stripe_config()['mode'] === 'live' ? 'live' : 'test');
+}
+
+/** Adopt legacy IDs only after Stripe confirms they belong to the active mode. */
+function gb_migrate_service_stripe_meta($id) {
+    if (get_post_meta($id, gb_service_stripe_meta_key('_gb_stripe_product_id'), true) !== '') { return; }
+    $legacy = (string) get_post_meta($id, '_gb_stripe_product_id', true);
+    if ($legacy === '') { return; }
+    $product = gb_stripe_api_request('products/' . rawurlencode($legacy), [], 'GET');
+    if (is_wp_error($product)) {
+        $data = $product->get_error_data();
+        return is_array($data) && ($data['status'] ?? 0) === 404 ? null : $product;
+    }
+    if (empty($product['id']) || !isset($product['livemode']) ||
+        (bool) $product['livemode'] !== (gb_get_stripe_config()['mode'] === 'live')) { return; }
+    foreach (['_gb_stripe_product_id', '_gb_stripe_price_id', '_gb_stripe_product_amount_minor', '_gb_stripe_product_currency', '_gb_stripe_product_last_sync'] as $key) {
+        $value = get_post_meta($id, $key, true);
+        if ($value !== '') { update_post_meta($id, gb_service_stripe_meta_key($key), $value); }
+    }
+}
+
 function gb_sync_service_to_stripe_product($service_id, $force_price_refresh = false) {
     $service_id = absint($service_id);
     if (!$service_id || get_post_type($service_id) !== 'gb_service') {
@@ -1191,10 +1214,15 @@ function gb_sync_service_to_stripe_product($service_id, $force_price_refresh = f
 
     $config = gb_require_stripe_config(['secret_key']);
     if (is_wp_error($config)) {
-        update_post_meta($service_id, '_gb_stripe_product_last_error', $config->get_error_message());
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $config->get_error_message());
         return $config;
     }
 
+    $migration = gb_migrate_service_stripe_meta($service_id);
+    if (is_wp_error($migration)) {
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $migration->get_error_message());
+        return $migration;
+    }
     $service_post = get_post($service_id);
     if (!$service_post) {
         return new WP_Error('gb_missing_service_post', 'Service post not found.');
@@ -1206,11 +1234,12 @@ function gb_sync_service_to_stripe_product($service_id, $force_price_refresh = f
     $currency = gb_get_service_storefront_currency($service_id);
     $amount_minor = gb_get_service_storefront_amount_minor($service_id);
 
-    $existing_product_id = sanitize_text_field((string) get_post_meta($service_id, '_gb_stripe_product_id', true));
-    $existing_price_id = sanitize_text_field((string) get_post_meta($service_id, '_gb_stripe_price_id', true));
-    $last_amount_minor = (int) get_post_meta($service_id, '_gb_stripe_product_amount_minor', true);
-    $last_currency = sanitize_key((string) get_post_meta($service_id, '_gb_stripe_product_currency', true));
+    $existing_product_id = sanitize_text_field((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_id'), true));
+    $existing_price_id = sanitize_text_field((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_price_id'), true));
+    $last_amount_minor = (int) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_amount_minor'), true);
+    $last_currency = sanitize_key((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_currency'), true));
 
+    $created_with_price = false;
     $product_payload = [
         'name' => $name !== '' ? $name : ('Service ' . $service_id),
         'description' => $description,
@@ -1227,26 +1256,27 @@ function gb_sync_service_to_stripe_product($service_id, $force_price_refresh = f
         $product = gb_stripe_api_request('products', $create_payload, 'POST');
         if (is_wp_error($product) || empty($product['id'])) {
             $msg = is_wp_error($product) ? $product->get_error_message() : 'Stripe did not return a product ID.';
-            update_post_meta($service_id, '_gb_stripe_product_last_error', $msg);
+            update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $msg);
             return new WP_Error('gb_service_product_create_failed', $msg);
         }
 
         $existing_product_id = sanitize_text_field($product['id']);
-        update_post_meta($service_id, '_gb_stripe_product_id', $existing_product_id);
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_id'), $existing_product_id);
 
         if (!empty($product['default_price']) && is_string($product['default_price'])) {
             $existing_price_id = sanitize_text_field($product['default_price']);
-            update_post_meta($service_id, '_gb_stripe_price_id', $existing_price_id);
+            update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_price_id'), $existing_price_id);
+            $created_with_price = true;
         }
     } else {
         $update_product = gb_stripe_api_request('products/' . rawurlencode($existing_product_id), $product_payload, 'POST');
         if (is_wp_error($update_product)) {
-            update_post_meta($service_id, '_gb_stripe_product_last_error', $update_product->get_error_message());
+            update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $update_product->get_error_message());
             return $update_product;
         }
     }
 
-    $needs_new_price = $force_price_refresh || $existing_price_id === '' || $last_amount_minor !== $amount_minor || $last_currency !== $currency;
+    $needs_new_price = !$created_with_price && ($force_price_refresh || $existing_price_id === '' || $last_amount_minor !== $amount_minor || $last_currency !== $currency);
     if ($needs_new_price) {
         $new_price = gb_stripe_api_request('prices', [
             'unit_amount' => $amount_minor,
@@ -1255,26 +1285,26 @@ function gb_sync_service_to_stripe_product($service_id, $force_price_refresh = f
         ], 'POST');
         if (is_wp_error($new_price) || empty($new_price['id'])) {
             $msg = is_wp_error($new_price) ? $new_price->get_error_message() : 'Stripe did not return a price ID.';
-            update_post_meta($service_id, '_gb_stripe_product_last_error', $msg);
+            update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $msg);
             return new WP_Error('gb_service_price_create_failed', $msg);
         }
 
         $existing_price_id = sanitize_text_field($new_price['id']);
-        update_post_meta($service_id, '_gb_stripe_price_id', $existing_price_id);
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_price_id'), $existing_price_id);
 
         $set_default = gb_stripe_api_request('products/' . rawurlencode($existing_product_id), [
             'default_price' => $existing_price_id,
         ], 'POST');
         if (is_wp_error($set_default)) {
-            update_post_meta($service_id, '_gb_stripe_product_last_error', $set_default->get_error_message());
+            update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $set_default->get_error_message());
             return $set_default;
         }
     }
 
-    update_post_meta($service_id, '_gb_stripe_product_amount_minor', $amount_minor);
-    update_post_meta($service_id, '_gb_stripe_product_currency', $currency);
-    update_post_meta($service_id, '_gb_stripe_product_last_sync', current_time('mysql'));
-    delete_post_meta($service_id, '_gb_stripe_product_last_error');
+    update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_amount_minor'), $amount_minor);
+    update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_currency'), $currency);
+    update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_sync'), current_time('mysql'));
+    delete_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'));
 
     $destination_account_id = gb_get_service_destination_account_id($service_id);
     $destination_cleaner_id = absint(get_post_meta($service_id, '_gb_service_destination_cleaner_id', true));
@@ -1301,18 +1331,23 @@ function gb_archive_service_stripe_product($service_id) {
         return new WP_Error('gb_invalid_service', 'Invalid service for Stripe archive.');
     }
 
-    $product_id = sanitize_text_field((string) get_post_meta($service_id, '_gb_stripe_product_id', true));
+    $migration = gb_migrate_service_stripe_meta($service_id);
+    if (is_wp_error($migration)) {
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $migration->get_error_message());
+        return $migration;
+    }
+    $product_id = sanitize_text_field((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_id'), true));
     if ($product_id === '') {
         return true;
     }
 
     $result = gb_stripe_api_request('products/' . rawurlencode($product_id), ['active' => 'false'], 'POST');
     if (is_wp_error($result)) {
-        update_post_meta($service_id, '_gb_stripe_product_last_error', $result->get_error_message());
+        update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), $result->get_error_message());
         return $result;
     }
 
-    update_post_meta($service_id, '_gb_stripe_product_last_sync', current_time('mysql'));
+    update_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_sync'), current_time('mysql'));
     return true;
 }
 

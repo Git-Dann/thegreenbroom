@@ -89,10 +89,10 @@ $connected_cleaners = get_posts([
     }
     $destination_cleaner_id = $post ? absint(get_post_meta($pid, '_gb_service_destination_cleaner_id', true)) : 0;
 
-    $stripe_product_id = $post ? sanitize_text_field((string) get_post_meta($pid, '_gb_stripe_product_id', true)) : '';
-    $stripe_price_id = $post ? sanitize_text_field((string) get_post_meta($pid, '_gb_stripe_price_id', true)) : '';
-    $stripe_last_sync = $post ? sanitize_text_field((string) get_post_meta($pid, '_gb_stripe_product_last_sync', true)) : '';
-    $stripe_last_error = $post ? sanitize_text_field((string) get_post_meta($pid, '_gb_stripe_product_last_error', true)) : '';
+    $stripe_product_id = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_product_id'), true)) : '';
+    $stripe_price_id = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_price_id'), true)) : '';
+    $stripe_last_sync = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_product_last_sync'), true)) : '';
+    $stripe_last_error = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), true)) : '';
 ?>
     <form method="post">
         <input type="hidden" name="post_id" value="<?php echo $pid; ?>">
@@ -235,8 +235,8 @@ $connected_cleaners = get_posts([
                         $icon = (string) get_post_meta($service_id, '_gb_service_icon', true);
                         $price = (float) get_post_meta($service_id, 'service_price', true);
                         $status = get_post_status($service_id);
-                        $stripe_product_id = sanitize_text_field((string) get_post_meta($service_id, '_gb_stripe_product_id', true));
-                        $stripe_last_error = sanitize_text_field((string) get_post_meta($service_id, '_gb_stripe_product_last_error', true));
+                        $stripe_product_id = sanitize_text_field((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_id'), true));
+                        $stripe_last_error = sanitize_text_field((string) get_post_meta($service_id, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), true));
                         $destination_cleaner_id = absint(get_post_meta($service_id, '_gb_service_destination_cleaner_id', true));
                         $destination_account = function_exists('gb_get_service_destination_account_id') ? gb_get_service_destination_account_id($service_id) : '';
                         $destination_label = 'Not mapped';
