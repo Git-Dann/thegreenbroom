@@ -66,11 +66,12 @@ if (isset($_POST['gb_resolve_ticket'])) {
     .gb-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.8); z-index:99999; align-items:center; justify-content:center; padding:20px; text-align:left; backdrop-filter: blur(4px); }
 </style>
 
+<?php $gb_hd_counts = gb_helpdesk_ticket_counts(); ?>
 <?php gb_os_header_open('Helpdesk', ['eyebrow' => 'Messages', 'sub' => 'Support tickets raised by cleaners and customers.']); ?>
     <div style="display:flex; gap:10px;">
-        <a href="?tab=helpdesk&status=active&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'active' ? 'active' : ''; ?>">Active</a>
-        <a href="?tab=helpdesk&status=resolved&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'resolved' ? 'active' : ''; ?>">Resolved</a>
-        <a href="?tab=helpdesk&status=spam&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'spam' ? 'active' : ''; ?>" style="<?php echo $status_filter == 'spam' ? 'background:#991b1b; border-color:#991b1b;' : ''; ?>">Spam</a>
+        <a href="?tab=helpdesk&status=active&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'active' ? 'active' : ''; ?>">Active (<?php echo (int) $gb_hd_counts['active']; ?>)</a>
+        <a href="?tab=helpdesk&status=resolved&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'resolved' ? 'active' : ''; ?>">Resolved (<?php echo (int) $gb_hd_counts['resolved']; ?>)</a>
+        <a href="?tab=helpdesk&status=spam&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'spam' ? 'active' : ''; ?>" style="<?php echo $status_filter == 'spam' ? 'background:#991b1b; border-color:#991b1b;' : ''; ?>">Spam (<?php echo (int) $gb_hd_counts['spam']; ?>)</a>
     </div>
 </div>
 
@@ -176,8 +177,9 @@ if (isset($_POST['gb_resolve_ticket'])) {
             } else {
                 // Spam never shows in the working views.
                 $args['meta_query'][] = [
-                    'key' => '_gb_spam',
-                    'compare' => 'NOT EXISTS'
+                    'relation' => 'OR',
+                    ['key' => '_gb_spam', 'compare' => 'NOT EXISTS'],
+                    ['key' => '_gb_spam', 'value' => '1', 'compare' => '!='],
                 ];
 
                 // Filter by Resolved Status
@@ -188,9 +190,9 @@ if (isset($_POST['gb_resolve_ticket'])) {
                     ];
                 } else {
                     $args['meta_query'][] = [
-                        'key' => '_gb_helpdesk_status',
-                        'value' => 'resolved',
-                        'compare' => 'NOT EXISTS'
+                        'relation' => 'OR',
+                        ['key' => '_gb_helpdesk_status', 'compare' => 'NOT EXISTS'],
+                        ['key' => '_gb_helpdesk_status', 'value' => 'resolved', 'compare' => '!='],
                     ];
                 }
             }
