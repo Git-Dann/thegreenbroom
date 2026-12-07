@@ -55,6 +55,27 @@ function gb_os_header_close() {
  * Each item: who, what (plain English), url, button, and optionally
  * 'seen' => cleaner id for a "Looks fine" button.
  */
+/** Classify a ticket consistently in Helpdesk and the Needs you panel. */
+function gb_helpdesk_ticket_bucket( $id ) {
+    if ( get_post_meta( $id, '_gb_spam', true ) === '1' ) {
+        return 'spam';
+    }
+    return get_post_meta( $id, '_gb_helpdesk_status', true ) === 'resolved' ? 'resolved' : 'active';
+}
+
+function gb_helpdesk_ticket_counts() {
+    $counts = array( 'active' => 0, 'resolved' => 0, 'spam' => 0 );
+    $ids = get_posts( array(
+        'post_type' => 'gb_message', 'post_status' => 'publish',
+        'posts_per_page' => -1, 'fields' => 'ids',
+        'meta_key' => '_gb_is_helpdesk', 'meta_value' => '1',
+    ) );
+    foreach ( $ids as $id ) {
+        $counts[ gb_helpdesk_ticket_bucket( $id ) ]++;
+    }
+    return $counts;
+}
+
 function gb_manager_todo_items() {
     $items = array();
     $now   = current_time( 'timestamp' );
@@ -113,8 +134,11 @@ function gb_manager_todo_items() {
     $tickets = 0;
     $unread  = 0;
     foreach ( get_posts( array( 'post_type' => 'gb_message', 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids' ) ) as $mid ) {
+        if ( get_post_meta( $mid, '_gb_spam', true ) === '1' ) {
+            continue;
+        }
         if ( get_post_meta( $mid, '_gb_is_helpdesk', true ) === '1' ) {
-            $tickets += sanitize_key( (string) get_post_meta( $mid, '_gb_helpdesk_status', true ) ) !== 'resolved' ? 1 : 0;
+            $tickets += gb_helpdesk_ticket_bucket( $mid ) === 'active' ? 1 : 0;
         } elseif ( trim( (string) get_post_meta( $mid, '_gb_responded_date', true ) ) === '' ) {
             $unread++;
         }
