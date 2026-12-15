@@ -638,7 +638,7 @@ gb_cleaner_preview_toolbar($gb_preview);
                                     <ol>
                                         <li>Apply at <a href="https://www.gov.uk/request-copy-criminal-record" target="_blank" rel="noopener">GOV.UK</a>. It takes about 10 minutes.</li>
                                         <li>Have ready: your addresses for the last 5 years, your National Insurance number, and your passport or driving licence.</li>
-                                        <li>There is a small fee. If a Green Broom cleaner recommended you, we refund it after your first job.</li>
+                                        <li>There is a small fee, shown on GOV.UK before you pay.</li>
                                         <li>It usually arrives within two weeks.</li>
                                     </ol>
                                 </details>

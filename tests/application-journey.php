@@ -130,8 +130,17 @@ $verified = true;
 expect(gb_dbs_refund_state(10) === 'due', 'Verified, live and worked: refund due');
 $r = gb_referral_todo_items();
 expect(count($r) === 1 && $r[0]['group'] === 'refunds' && (int) $r[0]['refund'] === 10, 'A due refund shows in Needs you');
+expect($r[0]['who'] === 'Cara Jones' && strpos($r[0]['what'], 'Recommended Zoe Wood') === 0, 'The refund is for the cleaner who recommended them, not the new cleaner');
+expect(gb_referrer_refund_state(20) === 'due', 'The recommender sees their own refund is due');
+// A second recommendation by Cara qualifies at the same time: still one refund.
+$posts[13] = ['status' => 'publish', 'title' => 'Ned Second', 'author' => 0, 'modified' => '2026-12-14 10:00:00'];
+$meta[13]['_gb_referred_by_cleaner'] = 20;
+$bookings[92] = true; $meta[92] = ['_gb_booking_cleaner_id' => 13, '_gb_booking_status' => 'confirmed', '_gb_payment_status' => 'paid', '_gb_booking_date' => '2026-12-13', '_gb_booking_time' => '09:00'];
+expect(count(gb_referral_todo_items()) === 1, 'Two qualifying recommendations by one cleaner show as one refund');
 expect(gb_mark_dbs_refunded(10) && gb_dbs_refund_state(10) === 'refunded' && in_array('dbs_refunded', $logged, true), 'Marking it refunded records it');
-expect(!gb_mark_dbs_refunded(10) && gb_referral_todo_items() === [], 'It cannot be paid twice, and leaves Needs you');
+expect(get_post_meta(20, '_gb_own_dbs_refunded') !== '' && (int) get_post_meta(20, '_gb_own_dbs_refund_for') === 10 && gb_referrer_refund_state(20) === 'refunded', 'It is recorded against the recommender');
+expect(gb_dbs_refund_state(13) === 'already', 'Once per recommender: a later recommendation does not pay again');
+expect(!gb_mark_dbs_refunded(10) && !gb_mark_dbs_refunded(13) && gb_referral_todo_items() === [], 'It cannot be paid twice, and leaves Needs you');
 
 /* ---------------- Display names ---------------- */
 expect(gb_public_name_from('Cara Jones') === 'Cara J.', 'First name and initial by default');

@@ -255,8 +255,11 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
   /* ---------------- Review fixes ---------------- */
   await nick.goto(`${B}/manager-dashboard/?tab=bookings`);
-  await nick.click('.gb-nav-needs');
-  check(await nick.locator('#gb-needs-panel.is-open').count() === 1, 'Needs you opens from any tab, not only the Dashboard');
+  await go(nick, '.gb-nav-item[href="?tab=needs"]');
+  check(/tab=needs/.test(nick.url()) && await nick.locator('.gb-needs-page').count() === 1 && await nick.locator('#gb-needs-panel.is-open').count() === 0, 'Needs you from the sidebar opens its own page, not the slide-out');
+  await nick.goto(`${B}/manager-dashboard/?tab=overview`);
+  await nick.click('.gb-os-header [data-needs-open]');
+  check(await nick.locator('#gb-needs-panel.is-open').count() === 1, 'On the Dashboard, the Needs you button still opens the slide-out');
 
   /* ---------------- Phones: nothing scrolls sideways ---------------- */
   const pages = [

@@ -2,9 +2,11 @@
 /**
  * Recommend a cleaner, and the DBS refund that comes with it.
  *
- * Nick's idea: the DBS is the biggest hurdle for a new cleaner, so a cleaner
- * who was recommended by one of ours gets their DBS fee refunded once they
- * are verified and have started work. This file:
+ * Nick's idea: a cleaner who recommends someone gets THEIR OWN DBS fee
+ * refunded once the person they recommended is verified and has started
+ * work (Nick, December 2026: "the DBS refund to the original cleaner, not
+ * the referred one"). Once per recommending cleaner: it is their one DBS
+ * fee that is paid back. This file:
  *
  *   - gives every live cleaner a personal link to share
  *     (/register/?type=cleaner&ref=CODE);
@@ -170,12 +172,24 @@ function gb_cleaner_first_paid_job( $cleaner_id ) {
     return $first;
 }
 
+/** True once a recommended cleaner is live, fully verified and has done a paid job. */
+function gb_referral_qualified( $cleaner_id ) {
+    $cleaner_id = (int) $cleaner_id;
+    $verified   = get_post_status( $cleaner_id ) === 'publish'
+        && ( ! function_exists( 'gb_cleaner_is_fully_verified' ) || gb_cleaner_is_fully_verified( $cleaner_id ) );
+    return $verified && gb_cleaner_first_paid_job( $cleaner_id ) > 0;
+}
+
 /**
- * Where a recommended cleaner's DBS refund is up to:
- *   ''          not recommended, so no refund
- *   'waiting'   recommended, not yet verified or not yet worked
- *   'due'       verified, live and their first paid job done: pay it
- *   'refunded'  the team has recorded paying it
+ * The DBS refund that recommending this cleaner earns the person who
+ * recommended them. Asked of the RECOMMENDED cleaner; the money goes to
+ * the recommender.
+ *   ''          not recommended by anyone
+ *   'waiting'   not yet verified, live and worked
+ *   'due'       pay the recommender's DBS fee now
+ *   'refunded'  paid, for this recommendation
+ *   'already'   the recommender's DBS fee was already paid back for an
+ *               earlier recommendation (once per recommender)
  */
 function gb_dbs_refund_state( $cleaner_id ) {
     $cleaner_id = (int) $cleaner_id;
@@ -185,26 +199,52 @@ function gb_dbs_refund_state( $cleaner_id ) {
     if ( (string) get_post_meta( $cleaner_id, '_gb_dbs_refunded', true ) !== '' ) {
         return 'refunded';
     }
-    $verified = get_post_status( $cleaner_id ) === 'publish'
-        && ( ! function_exists( 'gb_cleaner_is_fully_verified' ) || gb_cleaner_is_fully_verified( $cleaner_id ) );
-    return $verified && gb_cleaner_first_paid_job( $cleaner_id ) ? 'due' : 'waiting';
+    $referrer = (int) get_post_meta( $cleaner_id, '_gb_referred_by_cleaner', true );
+    if ( $referrer && (string) get_post_meta( $referrer, '_gb_own_dbs_refunded', true ) !== '' ) {
+        return 'already';
+    }
+    return gb_referral_qualified( $cleaner_id ) ? 'due' : 'waiting';
 }
 
-/** The team has paid the refund. */
+/** The recommender's own DBS refund, asked of the recommender: '', 'due' or 'refunded'. */
+function gb_referrer_refund_state( $referrer_id ) {
+    $referrer_id = (int) $referrer_id;
+    if ( (string) get_post_meta( $referrer_id, '_gb_own_dbs_refunded', true ) !== '' ) {
+        return 'refunded';
+    }
+    foreach ( gb_referrals_made_by( $referrer_id, true ) as $id ) {
+        if ( gb_dbs_refund_state( $id ) === 'due' ) {
+            return 'due';
+        }
+    }
+    return '';
+}
+
+/**
+ * The team has paid the refund this recommendation earned. Recorded on the
+ * recommended cleaner (which recommendation it was for) and, for a link
+ * referral, on the recommender (so it is paid once).
+ */
 function gb_mark_dbs_refunded( $cleaner_id ) {
     $cleaner_id = (int) $cleaner_id;
     if ( gb_dbs_refund_state( $cleaner_id ) !== 'due' ) {
         return false;
     }
-    update_post_meta( $cleaner_id, '_gb_dbs_refunded', current_time( 'mysql' ) );
+    $now = current_time( 'mysql' );
+    update_post_meta( $cleaner_id, '_gb_dbs_refunded', $now );
     update_post_meta( $cleaner_id, '_gb_dbs_refunded_by', get_current_user_id() );
+    $referrer = (int) get_post_meta( $cleaner_id, '_gb_referred_by_cleaner', true );
+    if ( $referrer ) {
+        update_post_meta( $referrer, '_gb_own_dbs_refunded', $now );
+        update_post_meta( $referrer, '_gb_own_dbs_refund_for', $cleaner_id );
+    }
     if ( function_exists( 'gb_vetting_log' ) ) {
-        gb_vetting_log( $cleaner_id, 'dbs_refunded' );
+        gb_vetting_log( $referrer ? $referrer : $cleaner_id, 'dbs_refunded', array( 'for_recommending' => get_the_title( $cleaner_id ) ) );
     }
     return true;
 }
 
-/** Needs you: every recommended cleaner whose refund is now due. */
+/** Needs you: every recommender whose DBS refund is now due. */
 function gb_referral_todo_items() {
     $items = array();
     $ids   = get_posts( array(
@@ -218,18 +258,27 @@ function gb_referral_todo_items() {
             array( 'key' => '_gb_referred_by_text', 'compare' => 'EXISTS' ),
         ),
     ) );
+    $seen = array();
     foreach ( $ids as $id ) {
         if ( gb_dbs_refund_state( $id ) !== 'due' ) {
             continue;
         }
-        $items[] = array(
-            'who'      => get_the_title( $id ),
+        $referrer = (int) get_post_meta( $id, '_gb_referred_by_cleaner', true );
+        // One refund per recommender, however many of their recommendations qualify.
+        if ( $referrer && isset( $seen[ $referrer ] ) ) {
+            continue;
+        }
+        $seen[ $referrer ] = true;
+        $first    = date_i18n( 'j F', gb_cleaner_first_paid_job( $id ) );
+        $items[]  = array(
+            // The refund is the recommender's, so they are who the item is about.
+            'who'      => $referrer ? get_the_title( $referrer ) : '"' . gb_referral_source_label( $id ) . '"',
             // A typed name has not been checked by anyone, so say so: a link
             // proves the recommendation, a name needs a quick word first.
-            'what'     => ( gb_referral_is_typed( $id )
-                    ? 'Says they were recommended by "' . gb_referral_source_label( $id ) . '" (typed, not from a link). Verified and first job done on ' . date_i18n( 'j F', gb_cleaner_first_paid_job( $id ) ) . '. Check with that cleaner, then refund their DBS fee.'
-                    : 'Recommended by ' . gb_referral_source_label( $id ) . ', verified and first job done on ' . date_i18n( 'j F', gb_cleaner_first_paid_job( $id ) ) . '. Refund their DBS fee.' ),
-            'url'      => function_exists( 'gb_vetting_manager_url' ) ? gb_vetting_manager_url( $id, 'billing' ) : home_url( '/manager-dashboard/?tab=cleaners&action=edit&id=' . $id ),
+            'what'     => $referrer
+                ? 'Recommended ' . get_the_title( $id ) . ', who is verified and did their first job on ' . $first . '. Refund ' . ( function_exists( 'gb_vetting_first_name' ) ? gb_vetting_first_name( $referrer ) : get_the_title( $referrer ) ) . '\'s DBS fee.'
+                : get_the_title( $id ) . ' typed this name as who recommended them (not from a link), and is verified with their first job done on ' . $first . '. Find that cleaner, then refund their DBS fee.',
+            'url'      => function_exists( 'gb_vetting_manager_url' ) ? gb_vetting_manager_url( $referrer ? $referrer : $id, 'billing' ) : home_url( '/manager-dashboard/?tab=cleaners&action=edit&id=' . ( $referrer ? $referrer : $id ) ),
             'button'   => 'Open',
             'group'    => 'refunds',
             'refund'   => $id,
@@ -261,6 +310,10 @@ function gb_referral_on_live( $new_status, $old_status, $post ) {
         'Hi ' . ( function_exists( 'gb_vetting_first_name' ) ? gb_vetting_first_name( $referrer ) : '' ) . ',',
         '',
         $new_first . ', who you recommended, has been verified and is now live on The Green Broom. Thank you for helping us grow a team of cleaners customers can trust.',
+        '',
+        (string) get_post_meta( $referrer, '_gb_own_dbs_refunded', true ) === ''
+            ? 'As a thank you, once ' . $new_first . ' has done their first job we will refund the cost of your DBS certificate. We will be in touch to arrange it.'
+            : 'You have already had your DBS refunded for an earlier recommendation, so this one is a big thank you from us.',
         '',
         'Know anyone else? Share your link:',
         gb_referral_link( $referrer ),
