@@ -726,29 +726,54 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             </div>
             <?php if ($pid && function_exists('gb_dbs_refund_state')): ?>
                 <?php
+                /*
+                 * Two sides of a recommendation (inc/referrals.php): who
+                 * recommended this cleaner, and this cleaner's own DBS refund,
+                 * which they earn when someone they recommended is verified
+                 * and has done a first job.
+                 */
                 $gb_refund     = gb_dbs_refund_state($pid);
                 $gb_ref_by     = gb_referral_source_label($pid);
                 $gb_ref_made   = count(gb_referrals_made_by($pid));
                 $gb_ref_live   = count(gb_referrals_made_by($pid, true));
+                $gb_own_state  = function_exists('gb_referrer_refund_state') ? gb_referrer_refund_state($pid) : '';
+                $gb_own_for    = 0;
+                if ($gb_own_state === 'due') {
+                    foreach (gb_referrals_made_by($pid, true) as $gb_rid) { if (gb_dbs_refund_state($gb_rid) === 'due') { $gb_own_for = (int) $gb_rid; break; } }
+                } elseif ($gb_own_state === 'refunded') {
+                    $gb_own_for = (int) get_post_meta($pid, '_gb_own_dbs_refund_for', true);
+                }
                 ?>
                 <div class="gb-os-card">
                     <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-groups"></span> Recommendations</div></div></div>
                     <div class="gb-os-body" style="font-size:13px;">
                         <?php if ($gb_ref_by !== ''): ?>
-                            <div style="margin-bottom:10px;">Recommended by <strong><?php echo esc_html($gb_ref_by); ?></strong>.<?php if (gb_referral_is_typed($pid)): ?> <span style="color:#64748b;">They typed this name, so check with that cleaner before refunding.</span><?php endif; ?></div>
+                            <div style="margin-bottom:8px;">Recommended by <strong><?php echo esc_html($gb_ref_by); ?></strong>.<?php if (gb_referral_is_typed($pid)): ?> <span style="color:#64748b;">They typed this name rather than using a link, so check who it is.</span><?php endif; ?></div>
                             <?php if ($gb_refund === 'refunded'): ?>
-                                <div style="font-weight:700; color:#166534;">&#10003; DBS refund paid <?php echo esc_html(gb_os_date((string) get_post_meta($pid, '_gb_dbs_refunded', true))); ?></div>
+                                <div style="font-weight:700; color:#166534;">&#10003; <?php echo esc_html($gb_ref_by); ?>'s DBS refund paid <?php echo esc_html(gb_os_date((string) get_post_meta($pid, '_gb_dbs_refunded', true))); ?>.</div>
                             <?php elseif ($gb_refund === 'due'): ?>
-                                <div style="font-weight:700; color:#92400e; margin-bottom:10px;">DBS refund due: verified and first job done.</div>
-                                <button type="submit" form="gb-refund-form" class="gb-btn-small-os" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
+                                <div style="font-weight:700; color:#92400e; margin-bottom:10px;">Refund <?php echo esc_html($gb_ref_by); ?>'s DBS fee: this cleaner is verified and has done their first job.</div>
+                                <button type="submit" form="gb-refund-form" class="gb-btn-small-os" onclick="return confirm(<?php echo esc_attr(wp_json_encode('Mark ' . $gb_ref_by . "'s DBS refund as paid?")); ?>);">Mark refunded</button>
+                            <?php elseif ($gb_refund === 'already'): ?>
+                                <div style="color:#64748b;"><?php echo esc_html($gb_ref_by); ?> has already had their DBS refunded for an earlier recommendation.</div>
                             <?php else: ?>
-                                <div style="color:#64748b;">Their DBS fee is refunded once they are verified and have done their first job. We will add it to Needs you when it is due.</div>
+                                <div style="color:#64748b;">When this cleaner is verified and has done their first job, <?php echo esc_html($gb_ref_by); ?> gets their DBS fee refunded. It will appear in Needs you.</div>
                             <?php endif; ?>
                         <?php else: ?>
-                            <div style="color:#64748b; margin-bottom:<?php echo get_post_status($pid) === 'publish' ? '10px' : '0'; ?>;">Not recommended by anyone.</div>
+                            <div style="color:#64748b;">Not recommended by anyone.</div>
                         <?php endif; ?>
                         <?php if (get_post_status($pid) === 'publish'): ?>
                             <div style="margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9;">
+                                <div style="margin-bottom:10px;"><strong>Their own DBS refund:</strong>
+                                    <?php if ($gb_own_state === 'refunded'): ?>
+                                        <span style="color:#166534;">&#10003; paid <?php echo esc_html(gb_os_date((string) get_post_meta($pid, '_gb_own_dbs_refunded', true))); ?><?php echo $gb_own_for ? esc_html(', for recommending ' . get_the_title($gb_own_for)) : ''; ?>.</span>
+                                    <?php elseif ($gb_own_state === 'due'): ?>
+                                        <span style="color:#92400e;">due, for recommending <?php echo esc_html(get_the_title($gb_own_for)); ?>.</span>
+                                        <button type="submit" form="gb-refund-own-form" class="gb-btn-small-os" style="margin-top:8px;" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
+                                    <?php else: ?>
+                                        <span style="color:#64748b;">not yet. It is due when someone they recommended is verified and has done their first job.</span>
+                                    <?php endif; ?>
+                                </div>
                                 <label class="gb-os-label" for="gb-ref-link">Their link to recommend others</label>
                                 <input id="gb-ref-link" class="gb-os-input" type="text" readonly value="<?php echo esc_attr(gb_referral_link($pid)); ?>" onclick="this.select();">
                                 <div style="margin-top:8px; color:#64748b;"><?php echo esc_html(($gb_ref_made === 1 ? '1 person has signed up from it' : $gb_ref_made . ' people have signed up from it') . ($gb_ref_made ? ', ' . $gb_ref_live . ' now live.' : '.')); ?></div>
@@ -776,6 +801,14 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce', true, true); ?>
     </form>
 <?php endforeach; ?>
+<?php if (!empty($gb_own_for) && isset($gb_own_state) && $gb_own_state === 'due'): ?>
+    <?php // This cleaner's own refund is recorded against the recommendation that earned it. ?>
+    <form method="post" id="gb-refund-own-form" hidden>
+        <input type="hidden" name="post_id" value="<?php echo (int) $gb_own_for; ?>">
+        <input type="hidden" name="gb_save_action" value="dbs_refunded">
+        <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce', true, true); ?>
+    </form>
+<?php endif; ?>
 
 <script>
 (function () {

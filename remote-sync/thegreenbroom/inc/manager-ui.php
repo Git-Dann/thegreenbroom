@@ -144,6 +144,7 @@ function gb_os_tab_label( $tab ) {
     $labels = array(
         'overview'     => 'Dashboard',
         'dashboard'    => 'Dashboard',
+        'needs'        => 'Needs you',
         'analytics'    => 'Analytics',
         'bookings'     => 'Bookings',
         'cleaners'     => 'Cleaners',
@@ -354,7 +355,7 @@ function gb_todo_short_text( array $gb_t ) {
  * for the rest (I'll handle this, Snooze, Dismiss), so the buttons never wrap
  * into a wall.
  */
-function gb_render_manager_todo_list( array $gb_todo ) {
+function gb_render_manager_todo_list( array $gb_todo, $gb_full = false ) {
     $messages = ['saved'=>'Done.', 'restored'=>'Your hidden alerts are back.', 'stale'=>'This changed or was already done. Check the latest list before acting.', 'owned'=>'Another manager has taken this. Refresh to see who is handling it.', 'busy'=>'Another action is being saved. Please try again.', 'invalid'=>'That action is not available for this item.', 'forbidden'=>'You do not have permission to manage these items.'];
     $notice = sanitize_key($_GET['needs_notice'] ?? '');
     $gb_has_hidden = get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true) || get_user_meta(get_current_user_id(), '_gb_needs_snoozed', true);
@@ -477,8 +478,9 @@ function gb_render_manager_todo_list( array $gb_todo ) {
                     return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2);
                 });
                 $gb_rows  = array_values($gb_rows);
-                $gb_shown = array_slice($gb_rows, 0, 3);
-                $gb_more  = array_slice($gb_rows, 3);
+                // The panel shows three per section; the Needs you page shows everything.
+                $gb_shown = $gb_full ? $gb_rows : array_slice($gb_rows, 0, 3);
+                $gb_more  = $gb_full ? array() : array_slice($gb_rows, 3);
                 foreach ($gb_shown as $gb_t) { $gb_row($gb_t); }
                 ?>
                 <?php if ($gb_more && $gb_gk === 'stuck'): ?>

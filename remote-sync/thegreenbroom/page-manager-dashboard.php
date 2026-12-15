@@ -218,7 +218,9 @@ if (isset($_POST['gb_save_action'])) {
         case 'needs_release':
         case 'needs_photo':
             $result = gb_needs_act(substr($save_action, 6), sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? '')));
-            $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?needs_notice=' . rawurlencode($result['status']) . '#needs-you');
+            // Back to wherever it was done: the Needs you page, or the Dashboard panel.
+            $gb_from_page = strpos((string) wp_get_referer(), 'tab=needs') !== false;
+            $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?' . ($gb_from_page ? 'tab=needs&' : '') . 'needs_notice=' . rawurlencode($result['status']) . ($gb_from_page ? '' : '#needs-you'));
             wp_safe_redirect($target);
             exit;
         case 'dbs_refunded':
@@ -233,7 +235,7 @@ if (isset($_POST['gb_save_action'])) {
                 $gb_back = home_url('/manager-dashboard/?tab=overview');
             }
             $gb_back = remove_query_arg('needs_notice', strtok($gb_back, '#'));
-            wp_safe_redirect(add_query_arg('needs_notice', $gb_ok ? 'saved' : 'stale', $gb_back) . (strpos($gb_back, 'action=edit') !== false ? '#billing' : '#needs-you'));
+            wp_safe_redirect(add_query_arg('needs_notice', $gb_ok ? 'saved' : 'stale', $gb_back) . (strpos($gb_back, 'action=edit') !== false ? '#billing' : (strpos($gb_back, 'tab=needs') !== false ? '' : '#needs-you')));
             exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
@@ -1201,6 +1203,14 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 12px; }
         .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #64748b; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .gb-todo-text strong { color: #0f172a; font-weight: 700; }
+        /* The Needs you page has room for the whole sentence; the panel keeps it to two lines. */
+        .gb-needs-page .gb-todo-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
+        .gb-needs-page .gb-os-body { padding: 8px 0; }
+        @media (max-width: 640px) {
+            .gb-needs-page .gb-todo-row { flex-wrap: wrap; padding: 12px 16px; }
+            .gb-needs-page .gb-todo-text { flex-basis: 100%; }
+            .gb-needs-page .gb-todo-actions { margin-left: auto; }
+        }
         .gb-todo-sep { margin: 0 5px; color: #cbd5e1; }
         .gb-todo-handling { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10.5px; font-weight: 700; white-space: nowrap; vertical-align: 1px; }
         .gb-todo-ok .gb-todo-text strong { color: #166534; }
@@ -1389,11 +1399,20 @@ $gb_todo_n = count($gb_todo);
         </button>
         <img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-main-logo.png" alt="Green Broom">
         <span class="gb-mobile-title"><?php echo esc_html(function_exists('gb_os_tab_label') ? gb_os_tab_label(($tab === 'support' && isset($_GET['from']) && $_GET['from'] === 'helpdesk') ? 'helpdesk' : $tab) : str_replace('-', ' ', $tab)); ?></span>
-        <?php // Needs you from any tab on a phone, not only the Dashboard. ?>
-        <button type="button" class="gb-mobile-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false" aria-label="<?php echo esc_attr('Needs you' . ($gb_todo_n ? ', ' . $gb_todo_n . ' waiting' : '')); ?>">
+        <?php
+        // Needs you from a phone: the slide-out panel on the Dashboard, the
+        // Needs you page from anywhere else.
+        $gb_on_dash = in_array($tab, ['overview', 'dashboard'], true);
+        $gb_bell_label = 'Needs you' . ($gb_todo_n ? ', ' . $gb_todo_n . ' waiting' : '');
+        ?>
+        <?php if ($gb_on_dash): ?>
+            <button type="button" class="gb-mobile-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false" aria-label="<?php echo esc_attr($gb_bell_label); ?>">
+        <?php else: ?>
+            <a href="?tab=needs" class="gb-mobile-needs" aria-label="<?php echo esc_attr($gb_bell_label); ?>"<?php echo $tab === 'needs' ? ' aria-current="page"' : ''; ?>>
+        <?php endif; ?>
             <span class="dashicons dashicons-bell" aria-hidden="true"></span>
             <?php if ($gb_todo_n): ?><span class="gb-nav-count" aria-hidden="true"><?php echo (int) $gb_todo_n; ?></span><?php endif; ?>
-        </button>
+        <?php echo $gb_on_dash ? '</button>' : '</a>'; ?>
     </header>
     <div class="gb-sidebar-backdrop" id="gb-sidebar-backdrop" hidden></div>
 
@@ -1420,11 +1439,11 @@ $gb_todo_n = count($gb_todo);
         
         <div class="gb-nav-scroll">
         <a href="?tab=overview" class="gb-nav-item <?php echo $tab=='overview'||$tab=='dashboard'?'active':''; ?>"><span class="dashicons dashicons-dashboard"></span> Dashboard</a>
-        <?php // The same Needs you panel, from any tab. ?>
-        <button type="button" class="gb-nav-item gb-nav-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false">
+        <?php // The Needs you page: everything waiting, as a full page like the other tabs. ?>
+        <a href="?tab=needs" class="gb-nav-item <?php echo $tab=='needs'?'active':''; ?>">
             <span class="dashicons dashicons-bell"></span> Needs you
             <?php if ($gb_todo_n): ?><span class="gb-nav-count"><?php echo (int) $gb_todo_n; ?><span class="screen-reader-text" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"> waiting</span></span><?php endif; ?>
-        </button>
+        </a>
         <a href="?tab=analytics" class="gb-nav-item <?php echo $tab=='analytics'?'active':''; ?>"><span class="dashicons dashicons-chart-bar"></span> Analytics</a>
         <a href="?tab=bookings" class="gb-nav-item <?php echo $tab=='bookings'?'active':''; ?>"><span class="dashicons dashicons-calendar-alt"></span> Bookings</a>
         <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Cleaners</a>

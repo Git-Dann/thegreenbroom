@@ -384,19 +384,26 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         <?php if ($is_live && function_exists('gb_referral_link') && ($gb_ref_link = gb_referral_link($cleaner_id)) !== ''): ?>
             <?php
             /*
-             * Recommend a cleaner (inc/referrals.php). A friend who joins from
-             * this link gets their DBS fee refunded once they are verified and
-             * have done their first job.
+             * Recommend a cleaner (inc/referrals.php). When a friend who joins
+             * from this link is verified and has done their first job, this
+             * cleaner gets their own DBS fee refunded (once).
+             */
+            $gb_own_refund = function_exists('gb_referrer_refund_state') ? gb_referrer_refund_state($cleaner_id) : '';
+            /*
              */
             $gb_ref_count = count(gb_referrals_made_by($cleaner_id, true)); // Live cleaners only: "joined" means working with us.
-            $gb_ref_share = 'I clean with The Green Broom and thought you would like it. Join with my link and they will refund your DBS check once you are set up: ' . $gb_ref_link;
+            $gb_ref_share = 'I clean with The Green Broom and thought you would like it. Join with my link: ' . $gb_ref_link;
             ?>
             <div class="gb-card mb-20" id="gb-recommend">
                 <div class="gb-card-head">
                     <h2 class="gb-card-title">Know a great cleaner?</h2>
                     <?php if ($gb_ref_count): ?><span class="gb-badge gb-badge-success"><?php echo (int) $gb_ref_count; ?> joined</span><?php endif; ?>
                 </div>
-                <p class="gb-hint" style="margin-top:0;">Share your link. If they join, get verified and do their first job, we refund the cost of their DBS certificate.</p>
+                <p class="gb-hint" style="margin-top:0;"><?php echo $gb_own_refund === 'refunded'
+                    ? 'Thank you for recommending cleaners. Your DBS fee has been refunded. Keep sharing your link.'
+                    : ($gb_own_refund === 'due'
+                        ? 'Someone you recommended is verified and has done their first job, so your DBS refund is on its way. Thank you.'
+                        : 'Share your link. When someone joins, gets verified and does their first job, we refund the cost of your DBS certificate.'); ?></p>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                     <input class="gb-input" id="gb-ref-link" type="text" readonly value="<?php echo esc_attr($gb_ref_link); ?>" style="flex:1 1 260px; min-width:0;" aria-label="Your recommendation link">
                     <button type="button" class="gb-btn gb-btn-secondary" data-copy="#gb-ref-link">Copy link</button>

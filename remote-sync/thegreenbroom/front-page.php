@@ -126,6 +126,8 @@ $cta_link_1    = $gb_cta_val('_gb_cta_link_1');
  */
 $cta_btn_2     = trim((string) get_post_meta(get_the_ID(), '_gb_cta_btn_2', true));
 $cta_link_2    = trim((string) get_post_meta(get_the_ID(), '_gb_cta_link_2', true));
+// A link that says where it goes (accessibility: "Learn More" says nothing on its own).
+if (strcasecmp($cta_btn_2, 'Learn More') === 0) { $cta_btn_2 = 'How it works'; }
 
 // Prefer WordPress-generated image sizes so a phone never downloads an original.
 $gb_image_source = static function( $url, $size, $fallback_width, $fallback_height ) {

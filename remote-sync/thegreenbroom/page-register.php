@@ -197,12 +197,12 @@ get_header();
             ?>
             <?php if ($gb_ref_from): ?>
                 <input type="hidden" name="gb_ref" value="<?php echo esc_attr($gb_ref_code); ?>">
-                <p id="gb-referral-note" style="margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><strong><?php echo esc_html(function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($gb_ref_from) : get_the_title($gb_ref_from)); ?> recommended you.</strong> Once you are verified and have done your first job, we will refund the cost of your DBS certificate.</p>
+                <p id="gb-referral-note" style="margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><strong><?php echo esc_html(function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($gb_ref_from) : get_the_title($gb_ref_from)); ?> recommended you.</strong> Welcome! We will let them know when you join.</p>
             <?php else: ?>
                 <div class="gb-form-group" id="gb-referred-by-group" hidden>
                     <label class="gb-label" for="register-referred-by">Recommended by a Green Broom cleaner? (optional)</label>
                     <input id="register-referred-by" type="text" name="referred_by" class="gb-input" maxlength="80" placeholder="Their name" value="<?php echo esc_attr(isset($_POST['referred_by']) ? sanitize_text_field(wp_unslash($_POST['referred_by'])) : ''); ?>">
-                    <p style="margin:8px 0 0; font-size:12px; color:#64748b;">Recommended cleaners get their DBS fee refunded once they are verified and have done their first job.</p>
+                    <p style="margin:8px 0 0; font-size:12px; color:#64748b;">Tell us who, so we can thank them.</p>
                 </div>
             <?php endif; ?>
             <div class="gb-form-group" id="gb-register-password-group">

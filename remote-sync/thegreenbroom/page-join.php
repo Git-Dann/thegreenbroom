@@ -86,7 +86,7 @@ $cta_link  = get_post_meta(get_the_ID(), '_gb_join_cta_link', true)  ?: '/regist
     #gb-join-page .gb-stats-bar { background: #1b5e20; padding: 60px 0; text-align: center; color: white; }
     #gb-join-page .gb-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; max-width: 900px; margin: 0 auto; }
     #gb-join-page .gb-stat-num { font-size: 3rem; font-weight: 800; color: white; display: block; margin-bottom: 8px; }
-    #gb-join-page .gb-stat-label { font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; font-size: 0.9rem; }
+    #gb-join-page .gb-stat-label { font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #e8f5e9; font-size: 0.9rem; } /* readable on the dark green (was 2.8:1) */
 
     /* STEPS */
     #gb-join-page .gb-steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 45px; }
