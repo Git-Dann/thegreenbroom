@@ -219,8 +219,11 @@ if (isset($_POST['gb_save_action'])) {
         case 'needs_photo':
             $result = gb_needs_act(substr($save_action, 6), sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? '')));
             // Back to wherever it was done: the Needs you page, or the Dashboard panel.
-            $gb_from_page = strpos((string) wp_get_referer(), 'tab=needs') !== false;
-            $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?' . ($gb_from_page ? 'tab=needs&' : '') . 'needs_notice=' . rawurlencode($result['status']) . ($gb_from_page ? '' : '#needs-you'));
+            $gb_ref       = (string) wp_get_referer();
+            $gb_from_page = strpos($gb_ref, 'tab=needs') !== false;
+            $gb_ref_group = '';
+            if ($gb_from_page) { parse_str((string) parse_url($gb_ref, PHP_URL_QUERY), $gb_ref_q); $gb_ref_group = sanitize_key($gb_ref_q['group'] ?? ''); }
+            $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?' . ($gb_from_page ? 'tab=needs&' . ($gb_ref_group !== '' ? 'group=' . $gb_ref_group . '&' : '') : '') . 'needs_notice=' . rawurlencode($result['status']) . ($gb_from_page ? '' : '#needs-you'));
             wp_safe_redirect($target);
             exit;
         case 'dbs_refunded':
@@ -1203,6 +1206,19 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 12px; }
         .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #64748b; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .gb-todo-text strong { color: #0f172a; font-weight: 700; }
+        /* The Needs you page (template-parts/dashboard/tab-needs.php): one standard table per section. */
+        .gb-needs-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; font-size: 13px; color: #64748b; }
+        .gb-needs-tabs { margin-bottom: 20px; flex-wrap: wrap; overflow: visible !important; }
+        .gb-needs-tabs .btn-os { white-space: nowrap; }
+        .gb-needs-section { margin-bottom: 20px; }
+        .gb-needs-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #64748b; }
+        .gb-needs-section-head .gb-os-title { display: flex; align-items: center; gap: 8px; }
+        .gb-needs-section-head .dashicons { color: #2e7d32; }
+        .gb-inline-form { display: inline-flex; margin: 0; }
+        .gb-needs-table td { vertical-align: middle; }
+        .gb-needs-table tr.gb-needs-warn td.gb-cell-main strong { color: #92400e; }
+        .gb-needs-table tr.gb-needs-ok td.gb-cell-main strong { color: #166534; }
+        .gb-needs-notice .gb-os-body { color: #166534; font-weight: 600; }
         /* The Needs you page has room for the whole sentence; the panel keeps it to two lines. */
         .gb-needs-page .gb-todo-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
         .gb-needs-page .gb-os-body { padding: 8px 0; }
@@ -1868,6 +1884,8 @@ $gb_todo_n = count($gb_todo);
                 text-decoration: none; font-size: 11px; line-height: 1;
             }
             .gb-row-btn:hover { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+            .gb-row-btn-primary { background: #2e7d32; border-color: #2e7d32; color: #fff !important; }
+            .gb-row-btn-primary:hover { background: #256428; border-color: #256428; color: #fff !important; }
             .gb-row-btn-danger { border-color: #fecaca; color: #ef4444; }
             .gb-row-btn-danger:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
 

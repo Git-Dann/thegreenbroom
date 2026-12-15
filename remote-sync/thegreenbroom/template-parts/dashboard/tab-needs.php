@@ -1,8 +1,8 @@
 <?php
 /**
  * Needs you, as a page (sidebar item, and the phone bell away from the
- * Dashboard). The same list as the Dashboard's slide-out panel
- * (inc/manager-ui.php), with every item shown rather than three per section.
+ * Dashboard). The same items as the Dashboard's slide-out panel
+ * (inc/manager-ui.php), as standard tables with every action on the row.
  */
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -15,8 +15,6 @@ gb_os_header_open( 'Needs you', array(
 ) );
 ?>
 </div>
-<div class="gb-os-card gb-needs-page">
-    <div class="gb-os-body">
-        <?php if ( function_exists( 'gb_render_manager_todo_list' ) ) { gb_render_manager_todo_list( $gb_todo, true ); } ?>
-    </div>
+<div class="gb-needs-page">
+    <?php if ( function_exists( 'gb_render_manager_todo_tables' ) ) { gb_render_manager_todo_tables( $gb_todo ); } ?>
 </div>

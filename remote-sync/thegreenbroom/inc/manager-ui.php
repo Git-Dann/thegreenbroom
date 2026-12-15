@@ -494,6 +494,13 @@ function gb_render_manager_todo_list( array $gb_todo, $gb_full = false ) {
                 <?php endif; ?>
             </section>
         <?php endforeach; ?>
+        <?php gb_render_needs_history(); ?>
+    <?php
+}
+
+/** The team's last 100 Needs you actions, folded away. Used by the panel and the page. */
+function gb_render_needs_history() {
+    ?>
         <?php $history = array_reverse((array) get_option('gb_needs_history', [])); ?>
         <?php if ($history): ?>
             <details class="gb-todo-history">
@@ -510,5 +517,133 @@ function gb_render_manager_todo_list( array $gb_todo, $gb_full = false ) {
                 </ol>
             </details>
         <?php endif; ?>
+    <?php
+}
+
+/**
+ * Needs you, as a page: one standard Manager OS table per section (the same
+ * gb-table-os design as every other list), with every action on the row
+ * rather than behind a menu, because the page has the room. The slide-out
+ * panel on the Dashboard keeps the compact list (gb_render_manager_todo_list).
+ */
+function gb_render_manager_todo_tables( array $gb_todo ) {
+    $messages = ['saved'=>'Done.', 'restored'=>'Your hidden alerts are back.', 'stale'=>'This changed or was already done. Check the latest list before acting.', 'owned'=>'Another manager has taken this. Refresh to see who is handling it.', 'busy'=>'Another action is being saved. Please try again.', 'invalid'=>'That action is not available for this item.', 'forbidden'=>'You do not have permission to manage these items.'];
+    $notice   = sanitize_key($_GET['needs_notice'] ?? '');
+    $gb_has_hidden = get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true) || get_user_meta(get_current_user_id(), '_gb_needs_snoozed', true);
+    $gb_groups = (function_exists('gb_manager_todo_groups') ? gb_manager_todo_groups() : []) + ['other' => ['label' => 'Other', 'icon' => 'dashicons-flag']];
+    $gb_by = [];
+    foreach ($gb_todo as $gb_t) { $gb_by[$gb_t['group'] ?? 'other'][] = $gb_t; }
+    $gb_form = static function ($action, $fields, $label, $class = 'gb-row-btn', $confirm = '') { ?>
+        <form method="post" class="gb-inline-form">
+            <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+            <input type="hidden" name="gb_save_action" value="<?php echo esc_attr($action); ?>">
+            <?php foreach ($fields as $k => $v): ?><input type="hidden" name="<?php echo esc_attr($k); ?>" value="<?php echo esc_attr($v); ?>"><?php endforeach; ?>
+            <button type="submit" class="<?php echo esc_attr($class); ?>"<?php echo $confirm !== '' ? ' onclick="return confirm(' . esc_attr(wp_json_encode($confirm)) . ');"' : ''; ?>><?php echo esc_html($label); ?></button>
+        </form>
+    <?php };
+    ?>
+    <?php if (isset($messages[$notice])): ?><div class="gb-os-card gb-needs-notice" role="status"><div class="gb-os-body"><?php echo esc_html($messages[$notice]); ?></div></div><?php endif; ?>
+    <div class="gb-needs-toolbar">
+        <span>Snooze and Dismiss only change your own list. "I'll handle this" shows the team who has it.</span>
+        <?php if ($gb_has_hidden): ?><?php $gb_form('needs_restore', [], 'Show hidden items', 'gb-row-btn'); ?><?php endif; ?>
+    </div>
+    <?php if (!$gb_todo): ?>
+        <div class="gb-os-card"><div class="gb-os-body" style="color:#64748b;">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div></div>
+    <?php endif; ?>
+    <?php
+    // One section at a time, chosen with tabs like Settings. The first
+    // section with anything in it opens by default.
+    $gb_present = array_values(array_filter(array_keys($gb_groups), static function ($k) use ($gb_by) { return !empty($gb_by[$k]); }));
+    $gb_want    = sanitize_key($_GET['group'] ?? '');
+    $gb_current = in_array($gb_want, $gb_present, true) ? $gb_want : ($gb_present[0] ?? '');
+    ?>
+    <?php if ($gb_present): ?>
+        <div class="gb-filter-bar gb-settings-tabs gb-needs-tabs" role="tablist" aria-label="Needs you sections">
+            <?php foreach ($gb_present as $gb_k): ?>
+                <a href="<?php echo esc_url(add_query_arg(['tab' => 'needs', 'group' => $gb_k], home_url('/manager-dashboard/'))); ?>" role="tab" aria-selected="<?php echo $gb_k === $gb_current ? 'true' : 'false'; ?>" class="btn-os<?php echo $gb_k === $gb_current ? ' active' : ''; ?>"><?php echo esc_html($gb_groups[$gb_k]['label']); ?> <span class="gb-settings-tab-count"><?php echo count($gb_by[$gb_k]); ?></span></a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <?php foreach ($gb_groups as $gb_gk => $gb_g): ?>
+        <?php if (empty($gb_by[$gb_gk]) || $gb_gk !== $gb_current) { continue; } ?>
+        <?php
+        $gb_rows = $gb_by[$gb_gk];
+        $gb_rank = ['warn' => 0, 'ok' => 1];
+        uasort($gb_rows, static function ($a, $b) use ($gb_rank) { return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2); });
+        $gb_has_contact = (bool) array_filter($gb_rows, static function ($r) { return !empty($r['phone']) || !empty($r['email']); });
+        ?>
+        <div class="gb-os-card gb-needs-section" id="gb-needs-<?php echo esc_attr($gb_gk); ?>" style="padding:0; overflow:hidden;">
+            <?php // The tab already names the section; only the stuck list gets a link onwards. ?>
+            <?php if ($gb_gk === 'stuck'): ?>
+                <div class="gb-needs-section-head">
+                    <span>Everyone who has stopped for 3 days or more. The applications tracker shows the step each one reached.</span>
+                    <a class="gb-row-btn" href="<?php echo esc_url(home_url('/manager-dashboard/?tab=cleaners&view=applications&show=stuck')); ?>">Open the tracker</a>
+                </div>
+            <?php endif; ?>
+            <table class="gb-table-os gb-table-cards gb-needs-table">
+                <thead>
+                    <tr>
+                        <th><?php echo $gb_gk === 'messages' || $gb_gk === 'waiting' ? 'What' : 'Name'; ?></th>
+                        <th>What needs doing</th>
+                        <?php if ($gb_has_contact): ?><th>Contact</th><?php endif; ?>
+                        <th>Handling</th>
+                        <th style="text-align:right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($gb_rows as $gb_t): ?>
+                    <?php
+                    $gb_phone = !empty($gb_t['phone']) ? preg_replace('/[^0-9+]/', '', $gb_t['phone']) : '';
+                    $gb_owner_name = '';
+                    if (!empty($gb_t['owner'])) { $gb_o = get_userdata($gb_t['owner']); $gb_owner_name = $gb_o ? $gb_o->display_name : 'Former team member'; }
+                    $gb_mine     = !empty($gb_t['owner']) && (int) $gb_t['owner'] === get_current_user_id();
+                    $gb_can_claim = empty($gb_t['owner']) || $gb_mine || current_user_can('manage_options');
+                    // The name says who; for count-only items (messages, waiting list) the section does.
+                    $gb_name = $gb_t['who'] !== '' ? $gb_t['who'] : $gb_g['label'];
+                    ?>
+                    <tr class="<?php echo !empty($gb_t['tone']) ? 'gb-needs-' . esc_attr($gb_t['tone']) : ''; ?>">
+                        <td class="gb-cell-main" style="white-space:nowrap;"><strong><?php echo esc_html($gb_name); ?></strong></td>
+                        <?php
+                        // The phone number has its own column here, so not again in the sentence.
+                        $gb_what = $gb_has_contact && !empty($gb_t['phone']) ? trim(str_replace(' ' . $gb_t['phone'], '', $gb_t['what'])) : $gb_t['what'];
+                        ?>
+                        <td data-label="What needs doing"><?php echo esc_html($gb_what); ?></td>
+                        <?php if ($gb_has_contact): ?>
+                            <td data-label="Contact" style="white-space:nowrap;">
+                                <?php if ($gb_phone !== ''): ?><a href="<?php echo esc_url('tel:' . $gb_phone, ['tel']); ?>"><?php echo esc_html($gb_t['phone']); ?></a><br><?php endif; ?>
+                                <?php if (!empty($gb_t['email'])): ?><a href="<?php echo esc_url('mailto:' . $gb_t['email'], ['mailto']); ?>"><?php echo esc_html($gb_t['email']); ?></a><?php endif; ?>
+                                <?php if ($gb_phone === '' && empty($gb_t['email'])): ?><span style="color:#64748b;">&ndash;</span><?php endif; ?>
+                            </td>
+                        <?php endif; ?>
+                        <td data-label="Handling"><?php echo $gb_owner_name !== '' ? '<span class="pill-active">' . esc_html($gb_mine ? 'You' : $gb_owner_name) . '</span>' : '<span style="color:#64748b;">Nobody yet</span>'; ?></td>
+                        <td class="gb-cell-actions" style="text-align:right;">
+                            <div class="gb-row-actions">
+                                <?php if (!empty($gb_t['refund'])): ?>
+                                    <?php $gb_form('dbs_refunded', ['post_id' => (int) $gb_t['refund']], 'Mark refunded', 'gb-row-btn gb-row-btn-primary', 'Mark this DBS refund as paid?'); ?>
+                                    <a class="gb-row-btn" href="<?php echo esc_url($gb_t['url']); ?>">Open</a>
+                                <?php elseif ($gb_gk === 'waiting'): ?>
+                                    <?php $gb_form('needs_view', ['gb_needs_key' => $gb_t['key']], 'View & clear', 'gb-row-btn gb-row-btn-primary'); ?>
+                                <?php elseif ($gb_gk === 'stuck'): ?>
+                                    <?php if ($gb_phone !== ''): ?><a class="gb-row-btn gb-row-btn-primary" href="<?php echo esc_url('tel:' . $gb_phone, ['tel']); ?>">Call</a><?php endif; ?>
+                                    <?php if (!empty($gb_t['email'])): ?><a class="gb-row-btn<?php echo $gb_phone === '' ? ' gb-row-btn-primary' : ''; ?>" href="<?php echo esc_url('mailto:' . $gb_t['email'], ['mailto']); ?>">Email</a><?php endif; ?>
+                                    <a class="gb-row-btn" href="<?php echo esc_url($gb_t['url']); ?>">Open</a>
+                                <?php else: ?>
+                                    <a class="gb-row-btn gb-row-btn-primary" href="<?php echo esc_url($gb_t['url']); ?>"><?php echo esc_html($gb_t['button']); ?></a>
+                                <?php endif; ?>
+                                <?php if (!empty($gb_t['seen'])) { $gb_form('needs_photo', ['gb_needs_key' => $gb_t['key']], 'Looks fine'); } ?>
+                                <?php if ($gb_can_claim) { $gb_form(!empty($gb_t['owner']) ? 'needs_release' : 'needs_claim', ['gb_needs_key' => $gb_t['key']], !empty($gb_t['owner']) ? 'Stop handling' : 'I’ll handle this'); } ?>
+                                <?php $gb_form('needs_snooze', ['gb_needs_key' => $gb_t['key']], 'Snooze 24h'); ?>
+                                <?php $gb_form('needs_dismiss', ['gb_needs_key' => $gb_t['key']], 'Dismiss'); ?>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endforeach; ?>
+    <?php if (get_option('gb_needs_history')): ?>
+        <div class="gb-os-card gb-needs-history-card"><div class="gb-os-body"><?php gb_render_needs_history(); ?></div></div>
+    <?php endif; ?>
     <?php
 }
