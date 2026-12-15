@@ -1769,7 +1769,7 @@ $gb_todo_n = count($gb_todo);
 
             /* Keep the action column's buttons on one row where there is space,
                and let them wrap as a group rather than tearing labels apart. */
-            .gb-main table td:last-child > div,
+            .gb-main table td:last-child > div:not(.gb-modal-overlay),
             .gb-main table td:last-child > .gb-row-actions {
                 display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;
             }
