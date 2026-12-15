@@ -1232,16 +1232,21 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-os-card.gb-needs-section { overflow: visible; }
         .gb-needs-section > .gb-needs-table:first-child thead th:first-child { border-top-left-radius: 12px; }
         .gb-needs-section > .gb-needs-table:first-child thead th:last-child { border-top-right-radius: 12px; }
-        .gb-needs-table .gb-row-actions { flex-wrap: nowrap !important; align-items: center; }
-        .gb-needs-extras { display: contents; }
-        .gb-needs-more { display: none; }
+        /* Buttons start at the same place on every row, ⋯ last. */
+        .gb-needs-table .gb-row-actions { flex-wrap: nowrap !important; align-items: center; justify-content: flex-start !important; }
+        .gb-needs-table td.gb-cell-actions { white-space: nowrap; }
+        /* Same column widths on every tab, so switching tabs nothing jumps. */
+        @media (min-width: 721px) {
+            .gb-needs-table { table-layout: fixed; width: 100%; }
+            .gb-needs-table .gb-col-name { width: 190px; }
+            .gb-needs-table .gb-col-contact { width: 240px; }
+            .gb-needs-table .gb-col-handling { width: 120px; }
+            .gb-needs-table .gb-col-actions { width: 250px; }
+            .gb-needs-table td.gb-cell-contact a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+        }
         .gb-needs-more > summary.gb-row-btn { width: auto; height: auto; padding: 7px 9px !important; align-self: stretch; }
         .gb-needs-more > summary .dashicons { font-size: 14px; width: 14px; height: 14px; line-height: 1; }
         .gb-needs-more .gb-inline-form { display: block; }
-        @media (max-width: 1499px) {
-            .gb-needs-extras { display: none; }
-            .gb-needs-more { display: block; }
-        }
         @media (max-width: 720px) {
             .gb-main table.gb-table-cards td.gb-cell-actions .gb-needs-more { flex: 0 0 auto; }
             .gb-main table.gb-table-cards td.gb-cell-actions .gb-needs-more > summary { min-height: 40px; padding: 0 14px !important; }

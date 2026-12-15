@@ -336,7 +336,7 @@ $gb_app_count = function_exists('gb_applicant_tracker_rows') ? count(gb_applican
     </a>
 </div>
 
-<details class="gb-acc gb-ov-more">
+<details class="gb-acc gb-ov-more" open>
     <summary><span class="gb-acc-title">More figures <em>Memberships, jobs, reviews, content and more. Charts are on the Analytics page.</em></span></summary>
     <div class="gb-acc-body">
 <div class="gb-grid-overview">
