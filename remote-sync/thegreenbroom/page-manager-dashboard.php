@@ -1251,6 +1251,8 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-empty { padding: 16px 20px; font-size: 13.5px; color: #64748b; }
         .gb-todo-history { padding: 14px 20px; border-top: 1px solid #e2e8f0; font-size: 12.5px; color: #64748b; }
         .gb-todo-history > summary { cursor: pointer; font-weight: 700; color: #334155; }
+        /* On the Needs you page the history sits in its own card, so no divider line above it. */
+        .gb-needs-history-card .gb-todo-history { border-top: 0; padding: 0; }
         .gb-todo-history p { font-size: 12px; margin: 8px 0; }
         .gb-todo-history ol { padding-left: 20px; margin: 0; font-size: 12px; }
         .gb-todo-history li { margin-bottom: 10px; overflow-wrap: anywhere; }
