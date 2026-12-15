@@ -75,7 +75,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
     $thumb_id  = $pid ? (int) get_post_thumbnail_id($pid) : 0;
     $thumb_url = $thumb_id ? wp_get_attachment_image_url($thumb_id, 'medium') : '';
 ?>
-    <form method="post">
+    <form method="post" data-gb-guard>
         <input type="hidden" name="post_id" value="<?php echo (int) $pid; ?>">
         <input type="hidden" name="gb_save_action" value="save_eco_product">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
@@ -130,7 +130,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
                             <a class="gb-btn-small-os" href="<?php echo esc_url(get_permalink($gb_eco_superseded)); ?>" target="_blank" rel="noopener">View it on the site</a>
                         </div>
                     </div>
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">
                         The title and card description above still matter &mdash; they are what the card on the
                         Eco Products screen shows, and the card links through to the page.
                     </p>
@@ -145,7 +145,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
                     'media_buttons' => true,
                 ));
                 ?>
-                <p style="color:#94a3b8; font-size:12px; margin-top:8px;">
+                <p style="color:#64748b; font-size:12px; margin-top:8px;">
                     Write the guide here and it becomes a proper web page on the site, which the card links to.
                     This is the best option for anything customers should read: it works on a phone and Google can index it.
                     If you also attach a file below, it appears as a &ldquo;Download the full guide&rdquo; button on that page.
@@ -168,7 +168,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
                     <button type="button" class="gb-eco-btn" id="gb-eco-file-pick">Upload / choose file</button>
                     <button type="button" class="gb-eco-btn danger" id="gb-eco-file-clear" <?php echo $file_id ? '' : 'hidden'; ?>>Remove file</button>
                 </div>
-                <p style="color:#94a3b8; font-size:12px; margin-top:8px;">
+                <p style="color:#64748b; font-size:12px; margin-top:8px;">
                     Optional. If the guide above is written, this becomes a download button on its page.
                     If it is blank, the card opens this file directly &mdash; avoid Word documents and ZIP archives for that,
                     since many phones cannot open them.
@@ -178,7 +178,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
             <div class="gb-form-row">
                 <label class="gb-label">Or link to a URL (used only when no file is attached)</label>
                 <input type="text" name="_gb_eco_link" class="gb-input" value="<?php echo esc_attr($link); ?>" placeholder="/make-your-own or https://...">
-                <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Leave both the file and the link empty to show the card as unavailable, using the wording below.</p>
+                <p style="color:#64748b; font-size:12px; margin-top:8px;">Leave both the file and the link empty to show the card as unavailable, using the wording below.</p>
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:25px;">
@@ -189,7 +189,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
                 <div class="gb-form-row">
                     <label class="gb-label">Text when nothing is attached yet</label>
                     <input type="text" name="_gb_eco_soon_label" class="gb-input" value="<?php echo esc_attr($soon_label); ?>" placeholder="Coming soon">
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Shown instead of a button, e.g. &ldquo;Coming soon&rdquo; or &ldquo;Members only&rdquo;.</p>
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">Shown instead of a button, e.g. &ldquo;Coming soon&rdquo; or &ldquo;Members only&rdquo;.</p>
                 </div>
             </div>
 
@@ -208,7 +208,7 @@ $action = isset($_GET['action']) ? sanitize_key(wp_unslash($_GET['action'])) : '
                 <div class="gb-form-row">
                     <label class="gb-label">Sort order</label>
                     <input type="number" name="menu_order" class="gb-input" value="<?php echo (int) $order; ?>" step="1">
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Lower numbers appear first.</p>
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">Lower numbers appear first.</p>
                 </div>
             </div>
         </div>

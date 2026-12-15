@@ -98,7 +98,7 @@ $gb_rv_card = function ( $comment, $context ) use ( $gb_rv_button ) {
         <div class="gb-rv-meta">
             For <a href="<?php echo esc_url( get_permalink( $cleaner ) ); ?>#gb-reviews" target="_blank" rel="noopener"><?php echo esc_html( get_the_title( $cleaner ) ); ?></a>
             <span aria-hidden="true">&middot;</span>
-            <?php echo esc_html( get_comment_date( 'j M Y, H:i', $comment ) ); ?>
+            <?php echo esc_html( get_comment_date( 'j M Y, g:ia', $comment ) ); ?>
             <?php if ( $context === 'spam' && $score !== '' ) : ?>
                 <span aria-hidden="true">&middot;</span> Spam score <?php echo (int) $score; ?>
             <?php endif; ?>
@@ -153,7 +153,7 @@ $gb_rv_card = function ( $comment, $context ) use ( $gb_rv_button ) {
     .gb-rv-text { margin-top: 12px; font-size: 14px; line-height: 1.65; color: #334155; overflow-wrap: anywhere; }
     .gb-rv-text p { margin: 0 0 8px; }
     .gb-rv-text p:last-child { margin-bottom: 0; }
-    .gb-rv-muted { color: #94a3b8; font-size: 12px; }
+    .gb-rv-muted { color: #64748b; font-size: 12px; }
     .gb-rv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #f1f5f9; }
     .gb-rv-act { margin: 0; }
     .gb-rv-act button { cursor: pointer; }

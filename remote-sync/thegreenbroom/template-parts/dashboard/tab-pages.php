@@ -35,13 +35,13 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
     .gb-media-input-row:focus-within { border-color: #2e7d32; box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1); }
     .gb-media-input-row .dashicons { flex: 0 0 auto; color: #2e7d32; }
     .gb-media-input { min-width: 0; width: 100%; padding: 0; overflow: hidden; border: 0; outline: 0; background: transparent; color: #334155; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-    .gb-media-input::placeholder { color: #94a3b8; }
+    .gb-media-input::placeholder { color: #64748b; }
     .gb-media-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 0; }
     .gb-media-actions .gb-upload-btn { border-color: #2e7d32; color: #2e7d32; }
     .gb-media-actions .gb-upload-btn:hover { border-color: #256b2a; background: #f0fdf4; }
     .gb-media-clear { display: none; }
     .gb-media-field.has-value .gb-media-clear { display: inline-flex; }
-    .gb-media-help { margin: 8px 0 0; color: #94a3b8; font-size: 11px; }
+    .gb-media-help { margin: 8px 0 0; color: #64748b; font-size: 11px; }
     .gb-media-preview { display: flex; align-items: center; justify-content: center; min-height: 150px; overflow: hidden; border: 1px solid #dbe4ef; border-radius: 9px; background: #f8fafc; }
     .gb-media-preview img { display: block; width: 100%; height: 100%; min-height: 150px; max-height: 220px; object-fit: cover; }
     .gb-media-preview.is-empty::before { content: '\f128'; font-family: dashicons; color: #cbd5e1; font-size: 24px; }
@@ -59,7 +59,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
     .gb-pages-accordion > summary::-webkit-details-marker { display: none; }
     .gb-pages-accordion > summary:hover { background: #f8fafc; }
     .gb-pages-accordion-title { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
-    .gb-pages-accordion-meta { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+    .gb-pages-accordion-meta { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: #64748b; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
     .gb-pages-accordion-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 800; }
     .gb-pages-accordion-chevron { transition: transform 0.2s ease; }
     .gb-pages-accordion[open] .gb-pages-accordion-chevron { transform: rotate(180deg); }
@@ -83,7 +83,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
             '_gb_hero_link_1'   => '/cleaner-listings',
             '_gb_hero_btn_2'    => 'Become a Cleaner',
             '_gb_hero_link_2'   => '/join',
-            '_gb_trust_banner'  => 'Trusted by 500+ Homes Across the UK • 100% Vetted Cleaners',
+            '_gb_trust_banner'  => 'Trusted local cleaners, ID and DBS checked',
             '_gb_testi_head'    => 'Meet some of our cleaners',
             '_gb_testi_sub'     => 'Every one of them ID-checked, DBS-checked and reference-checked before they appear here.',
             '_gb_testi_btn'     => 'Browse all cleaners',
@@ -482,7 +482,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                         <?php if ($h_bg_k): ?>
                             <?php $gb_render_media_field($h_bg_k, 'Background image', $gb_field_value($h_bg_k)); ?>
                             <?php if ($slug === 'what-cleaners-do' || $slug === 'cleaner-listings'): ?>
-                                <p style="margin:-10px 0 18px; color:#94a3b8; font-size:12px;">Leave this blank for the solid green header.</p>
+                                <p style="margin:-10px 0 18px; color:#64748b; font-size:12px;">Leave this blank for the solid green header.</p>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($h_title_k && $h_sub_k): ?>
@@ -666,7 +666,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                                 ?>
 
                                 <?php if (empty($gb_std_headings)): ?>
-                                    <p style="margin:0; color:#94a3b8; font-size:13px;">No headings found in the content yet. Add a heading in Body Text Content and save, and an image field will appear here for it.</p>
+                                    <p style="margin:0; color:#64748b; font-size:13px;">No headings found in the content yet. Add a heading in Body Text Content and save, and an image field will appear here for it.</p>
                                 <?php else: ?>
                                     <div class="gb-sub-head">A picture for each section</div>
                                     <?php foreach ($gb_std_headings as $gb_std_n => $gb_std_heading): ?>
@@ -954,7 +954,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                             <div class="gb-form-row">
                                 <label class="gb-label">Selling points in the header (one per line)</label>
                                 <textarea name="_gb_listings_usps" class="gb-textarea" style="min-height:110px;" placeholder="Leave blank to use the standard three."><?php echo $gb_textarea($gb_field_value('_gb_listings_usps')); ?></textarea>
-                                <p style="margin-top:8px; color:#94a3b8; font-size:12px;">Shown as a ticked row under the subtitle. Three short lines works best.</p>
+                                <p style="margin-top:8px; color:#64748b; font-size:12px;">Shown as a ticked row under the subtitle. Three short lines works best.</p>
                             </div>
                             <div class="gb-link-row">
                                 <div class="gb-form-row"><label class="gb-label">Main button text</label><input type="text" name="_gb_listings_btn_1" class="gb-input" value="<?php echo esc_attr($gb_field_value('_gb_listings_btn_1')); ?>"></div>
@@ -983,7 +983,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                                 <div class="gb-form-row" style="margin-bottom:0;">
                                     <label class="gb-label">Results line</label>
                                     <input type="text" name="_gb_listings_results" class="gb-input" value="<?php echo esc_attr($gb_field_value('_gb_listings_results')); ?>">
-                                    <p style="margin-top:8px; color:#94a3b8; font-size:12px;">Use <code>{count}</code> for the number of cleaners found and <code>{term}</code> for what they searched.</p>
+                                    <p style="margin-top:8px; color:#64748b; font-size:12px;">Use <code>{count}</code> for the number of cleaners found and <code>{term}</code> for what they searched.</p>
                                 </div>
                             </div>
 
@@ -1056,7 +1056,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                                 <div class="gb-form-row" style="margin-bottom:0;">
                                     <label class="gb-label">Pop-up text</label>
                                     <textarea name="_gb_listings_verified_body" class="gb-textarea" style="min-height:190px;" placeholder="Leave blank to use the standard explanation of our vetting checks."><?php echo $gb_textarea($gb_field_value('_gb_listings_verified_body')); ?></textarea>
-                                    <p style="margin-top:8px; color:#94a3b8; font-size:12px;">Leave a blank line between paragraphs. Several lines in a row become a ticked list; end a line with a colon to make it the list&rsquo;s intro. Leave the whole box empty to use the standard wording describing our actual checks.</p>
+                                    <p style="margin-top:8px; color:#64748b; font-size:12px;">Leave a blank line between paragraphs. Several lines in a row become a ticked list; end a line with a colon to make it the list&rsquo;s intro. Leave the whole box empty to use the standard wording describing our actual checks.</p>
                                 </div>
                             </div>
                         <?php elseif ($is_structured_core_page): ?>
@@ -1075,7 +1075,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                         <div class="gb-form-row" style="margin-bottom:0;">
                             <label class="gb-label">Google description</label>
                             <textarea name="_gb_seo_meta_desc" class="gb-textarea" style="min-height:90px;" maxlength="160" placeholder="One or two sentences describing this page."><?php echo $gb_textarea(get_post_meta($p_obj->ID, '_gb_seo_meta_desc', true)); ?></textarea>
-                            <p style="margin-top:8px; color:#94a3b8; font-size:12px;">The grey text under the page title in Google results. Aim for 120&ndash;155 characters. Leave blank and Google writes its own.</p>
+                            <p style="margin-top:8px; color:#64748b; font-size:12px;">The grey text under the page title in Google results. Aim for 120&ndash;155 characters. Leave blank and Google writes its own.</p>
                         </div>
                     </div>
                 </div>
@@ -1211,7 +1211,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                         $is_home = ($p->ID === $front_id) || $p->post_name === 'home';
                     ?>
                             <tr>
-                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#94a3b8; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
+                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#64748b; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
                                 <td>
                                     <span style="background:<?php echo $is_home?'#dcfce7':'#f1f5f9'; ?>; color:<?php echo $is_home?'#166534':'#475569'; ?>; border-radius:20px; padding:6px 12px; font-size:10px; font-weight:800; text-transform:uppercase;">
                                         <?php echo $is_home ? '🏠 Home':'📄 Core'; ?>
@@ -1237,7 +1237,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                 <tbody>
                     <?php foreach ($legal_pages as $p): ?>
                             <tr>
-                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#94a3b8; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
+                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#64748b; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
                                 <td>
                                     <span style="background:#f1f5f9; color:#475569; border-radius:20px; padding:6px 12px; font-size:10px; font-weight:800; text-transform:uppercase;">
                                         ⚖️ Legal
@@ -1274,7 +1274,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                     <tbody>
                         <?php foreach ($customer_pages as $p): ?>
                             <tr>
-                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo esc_html($p->post_title); ?></strong><div style="font-size:11px; color:#94a3b8; margin-top:4px;">/<?php echo esc_html($p->post_name); ?></div></td>
+                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo esc_html($p->post_title); ?></strong><div style="font-size:11px; color:#64748b; margin-top:4px;">/<?php echo esc_html($p->post_name); ?></div></td>
                                 <td>
                                     <span style="background:#ecfdf3; color:#166534; border-radius:20px; padding:6px 12px; font-size:10px; font-weight:800; text-transform:uppercase;">
                                         &#9998; Wording editable
@@ -1309,7 +1309,7 @@ $gb_structured_core_slugs = ['home', 'how-we-do-it', 'what-cleaners-do', 'cleane
                 <tbody>
                     <?php foreach ($other_pages as $p): ?>
                             <tr>
-                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#94a3b8; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
+                                <td><strong style="font-size:15px; color:#0f172a;"><?php echo $p->post_title; ?></strong><div style="font-size:11px; color:#64748b; margin-top:4px;">/<?php echo $p->post_name; ?></div></td>
                                 <td>
                                     <span style="background:#f1f5f9; color:#475569; border-radius:20px; padding:6px 12px; font-size:10px; font-weight:800; text-transform:uppercase;">
                                         📄 <?php echo esc_html(ucfirst($p->post_status)); ?>

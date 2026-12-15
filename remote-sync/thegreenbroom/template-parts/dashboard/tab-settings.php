@@ -108,10 +108,10 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     .gb-settings-summary .is-warn::before { background:#d97706; }
     .gb-settings-tabs { flex-wrap: wrap; }
     /* Second row: the sections inside the chosen tab, one shown at a time.
-       Same small buttons and dark "on" state as Inbox / Archived. */
+       Same small buttons, and the same green "on" state as every other filter. */
     .gb-settings-subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 20px; }
     .gb-settings-subtabs [hidden] { display: none !important; }
-    .gb-main:not(.gb-tab-overview) .gb-settings-subtabs .gb-btn-small-os.is-active { background: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
+    .gb-main:not(.gb-tab-overview) .gb-settings-subtabs .gb-btn-small-os.is-active { background: #2e7d32 !important; color: #fff !important; border-color: #2e7d32 !important; }
     .gb-settings-tabs .gb-settings-tab-count { opacity: .7; font-weight: 600; }
     .gb-settings-content > form { display: flex; flex-direction: column; }
     .gb-settings-content .gb-settings-panel { margin-bottom: 20px; }
@@ -134,7 +134,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
         </div>
 <?php gb_os_header_open('Settings', array_merge(['eyebrow' => 'Setup', 'sub' => 'Payments, safeguarding rules, emails and how the platform runs.'], ['after' => ob_get_clean()])); ?>
     <div class="gb-settings-header__actions">
-        <button type="submit" form="gb-settings-form" class="gb-header-btn" style="height:44px; background:#2e7d32; color:white; border:none; padding:0 30px; border-radius:8px; font-weight:700; cursor:pointer;">Update Settings</button>
+        <button type="submit" form="gb-settings-form" data-gb-guard-save class="gb-header-btn" style="height:44px; background:#2e7d32; color:white; border:none; padding:0 30px; border-radius:8px; font-weight:700; cursor:pointer;">Update Settings</button>
     </div>
 </div>
 <div class="gb-settings-shell" data-settings-shell>
@@ -152,7 +152,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
     </div>
 
     <div class="gb-builder-content gb-settings-content">
-        <form method="post" id="gb-settings-form">
+        <form method="post" id="gb-settings-form" data-gb-guard data-gb-guard-ignore="_gb_settings_section">
             <input type="hidden" name="gb_save_action" value="save_settings">
             <input type="hidden" name="post_id" value="<?php echo $settings_id; ?>">
             <input type="hidden" name="_gb_settings_section" value="<?php echo esc_attr($active_settings_section); ?>">
@@ -328,7 +328,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         .gb-mail-route:last-of-type { border-bottom:0; }
                         .gb-mail-route__n { width:24px; height:24px; border-radius:50%; background:#f1f5f9; color:#475569; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
                         .gb-mail-route__name { font-size:13px; font-weight:800; color:#0f172a; }
-                        .gb-mail-route__role { display:block; font-size:11px; color:#94a3b8; font-weight:600; }
+                        .gb-mail-route__role { display:block; font-size:11px; color:#64748b; font-weight:600; }
                         .gb-mail-pill { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; }
                         .gb-mail-pill::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
                         .gb-mail-pill.is-good { background:#f0fdf4; color:#166534; }
@@ -352,7 +352,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                         .gb-mail-sub { margin:26px 0 12px; padding-top:20px; border-top:1px solid #eef2f7; font-size:14px; font-weight:800; color:#0f172a; }
                         .gb-mail-sub small { display:block; margin-top:3px; font-size:12px; font-weight:500; color:#64748b; line-height:1.55; }
                         .gb-mail-log { width:100%; border-collapse:collapse; font-size:12.5px; }
-                        .gb-mail-log th { text-align:left; padding:8px 10px; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#94a3b8; border-bottom:1px solid #e2e8f0; }
+                        .gb-mail-log th { text-align:left; padding:8px 10px; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#64748b; border-bottom:1px solid #e2e8f0; }
                         .gb-mail-log td { padding:10px; border-bottom:1px solid #f1f5f9; vertical-align:top; color:#334155; }
                         .gb-mail-log__subject { font-weight:700; color:#0f172a; }
                         .gb-mail-log__why { margin-top:4px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; color:#991b1b; white-space:pre-wrap; word-break:break-word; }
@@ -615,7 +615,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                                                 : [$gb_row->route === 'php_mail' ? 'warn' : 'good', 'Sent by ' . $gb_route_name];
                                             break;
                                         case 'retrying':
-                                            $gb_pill = ['warn', 'Retrying ' . ($gb_row->next_attempt_at ? 'at ' . get_date_from_gmt($gb_row->next_attempt_at, 'H:i') : 'soon')];
+                                            $gb_pill = ['warn', 'Retrying ' . ($gb_row->next_attempt_at ? 'at ' . get_date_from_gmt($gb_row->next_attempt_at, 'g:ia') : 'soon')];
                                             break;
                                         case 'dead':
                                             $gb_pill = ['bad', 'Not delivered'];
@@ -645,7 +645,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                                     $gb_can_resend = !empty($gb_row->resendable) && (in_array($gb_state, ['retrying', 'dead'], true) || $gb_stuck);
                                     ?>
                                     <tr>
-                                        <td style="white-space:nowrap; color:#64748b;"><?php echo esc_html(get_date_from_gmt($gb_row->created_at, 'j M, H:i')); ?></td>
+                                        <td style="white-space:nowrap; color:#64748b;"><?php echo esc_html(get_date_from_gmt($gb_row->created_at, 'j M Y, g:ia')); ?></td>
                                         <td>
                                             <div class="gb-mail-log__subject"><?php echo esc_html($gb_row->subject !== '' ? $gb_row->subject : '(no subject)'); ?></div>
                                             <div style="color:#64748b;"><?php echo esc_html($gb_row->to_email); ?></div>
@@ -669,7 +669,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                                                 <div style="margin-top:4px; font-size:11px; color:<?php echo $gb_row->delivery === 'delivered' ? '#166534' : '#b45309'; ?>;"><?php echo esc_html($gb_delivery_note); ?></div>
                                             <?php endif; ?>
                                             <?php if ((int) $gb_row->attempts > 1): ?>
-                                                <div style="margin-top:4px; font-size:11px; color:#94a3b8;"><?php echo (int) $gb_row->attempts; ?> attempts</div>
+                                                <div style="margin-top:4px; font-size:11px; color:#64748b;"><?php echo (int) $gb_row->attempts; ?> attempts</div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -738,7 +738,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                             .gb-area-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 6px 6px 12px; border-radius:999px; background:#dcfce7; color:#166534; font-size:13px; font-weight:700; }
                             .gb-area-tag button { width:22px; height:22px; border:0; border-radius:50%; background:transparent; color:#166534; font-size:16px; line-height:1; cursor:pointer; }
                             .gb-area-tag button:hover, .gb-area-tag button:focus-visible { background:#bbf7d0; }
-                            .gb-area-empty { color:#94a3b8; font-size:13px; }
+                            .gb-area-empty { color:#64748b; font-size:13px; }
                         </style>
                         <script>
                         (function () {
@@ -1408,14 +1408,14 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                             <td style="font-size:12px;">
                                 <?php if (!empty($gb_row) && empty($gb_row['ok'])): ?>
                                     <?php echo $gb_pill('Failed', '#fee2e2', '#b91c1c'); ?>
-                                    <div style="color:#94a3b8; font-size:11px; margin-top:5px;"><?php echo esc_html($gb_row['error']); ?></div>
+                                    <div style="color:#64748b; font-size:11px; margin-top:5px;"><?php echo esc_html($gb_row['error']); ?></div>
                                 <?php elseif ($gb_stale): ?>
                                     <?php echo $gb_pill('Price changed: update Stripe', '#fef3c7', '#92400e', 'Stripe price ' . $gb_rec['price_id']); ?>
                                 <?php elseif ($gb_live): ?>
                                     <?php echo $gb_pill('Ready in ' . ($gb_subs_mode === 'live' ? 'Live' : 'Test'), '#dcfce7', '#166534', 'Stripe price ' . $gb_rec['price_id']); ?>
                                 <?php elseif ($gb_amt_err !== ''): ?>
                                     <?php echo $gb_pill('Blocked', '#fef3c7', '#92400e'); ?>
-                                    <div style="color:#94a3b8; font-size:11px; margin-top:5px;"><?php echo esc_html($gb_amt_err); ?></div>
+                                    <div style="color:#64748b; font-size:11px; margin-top:5px;"><?php echo esc_html($gb_amt_err); ?></div>
                                 <?php else: ?>
                                     <?php echo $gb_pill('Not set up yet', '#f1f5f9', '#64748b'); ?>
                                 <?php endif; ?>
@@ -1426,7 +1426,7 @@ if (!in_array($active_settings_section, $settings_sections, true)) {
                 </table>
 
                 <?php if (!empty($gb_subs_report['when'])): ?>
-                    <p style="margin:0 0 14px; color:#94a3b8; font-size:12px;">
+                    <p style="margin:0 0 14px; color:#64748b; font-size:12px;">
                         Last run <?php echo esc_html($gb_subs_report['when']); ?> in <strong><?php echo esc_html($gb_subs_mode); ?></strong> mode.
                         <?php if (!empty($gb_subs_report['error'])): ?>
                             <span style="color:#b91c1c;"><?php echo esc_html($gb_subs_report['error']); ?></span>

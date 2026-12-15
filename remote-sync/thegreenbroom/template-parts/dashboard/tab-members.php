@@ -83,15 +83,15 @@ foreach ($gb_customers as $gb_u) {
         <input type="hidden" name="gb_save_action" value="sync_all_memberships">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
         <button type="submit" class="gb-btn-small-os" style="height:38px; padding:0 16px;">Sync from Stripe</button>
-        <div style="margin-top:6px; font-size:11.5px; color:#94a3b8;">
+        <div style="margin-top:6px; font-size:11.5px; color:#64748b;">
             <?php if ($gb_last_sync): ?>
                 Last synced
                 <?php // The real time as the written value, so it is right with no JavaScript;
                       // the script below replaces it with "2 minutes ago" and keeps that current. ?>
                 <time class="gb-since" datetime="<?php echo esc_attr(gmdate('c', (int) $gb_last_sync['at'])); ?>"
-                      title="<?php echo esc_attr(date_i18n('j M Y, H:i', (int) $gb_last_sync['at'])); ?>"><?php echo esc_html(date_i18n('j M, H:i', (int) $gb_last_sync['at'])); ?></time>
+                      title="<?php echo esc_attr(gb_os_date((int) $gb_last_sync['at'], true)); ?>"><?php echo esc_html(gb_os_date((int) $gb_last_sync['at'], true)); ?></time>
             <?php else: ?>
-                Never synced by hand &mdash; Stripe updates this on its own.
+                Never synced by hand. Stripe updates this on its own.
             <?php endif; ?>
         </div>
     </form>
@@ -138,7 +138,7 @@ foreach ($gb_customers as $gb_u) {
     <?php if ($gb_gate_on): ?>
         <strong>The database is gated.</strong> Only customers with an active membership can browse cleaners.
     <?php else: ?>
-        <strong>The database is open to everyone.</strong> Memberships can be recorded here, but nothing is restricted yet &mdash;
+        <strong>The database is open to everyone.</strong> Memberships can be recorded here, but nothing is restricted yet:
         browsing cleaners does not require one. Turn the gate on under <a href="?tab=settings&amp;section=membership" style="color:#1d4ed8; font-weight:700;">Settings &rarr; Membership</a> when you are ready.
     <?php endif; ?>
 </div>
@@ -169,7 +169,7 @@ if (!array_key_exists($gb_filter, $gb_counts)) {
         'ending'    => ['Ending', '#d97706'],
         'expired'   => ['Expired', '#ea580c'],
         'cancelled' => ['Cancelled', '#64748b'],
-        'none'      => ['No membership', '#94a3b8'],
+        'none'      => ['No membership', '#64748b'],
     ] as $gb_k => $gb_cfg): ?>
         <?php $gb_is_on = $gb_filter === $gb_k; ?>
         <a class="gb-widget gb-widget-stat" style="display:block; text-decoration:none; <?php echo $gb_is_on ? 'border-color:' . esc_attr($gb_cfg[1]) . '; box-shadow:0 0 0 2px ' . esc_attr($gb_cfg[1]) . '22;' : ''; ?>"
@@ -246,7 +246,7 @@ $gb_unverified = get_users([
 
 <div class="gb-card" style="padding:0; overflow:hidden; background:#fff; border:1px solid #e2e8f0; border-radius:12px;">
     <div class="gb-table-scroll">
-        <table class="gb-booking-table gb-members-table">
+        <table class="gb-booking-table gb-members-table gb-table-cards">
             <thead><tr><th style="width:28%;">Customer</th><th>Status</th><th>Plan</th><th>Date</th><th style="text-align:right;">Set membership</th></tr></thead>
             <tbody>
             <?php
@@ -265,20 +265,20 @@ $gb_unverified = get_users([
                 $gb_colour   = $gb_state['colour'];
                 $gb_row_date = gb_membership_display_date($gb_m); ?>
                 <tr>
-                    <td>
+                    <td class="gb-cell-main">
                         <strong style="font-size:14px; color:#0f172a;"><?php echo esc_html($gb_u->display_name); ?></strong>
-                        <div style="font-size:11px; color:#94a3b8; margin-top:3px;"><?php echo esc_html($gb_u->user_email); ?></div>
+                        <div style="font-size:11px; color:#64748b; margin-top:3px;"><?php echo esc_html($gb_u->user_email); ?></div>
                     </td>
-                    <td>
+                    <td data-label="Status">
                         <?php // One pill, one answer. Ending is a state here, not a note under Active. ?>
                         <span style="display:inline-block; min-width:92px; text-align:center; white-space:nowrap; padding:5px 11px; border-radius:20px; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; background:<?php echo esc_attr($gb_colour); ?>1a; color:<?php echo esc_attr($gb_colour); ?>;">
                             <?php echo esc_html($gb_state['label']); ?>
                         </span>
                         <?php if ($gb_m['source'] === 'manual' && $gb_state['key'] !== 'none'): ?>
-                            <div style="font-size:10.5px; color:#94a3b8; margin-top:4px;">Recorded by hand</div>
+                            <div style="font-size:10.5px; color:#64748b; margin-top:4px;">Recorded by hand</div>
                         <?php endif; ?>
                         <?php if (!empty($gb_m['other_mode'])): ?>
-                            <div style="font-size:10.5px; color:#94a3b8; margin-top:4px;">Had a <?php echo esc_html($gb_m['other_mode']); ?>-mode subscription; not valid in <?php echo esc_html(function_exists('gb_stripe_site_mode') ? gb_stripe_site_mode() : ''); ?> mode</div>
+                            <div style="font-size:10.5px; color:#64748b; margin-top:4px;">Had a <?php echo esc_html($gb_m['other_mode']); ?>-mode subscription; not valid in <?php echo esc_html(function_exists('gb_stripe_site_mode') ? gb_stripe_site_mode() : ''); ?> mode</div>
                         <?php endif; ?>
                         <?php
                         /*
@@ -290,37 +290,37 @@ $gb_unverified = get_users([
                         $gb_bill_err = get_user_meta($gb_u->ID, '_gb_billing_last_error', true);
                         if (is_array($gb_bill_err) && !empty($gb_bill_err['message'])): ?>
                             <div style="font-size:10.5px; color:#991b1b; margin-top:4px;" title="<?php echo esc_attr($gb_bill_err['message']); ?>">
-                                Billing page failed <?php echo !empty($gb_bill_err['at']) ? esc_html(date_i18n('j M, H:i', strtotime($gb_bill_err['at']))) : ''; ?>
+                                Billing page failed <?php echo !empty($gb_bill_err['at']) ? esc_html(gb_os_date($gb_bill_err['at'], true)) : ''; ?>
                             </div>
                         <?php endif; ?>
                     </td>
-                    <td style="font-size:12.5px; color:#475569;"><?php echo esc_html($gb_m['plan'] ? ($gb_plans[$gb_m['plan']]['label'] ?? $gb_m['plan']) : '&mdash;'); ?></td>
+                    <td data-label="Plan" style="font-size:12.5px; color:#475569;"><?php echo esc_html($gb_m['plan'] ? ($gb_plans[$gb_m['plan']]['label'] ?? $gb_m['plan']) : 'No plan'); ?></td>
                     <?php // The date, and what that date means, rather than a bare number. ?>
-                    <td style="font-size:12.5px; color:#475569; white-space:nowrap;">
+                    <td data-label="Date" style="font-size:12.5px; color:#475569; white-space:nowrap;">
                         <?php if ($gb_row_date !== '' && strtotime($gb_row_date)): ?>
                             <div style="font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:<?php echo esc_attr($gb_colour); ?>;"><?php echo esc_html($gb_state['date_label']); ?></div>
-                            <?php echo esc_html(date_i18n('j M Y', strtotime($gb_row_date))); ?>
+                            <?php echo esc_html(gb_os_date($gb_row_date)); ?>
                         <?php else: ?>
                             &mdash;
                         <?php endif; ?>
                     </td>
-                    <td style="text-align:right;">
+                    <td class="gb-cell-actions" style="text-align:right;">
                         <form method="post" style="display:flex; gap:6px; justify-content:flex-end; align-items:center;">
                             <input type="hidden" name="gb_save_action" value="save_membership">
                             <input type="hidden" name="gb_member_user" value="<?php echo (int) $gb_u->ID; ?>">
                             <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                            <select name="gb_member_status" class="gb-input gb-input-sm" style="min-width:128px;">
+                            <select name="gb_member_status" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr('Membership status for ' . $gb_u->display_name); ?>" style="min-width:128px;">
                                 <?php foreach (['none' => 'Not a member', 'active' => 'Active', 'expired' => 'Expired', 'cancelled' => 'Cancelled'] as $gb_sv => $gb_sl): ?>
                                     <option value="<?php echo esc_attr($gb_sv); ?>" <?php selected($gb_m['status'], $gb_sv); ?>><?php echo esc_html($gb_sl); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <select name="gb_member_plan" class="gb-input gb-input-sm" style="min-width:112px;">
+                            <select name="gb_member_plan" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr('Plan for ' . $gb_u->display_name); ?>" style="min-width:112px;">
                                 <option value="">No plan</option>
                                 <?php foreach ($gb_plans as $gb_pk => $gb_pv): ?>
                                     <option value="<?php echo esc_attr($gb_pk); ?>" <?php selected($gb_m['plan'], $gb_pk); ?>><?php echo esc_html($gb_pv['label']); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <input type="date" name="gb_member_expires" class="gb-input gb-input-sm" value="<?php echo esc_attr($gb_m['expires']); ?>" title="Leave blank to set automatically from the plan">
+                            <input type="date" name="gb_member_expires" class="gb-input gb-input-sm" aria-label="<?php echo esc_attr('Membership end date for ' . $gb_u->display_name); ?>" value="<?php echo esc_attr($gb_m['expires']); ?>" title="Leave blank to set automatically from the plan">
                             <button type="submit" class="gb-btn-small-os">Save</button>
                         </form>
                     </td>
@@ -331,7 +331,7 @@ $gb_unverified = get_users([
     </div>
 </div>
 
-<p style="margin:16px 0 0; color:#94a3b8; font-size:11.5px;">
-    Leave the date blank and it is worked out from the plan &mdash; three months for quarterly, twelve for annual.
+<p style="margin:16px 0 0; color:#64748b; font-size:11.5px;">
+    Leave the date blank and it is worked out from the plan: three months for quarterly, twelve for annual.
     Every change is recorded against the customer with who made it and when, so a refund or a dispute can be traced.
 </p>

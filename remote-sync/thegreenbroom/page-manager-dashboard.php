@@ -940,7 +940,7 @@ if (isset($_POST['gb_save_action'])) {
 // 3. HANDLE ACTIONS
 if (isset($_GET['action']) && isset($_GET['id'])) {
     $mid = intval($_GET['id']);
-    if ($action === 'delete_message' || $action === 'mark_replied' || $action === 'toggle_service' || $action === 'sync_service_product' || $action === 'delete_entity' || $action === 'archive_message' || $action === 'unarchive_message') {
+    if ($action === 'delete_message' || $action === 'mark_replied' || $action === 'toggle_service' || $action === 'sync_service_product' || $action === 'delete_entity' || $action === 'archive_message' || $action === 'unarchive_message' || $action === 'resolve_ticket' || $action === 'reopen_ticket') {
         if (!isset($_GET['_wpnonce']) || !wp_verify_nonce($_GET['_wpnonce'], 'gb_manager_action_' . $action . '_' . $mid)) {
             wp_die('Security check failed.');
         }
@@ -951,6 +951,30 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
     }
     if ($action === 'mark_replied') {
         if (get_post_type($mid) == 'gb_message') { update_post_meta($mid, '_gb_responded_date', current_time('mysql')); wp_redirect(home_url('/manager-dashboard?tab=support&action=view_message&id='.$mid.'&msg=replied')); exit; }
+    }
+    /*
+     * Helpdesk tickets, from the Helpdesk list or the message page. Handled
+     * here, before the page is drawn, so the Needs you count on the page that
+     * follows already agrees. Replying resolves a ticket by itself (see
+     * gb_message_reply_resolves_ticket); these are for closing one without a
+     * reply, and for putting one back.
+     */
+    if ($action === 'resolve_ticket' || $action === 'reopen_ticket') {
+        if (get_post_type($mid) === 'gb_message') {
+            update_post_meta($mid, '_gb_helpdesk_status', $action === 'resolve_ticket' ? 'resolved' : 'open');
+            if ($action === 'reopen_ticket') {
+                // A reply after this moment resolves it again.
+                update_post_meta($mid, '_gb_helpdesk_reopened', current_time('mysql'));
+            }
+            $gb_flag = $action === 'resolve_ticket' ? 'ticket_resolved' : 'ticket_reopened';
+            if (isset($_GET['back']) && $_GET['back'] === 'message') {
+                $gb_to = add_query_arg(array_filter(['tab' => 'support', 'action' => 'view_message', 'id' => $mid, 'from' => (isset($_GET['from']) && $_GET['from'] === 'helpdesk') ? 'helpdesk' : '', 'msg' => $gb_flag]), home_url('/manager-dashboard'));
+            } else {
+                $gb_hd_status = isset($_GET['status']) && in_array($_GET['status'], ['active', 'resolved'], true) ? $_GET['status'] : 'active';
+                $gb_to = add_query_arg(['tab' => 'helpdesk', 'status' => $gb_hd_status, 'msg' => $gb_flag], home_url('/manager-dashboard'));
+            }
+            wp_safe_redirect($gb_to); exit;
+        }
     }
     if ($action === 'archive_message') {
         if (get_post_type($mid) == 'gb_message') { update_post_meta($mid, '_gb_archived', '1'); wp_redirect(home_url('/manager-dashboard?tab=support&msg=archived')); exit; }
@@ -1114,6 +1138,18 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         }
         .gb-title { font-size: 28px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.5px; }
         .gb-card { background: white; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05); padding: 24px; }
+        /* The Manager OS card (gb-os-card), for every tab. Its rules used to
+           live only in the Cleaners tab, so a card on any other screen had
+           no header or body spacing. Same values as there. */
+        .gb-os-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+        .gb-os-head { border-bottom: 1px solid #f1f5f9; background: #fff; }
+        .gb-os-head-content { padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
+        .gb-os-title { font-weight: 800; font-size: 10px; text-transform: uppercase; color: #64748b; letter-spacing: 0.6px; display: flex; align-items: center; gap: 8px; }
+        .gb-os-title .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
+        .gb-os-body { padding: 20px; }
+        /* Status pills, for every tab (these too were only in the Cleaners tab). */
+        .pill-active { background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9px; text-transform: uppercase; }
+        .pill-trial { background: #fffbeb; color: #92400e; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9px; text-transform: uppercase; }
         /* MOBILE
            The sidebar used to be display:none below 1024px, which left the
            dashboard with no navigation at all on a phone — every tab was
@@ -1148,33 +1184,55 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-needs-head p { margin: 2px 0 0; font-size: 12.5px; color: #64748b; }
         .gb-needs-close { margin-left: auto; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155; cursor: pointer; }
         .gb-needs-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
-    .gb-todo-group + .gb-todo-group { border-top: 1px solid #e2e8f0; }
-        .gb-todo-group-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
-        .gb-todo-group-head .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
-        .gb-todo-count { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; }
-        .gb-todo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 16px; }
-        .gb-todo-row + .gb-todo-row { border-top: 1px solid #f1f5f9; }
-        .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 14px; }
-        .gb-todo-more > summary { list-style: none; cursor: pointer; padding: 8px 16px 14px; font-size: 13px; font-weight: 700; color: #2e7d32; }
-        .gb-todo-more > summary::-webkit-details-marker { display: none; }
-        .gb-todo-more > summary:hover { text-decoration: underline; }
-        .gb-todo-more .gb-more-less, .gb-todo-more[open] .gb-more-show { display: none; }
-        .gb-todo-more[open] .gb-more-less { display: inline; }
-        .gb-todo-more > .gb-todo-row { border-top: 1px solid #f1f5f9; }
-        .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: #334155; line-height: 1.45; }
-        .gb-todo-text strong { color: #0f172a; margin-right: 6px; }
-        .gb-todo-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
-        .gb-todo-actions form { margin: 0; display: flex; }
-        /* The form button and the link next to it, the same size. */
-        .gb-todo-actions .gb-btn-small-os { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; box-sizing: border-box; font-family: inherit; font-size: 12px; line-height: 1; white-space: nowrap; }
+        /* Needs you rows: the name and a short status on one line, one main
+           action, and a "More" menu for the rest, so a long day is a list
+           to read rather than a wall of buttons. */
+        .gb-todo-notice { margin: 0; padding: 10px 20px; background: #f0fdf4; color: #166534; font-size: 13px; font-weight: 600; }
+        .gb-todo-intro { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px 0; font-size: 12.5px; color: #64748b; }
+        .gb-todo-intro form { margin: 0; flex: 0 0 auto; }
+        .gb-todo-link { background: none; border: 0; padding: 4px 0; font-family: inherit; font-size: 12.5px; font-weight: 700; color: #2e7d32; cursor: pointer; }
+        .gb-todo-link:hover { text-decoration: underline; }
+        .gb-todo-group + .gb-todo-group { border-top: 1px solid #e2e8f0; }
+        .gb-todo-group-head { display: flex; align-items: center; gap: 6px; padding: 12px 20px 2px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; }
+        .gb-todo-group-head .dashicons { font-size: 14px; width: 14px; height: 14px; color: #2e7d32; }
+        .gb-todo-count { background: #f1f5f9; color: #334155; border-radius: 20px; padding: 1px 7px; font-size: 10.5px; letter-spacing: 0; }
+        .gb-todo-row { display: flex; align-items: center; gap: 10px; padding: 7px 20px; }
+        .gb-todo-row + .gb-todo-row, .gb-todo-more > .gb-todo-row { border-top: 1px solid #f1f5f9; }
+        .gb-todo-group > .gb-todo-row:last-child { padding-bottom: 12px; }
+        .gb-todo-text { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #64748b; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .gb-todo-text strong { color: #0f172a; font-weight: 700; }
+        .gb-todo-sep { margin: 0 5px; color: #cbd5e1; }
+        .gb-todo-handling { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10.5px; font-weight: 700; white-space: nowrap; vertical-align: 1px; }
         .gb-todo-ok .gb-todo-text strong { color: #166534; }
         .gb-todo-warn .gb-todo-text strong { color: #92400e; }
-        .gb-todo-empty { padding: 16px; font-size: 13.5px; color: #64748b; }
+        .gb-todo-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+        .gb-todo-actions form { margin: 0; display: flex; }
+        .gb-needs-panel .gb-todo-main, .gb-main .gb-todo-main { min-width: 72px; justify-content: center; height: 34px !important; padding: 0 12px !important; font-family: inherit; font-size: 12px !important; line-height: 1; white-space: nowrap; box-sizing: border-box; }
+        .gb-todo-menu { position: relative; }
+        .gb-todo-menu > summary { list-style: none; width: 34px; height: 34px; padding: 0 !important; justify-content: center; box-sizing: border-box; color: #64748b; }
+        .gb-todo-menu > summary::-webkit-details-marker { display: none; }
+        .gb-todo-menu > summary .dashicons { font-size: 18px; width: 18px; height: 18px; }
+        .gb-todo-menu[open] > summary { background: #f1f5f9; border-color: #cbd5e1; }
+        .gb-todo-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 190px; padding: 4px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 12px 30px rgba(15,23,42,.14); }
+        .gb-todo-menu-list form { margin: 0; }
+        .gb-todo-menu-item { display: block; width: 100%; padding: 9px 12px; background: none; border: 0; border-radius: 7px; font-family: inherit; font-size: 13px; font-weight: 600; color: #334155; text-align: left; text-decoration: none; cursor: pointer; box-sizing: border-box; }
+        .gb-todo-menu-item:hover, .gb-todo-menu-item:focus-visible { background: #f8fafc; color: #0f172a; }
+        .gb-todo-more > summary, .gb-todo-showall { display: inline-block; list-style: none; cursor: pointer; padding: 4px 20px 12px; font-size: 12.5px; font-weight: 700; color: #2e7d32; text-decoration: none; }
+        .gb-todo-more > summary::-webkit-details-marker { display: none; }
+        .gb-todo-more > summary:hover, .gb-todo-showall:hover { text-decoration: underline; }
+        .gb-todo-more .gb-more-less, .gb-todo-more[open] .gb-more-show { display: none; }
+        .gb-todo-more[open] .gb-more-less { display: inline; }
+        .gb-todo-empty { padding: 16px 20px; font-size: 13.5px; color: #64748b; }
+        .gb-todo-history { padding: 14px 20px; border-top: 1px solid #e2e8f0; font-size: 12.5px; color: #64748b; }
+        .gb-todo-history > summary { cursor: pointer; font-weight: 700; color: #334155; }
+        .gb-todo-history p { font-size: 12px; margin: 8px 0; }
+        .gb-todo-history ol { padding-left: 20px; margin: 0; font-size: 12px; }
+        .gb-todo-history li { margin-bottom: 10px; overflow-wrap: anywhere; }
         @media (max-width: 640px) {
-            .gb-todo-row { flex-wrap: wrap; gap: 8px; }
-            .gb-todo-actions { width: 100%; }
-            .gb-todo-actions > * { flex: 1 1 0; text-align: center; }
-            .gb-todo-actions form .gb-btn-small-os, .gb-todo-actions > .gb-btn-small-os { width: 100%; height: 40px; }
+            .gb-todo-row { padding: 8px 16px; }
+            .gb-todo-group-head, .gb-todo-intro { padding-left: 16px; padding-right: 16px; }
+            .gb-needs-panel .gb-todo-main { height: 38px !important; }
+            .gb-todo-menu > summary { width: 38px; height: 38px; }
         }
 
         @media (max-width: 1024px) {
@@ -1230,7 +1288,13 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
                 transition: opacity .25s ease;
             }
             .gb-sidebar-backdrop.is-open { opacity: 1; pointer-events: auto; }
-            .gb-nav-item { padding: 15px 24px; }
+            .gb-nav-item { padding: 13px 24px; }
+            /* In the phone drawer the whole menu scrolls as one, with Log Out
+               at the end of the list. Pinned to the foot, it sat over
+               Settings on an ordinary phone. */
+            .gb-nav-scroll { flex: 0 0 auto; overflow: visible; }
+            .gb-nav-logout { margin-top: 4px; }
+            .gb-brand { padding-bottom: 20px; }
 
             /* Stop any single wide child forcing the whole page sideways. */
             .gb-app, .gb-main { max-width: 100vw; overflow-x: hidden; }
@@ -1324,7 +1388,7 @@ $gb_todo_n = count($gb_todo);
             <span class="dashicons dashicons-menu" aria-hidden="true"></span>
         </button>
         <img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-main-logo.png" alt="Green Broom">
-        <span class="gb-mobile-title"><?php echo esc_html(str_replace('-', ' ', $tab === 'overview' ? 'Dashboard' : $tab)); ?></span>
+        <span class="gb-mobile-title"><?php echo esc_html(function_exists('gb_os_tab_label') ? gb_os_tab_label(($tab === 'support' && isset($_GET['from']) && $_GET['from'] === 'helpdesk') ? 'helpdesk' : $tab) : str_replace('-', ' ', $tab)); ?></span>
         <?php // Needs you from any tab on a phone, not only the Dashboard. ?>
         <button type="button" class="gb-mobile-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false" aria-label="<?php echo esc_attr('Needs you' . ($gb_todo_n ? ', ' . $gb_todo_n . ' waiting' : '')); ?>">
             <span class="dashicons dashicons-bell" aria-hidden="true"></span>
@@ -1363,7 +1427,7 @@ $gb_todo_n = count($gb_todo);
         </button>
         <a href="?tab=analytics" class="gb-nav-item <?php echo $tab=='analytics'?'active':''; ?>"><span class="dashicons dashicons-chart-bar"></span> Analytics</a>
         <a href="?tab=bookings" class="gb-nav-item <?php echo $tab=='bookings'?'active':''; ?>"><span class="dashicons dashicons-calendar-alt"></span> Bookings</a>
-        <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Manage Cleaners</a>
+        <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Cleaners</a>
         <?php
         /* Reviews wait here for approval (inc/reviews.php). The badge is the
            number waiting, so a manager sees there is something to do from
@@ -1380,8 +1444,10 @@ $gb_todo_n = count($gb_todo);
         <a href="?tab=pages" class="gb-nav-item <?php echo $tab=='pages'?'active':''; ?>"><span class="dashicons dashicons-welcome-write-blog"></span> Content</a>
         <a href="?tab=eco-products" class="gb-nav-item <?php echo $tab=='eco-products'?'active':''; ?>"><span class="dashicons dashicons-carrot"></span> Eco Products</a>
         <a href="?tab=blog" class="gb-nav-item <?php echo $tab=='blog'?'active':''; ?>"><span class="dashicons dashicons-edit"></span> Blog & SEO</a>
-        <a href="?tab=support" class="gb-nav-item <?php echo $tab=='support'?'active':''; ?>"><span class="dashicons dashicons-email"></span> Inbox</a>
-        <a href="?tab=helpdesk" class="gb-nav-item <?php echo $tab=='helpdesk'?'active':''; ?>">
+        <?php // A ticket opened from Helpdesk keeps Helpdesk lit, though it is shown by the Inbox page. ?>
+        <?php $gb_nav_tab = ($tab === 'support' && isset($_GET['from']) && $_GET['from'] === 'helpdesk') ? 'helpdesk' : $tab; ?>
+        <a href="?tab=support" class="gb-nav-item <?php echo $gb_nav_tab=='support'?'active':''; ?>"><span class="dashicons dashicons-email"></span> Inbox</a>
+        <a href="?tab=helpdesk" class="gb-nav-item <?php echo $gb_nav_tab=='helpdesk'?'active':''; ?>">
             <span class="dashicons dashicons-editor-help"></span> Helpdesk
         </a>
         <a href="?tab=services" class="gb-nav-item <?php echo $tab=='services'?'active':''; ?>"><span class="dashicons dashicons-list-view"></span> Services</a>
@@ -1413,7 +1479,7 @@ $gb_todo_n = count($gb_todo);
                 <a href="<?php echo esc_url(function_exists('gb_get_manager_settings_url') ? gb_get_manager_settings_url(['section' => 'email']) : home_url('/manager-dashboard/?tab=settings&section=email')); ?>" class="gb-btn-small-os">Open email health</a>
             </div>
         <?php endif; ?>
-        <?php if($msg == 'security_refresh' && $tab !== 'blog'): ?><div class="gb-card" style="margin-bottom: 20px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:15px;">That page had been open too long to save safely, so nothing was changed. Make the edit again and press Save &mdash; it will go through this time.</div><?php endif; ?>
+        <?php if($msg == 'security_refresh' && $tab !== 'blog'): ?><div class="gb-card" style="margin-bottom: 20px; background:#fffbeb; border-color:#fde68a; color:#92400e; padding:15px;">That page had been open too long to save safely, so nothing was changed. Make the edit again and press Save. It will go through this time.</div><?php endif; ?>
         <?php if($msg == 'saved'): ?><div class="gb-card" style="margin-bottom: 20px; background:#f0fdf4; border-color:#dcfce7; color:#166534; padding:15px;">✅ Saved successfully.</div><?php endif; ?>
         <?php if($msg == 'verified_by_hand'): ?><div class="gb-card" style="margin-bottom: 20px; background:#f0fdf4; border-color:#dcfce7; color:#166534; padding:15px;">✅ Account verified by hand. They can sign in and carry on now.</div><?php endif; ?>
         <?php if($msg == 'synced_all'):
@@ -1651,7 +1717,7 @@ $gb_todo_n = count($gb_todo);
             .gb-main:not(.gb-tab-overview) td.gb-table-empty {
                 padding: 36px 16px !important;
                 text-align: center !important;
-                color: #94a3b8 !important;
+                color: #64748b !important;
                 background: #fff !important;
             }
 
@@ -1828,9 +1894,148 @@ $gb_todo_n = count($gb_todo);
                 padding-right: 40px !important;
                 cursor: pointer;
             }
+
+            /* LIST TABLES ON A PHONE (class gb-table-cards)
+               Below 720px each row becomes a card: the name first, then the
+               columns that matter as "Label  value" lines (from each cell's
+               data-label), then the row's buttons at full width. Cells marked
+               gb-cell-hide are left out on a phone. One pattern for Cleaners,
+               Applications, Bookings, Inbox, Helpdesk and Members, instead of
+               tables that scroll sideways with the status and buttons off
+               screen. */
+            @media (max-width: 720px) {
+                .gb-main table.gb-table-cards,
+                .gb-main .gb-table-scroll > table.gb-table-cards { display: block; width: 100% !important; min-width: 0 !important; border: 0 !important; }
+                .gb-main table.gb-table-cards thead { display: none; }
+                .gb-main table.gb-table-cards tbody { display: block; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody tr { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody tr:last-child { border-bottom: 0; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody tr:hover td { background: transparent; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td {
+                    display: block; position: relative !important; width: auto !important; min-width: 0 !important; max-width: none !important;
+                    padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important;
+                    text-align: left !important; white-space: normal !important; font-size: 13.5px !important; line-height: 1.45;
+                }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td[data-label] { padding-left: 104px !important; min-height: 20px; }
+                .gb-main table.gb-table-cards tbody td[data-label]::before {
+                    content: attr(data-label); position: absolute; left: 0; top: 2px; width: 96px;
+                    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #64748b; line-height: 1.4;
+                }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td.gb-cell-main { order: -1; font-size: 14px !important; }
+                .gb-main table.gb-table-cards td.gb-cell-main strong { white-space: normal !important; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td.gb-cell-hide { display: none !important; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td.gb-cell-actions { margin-top: 4px; padding-top: 10px !important; border-top: 1px solid #f1f5f9 !important; }
+                .gb-main table.gb-table-cards td.gb-cell-actions > div,
+                .gb-main table.gb-table-cards td.gb-cell-actions > form { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; width: 100% !important; margin: 0 !important; justify-content: flex-start !important; }
+                .gb-main table.gb-table-cards td.gb-cell-actions a,
+                .gb-main table.gb-table-cards td.gb-cell-actions button { flex: 1 1 0; min-height: 40px; justify-content: center; box-sizing: border-box; }
+                .gb-main table.gb-table-cards td.gb-cell-actions > div > form { flex: 1 1 0; display: flex; }
+                .gb-main table.gb-table-cards td.gb-cell-actions > div > form button { width: 100%; }
+                .gb-main table.gb-table-cards td.gb-cell-actions select,
+                .gb-main table.gb-table-cards td.gb-cell-actions input[type="date"] { flex: 1 1 140px; min-width: 0 !important; height: 40px; }
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody tr.gb-table-empty td,
+                .gb-main:not(.gb-tab-overview) table.gb-table-cards tbody td.gb-table-empty { padding: 28px 8px !important; text-align: center !important; }
+                /* The rows are the cards, so the box around them needs no padding
+                   of its own (the phone rule above gives every .gb-card 16px). */
+                .gb-main .gb-card:has(> .gb-table-scroll > table.gb-table-cards),
+                .gb-main .gb-card:has(> table.gb-table-cards) { padding: 0 !important; }
+                /* The card holds the whole list, so it no longer needs to scroll. */
+                .gb-main .gb-table-scroll:has(> table.gb-table-cards),
+                .gb-main .gb-card:has(> table.gb-table-cards) { overflow-x: visible !important; }
+            }
+
+            /* Row buttons big enough to tap on a phone. */
+            @media (max-width: 760px) {
+                .gb-main .gb-row-btn, .gb-main table .gb-btn-small-os { min-height: 36px; box-sizing: border-box; justify-content: center; }
+            }
+
+            /* SAVE BAR: appears at the foot of the screen once a form marked
+               data-gb-guard has unsaved changes, so Save is always in reach. */
+            .gb-save-bar { position: fixed; left: 260px; right: 0; bottom: 0; z-index: 250; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 12px 5%; background: #fff; border-top: 1px solid #e2e8f0; box-shadow: 0 -8px 24px rgba(15,23,42,.08); box-sizing: border-box; }
+            .gb-save-bar-text { margin-right: auto; font-size: 13.5px; font-weight: 600; color: #334155; display: inline-flex; align-items: center; gap: 8px; }
+            .gb-save-bar-text .dashicons { color: #d97706; font-size: 18px; width: 18px; height: 18px; }
+            body.gb-has-save-bar .gb-main { padding-bottom: 96px; }
+            @media (max-width: 1024px) { .gb-save-bar { left: 0; padding: 10px 16px; } }
+            @media (max-width: 520px) {
+                .gb-save-bar-text { font-size: 12.5px; }
+                .gb-save-bar .gb-btn-primary-os { flex: 0 0 auto; }
+            }
         </style>
+        <div class="gb-save-bar" id="gb-save-bar" role="region" aria-label="Unsaved changes" hidden>
+            <span class="gb-save-bar-text"><span class="dashicons dashicons-warning" aria-hidden="true"></span> You have changes that are not saved yet.</span>
+            <button type="button" class="gb-btn-primary-os" id="gb-save-bar-btn">Save changes</button>
+        </div>
     </main>
 </div>
+
+<script>
+/*
+ * Unsaved changes, for any Manager OS form marked data-gb-guard (Settings,
+ * and the booking, service and eco product editors). The same idea as the
+ * cleaner page's guard: leaving with changes asks first. Here a change is
+ * worked out by comparing the form with how it loaded, so a change undone by
+ * hand is not "unsaved", and fields filled in by the page's own scripts count
+ * too. While anything is unsaved, a save bar sits at the foot of the screen.
+ */
+(function () {
+    var forms = Array.prototype.slice.call(document.querySelectorAll('form[data-gb-guard]'));
+    var bar = document.getElementById('gb-save-bar');
+    var barBtn = document.getElementById('gb-save-bar-btn');
+    if (!forms.length || !bar || !window.FormData) { return; }
+    var base = new Map();
+    var dirty = null;
+
+    function snap(f) {
+        var skip = (f.getAttribute('data-gb-guard-ignore') || '').split(/\s+/).concat(['gb_manager_nonce', '_wpnonce', '_wp_http_referer']);
+        var out = [];
+        new FormData(f).forEach(function (v, k) {
+            if (typeof v === 'string' && skip.indexOf(k) === -1) { out.push(k + '=' + v); }
+        });
+        return out.join('&');
+    }
+    function check() {
+        dirty = null;
+        forms.forEach(function (f) {
+            if (!dirty && !f.gbSubmitting && base.has(f) && snap(f) !== base.get(f)) { dirty = f; }
+        });
+        bar.hidden = !dirty;
+        document.body.classList.toggle('gb-has-save-bar', !!dirty);
+    }
+    var t = null;
+    function soon() { clearTimeout(t); t = setTimeout(check, 120); }
+
+    // Taken once the page's own scripts have filled their fields in.
+    function start() { forms.forEach(function (f) { base.set(f, snap(f)); }); check(); }
+    if (document.readyState === 'complete') { start(); } else { window.addEventListener('load', start); }
+
+    ['input', 'change', 'click', 'keyup'].forEach(function (ev) { document.addEventListener(ev, soon, true); });
+
+    // A save on the guarded form itself is not "leaving". If something stops
+    // the save (a confirm answered No, the signed-out check), it is unsaved
+    // again; the signed-out check re-sends it, which counts as saving.
+    document.addEventListener('submit', function (e) {
+        if (forms.indexOf(e.target) !== -1) { e.target.gbSubmitting = true; bar.hidden = true; }
+    }, true);
+    window.addEventListener('submit', function (e) {
+        if (forms.indexOf(e.target) !== -1 && e.defaultPrevented) { e.target.gbSubmitting = false; soon(); }
+    });
+
+    barBtn.addEventListener('click', function () {
+        if (!dirty) { return; }
+        var f = dirty;
+        var btn = document.querySelector('[data-gb-guard-save][form="' + f.id + '"]') || f.querySelector('[data-gb-guard-save]');
+        if (!btn) {
+            btn = Array.prototype.slice.call(f.querySelectorAll('button[type="submit"], input[type="submit"]')).filter(function (b) { return b.form === f && !b.name; })[0];
+        }
+        if (f.requestSubmit) { f.requestSubmit(btn && btn.form === f ? btn : undefined); } else if (btn) { btn.click(); } else { f.submit(); }
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        check();
+        if (dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+})();
+</script>
 
 <script>
 /* Needs you panel: open from the sidebar item or the phone bell, close with
@@ -1849,7 +2054,32 @@ $gb_todo_n = count($gb_todo);
         document.body.style.overflow = open ? 'hidden' : '';
         if (open) { panel.querySelector('[data-needs-close]').focus(); } else if (last) { last.focus(); }
     }
-    openers.forEach(function (b) { b.addEventListener('click', function () { last = b; setOpen(true); }); });
+    openers.forEach(function (b) {
+        b.addEventListener('click', function () {
+            last = b; setOpen(true);
+            // From a Dashboard summary row: go straight to that section.
+            var group = b.getAttribute('data-needs-group');
+            var target = group && document.getElementById('gb-needs-' + group);
+            if (target) { setTimeout(function () { target.scrollIntoView({ block: 'start' }); }, 60); }
+        });
+    });
+    // "More" menus on each row: one open at a time, closed by a click
+    // elsewhere or Escape.
+    var menus = panel.querySelectorAll('.gb-todo-menu');
+    menus.forEach(function (m) {
+        m.addEventListener('toggle', function () {
+            if (!m.open) { return; }
+            menus.forEach(function (o) { if (o !== m) { o.open = false; } });
+        });
+    });
+    document.addEventListener('click', function (e) {
+        menus.forEach(function (m) { if (m.open && !m.contains(e.target)) { m.open = false; } });
+    });
+    panel.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') { return; }
+        var open = panel.querySelector('.gb-todo-menu[open]');
+        if (open) { e.stopPropagation(); open.open = false; open.querySelector('summary').focus(); }
+    });
     panel.querySelector('[data-needs-close]').addEventListener('click', function () { setOpen(false); });
     backdrop.addEventListener('click', function () { setOpen(false); });
     document.addEventListener('keydown', function (e) {

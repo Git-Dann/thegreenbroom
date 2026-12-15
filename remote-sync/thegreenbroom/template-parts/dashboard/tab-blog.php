@@ -87,7 +87,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                         <option value="<?php echo esc_attr($gb_current_status); ?>" selected><?php
                             echo esc_html($gb_status_labels[$gb_current_status]);
                             if ($gb_current_status === 'future' && !empty($post->post_date)) {
-                                echo esc_html(' (' . mysql2date('j M Y, g:i a', $post->post_date) . ')');
+                                echo esc_html(' (' . gb_os_date($post->post_date, true) . ')');
                             }
                         ?></option>
                     <?php endif; ?>
@@ -101,7 +101,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
         <div class="gb-blog-layout">
             <div class="gb-writer-card">
                 <div class="gb-headline-wrapper" style="margin-bottom:25px;">
-                    <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:8px;">Article Headline</label>
+                    <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Article Headline</label>
                     <input type="text" name="post_title" id="gb-post-title" class="gb-headline-input" value="<?php echo esc_attr($post->post_title); ?>">
                 </div>
                 <?php wp_editor($post->post_content, 'post_content', ['media_buttons' => true, 'textarea_rows' => 25]); ?>
@@ -115,14 +115,14 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                             <?php if($image_url): ?>
                                 <img src="<?php echo esc_url($image_url); ?>" id="gb-img-preview">
                             <?php else: ?>
-                                <span style="color:#94a3b8; font-size:12px; font-weight:600;">+ Click to Upload</span>
+                                <span style="color:#64748b; font-size:12px; font-weight:600;">+ Click to Upload</span>
                             <?php endif; ?>
                         </div>
                         <div class="gb-featured-actions">
                             <button type="button" class="gb-btn-small-os" id="gb-choose-featured"><span class="dashicons dashicons-images-alt2" aria-hidden="true"></span> Choose image</button>
                             <button type="button" class="gb-btn-small-os" id="gb-clear-featured" style="<?php echo $image_id ? '' : 'display:none;'; ?>">Remove</button>
                         </div>
-                        <p style="font-size: 11px; color: #94a3b8; margin: 8px 0 0;">Choose from the media library or remove the current image.</p>
+                        <p style="font-size: 11px; color: #64748b; margin: 8px 0 0;">Choose from the media library or remove the current image.</p>
                     </div>
                 </div>
 
@@ -130,7 +130,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                     <div class="gb-panel-head">SEO Optimizer</div>
                     <div class="gb-panel-body">
                         <div style="margin-bottom:15px;">
-                            <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:8px;">Focus Keyword</label>
+                            <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Focus Keyword</label>
                             <input type="text" name="_gb_seo_keyword" id="gb-focus-keyword" class="gb-headline-input" style="font-size:14px; padding:10px;" value="<?php echo esc_attr($keyword); ?>">
                         </div>
                         <ul class="gb-seo-list">
@@ -144,7 +144,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                 <div class="gb-panel">
                     <div class="gb-panel-head">Search Meta</div>
                     <div class="gb-panel-body">
-                        <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:8px;">Meta Description</label>
+                        <label class="gb-label" style="display:block; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Meta Description</label>
                         <textarea name="_gb_seo_meta_desc" id="gb-meta-desc" class="gb-headline-input" style="height:80px; font-size:14px; padding:10px; font-weight:400;"><?php echo esc_textarea($meta_desc); ?></textarea>
                     </div>
                 </div>
@@ -165,7 +165,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                 $('#gb-preview-wrapper').html($('<img>', { src: url, id: 'gb-img-preview', alt: '' }));
                 $('#gb-clear-featured').show();
             } else {
-                $('#gb-preview-wrapper').html('<span style="color:#94a3b8; font-size:12px; font-weight:600;">No featured image selected</span>');
+                $('#gb-preview-wrapper').html('<span style="color:#64748b; font-size:12px; font-weight:600;">No featured image selected</span>');
                 $('#gb-clear-featured').hide();
             }
         }
@@ -229,7 +229,7 @@ $action = isset($_GET['view']) ? sanitize_key($_GET['view']) : (isset($_GET['act
                     <td><strong style="color:#1b5e20; font-size:15px;"><?php echo $p->post_title ?: '(Untitled)'; ?></strong></td>
                     <td><span style="color:<?php echo $score_col; ?>; font-weight:800; border:1px solid <?php echo $score_col; ?>33; padding:4px 10px; border-radius:20px; font-size:11px;"><?php echo $score; ?> / 100</span></td>
                     <td><span style="background:#f1f5f9; color:#64748b; font-size:10px; padding:3px 8px; border-radius:4px; font-weight:700; text-transform:uppercase;"><?php echo $p->post_status; ?></span></td>
-                    <td style="color:#64748b; font-size:13px;"><?php echo get_the_date('M j, Y', $p->ID); ?></td>
+                    <td style="color:#64748b; font-size:13px;"><?php echo esc_html(gb_os_post_date($p->ID)); ?></td>
                     <td style="text-align:right;">
                         <div style="display:flex; justify-content:flex-end; gap:8px;">
                             <a href="?tab=blog&view=edit&id=<?php echo $p->ID; ?>" class="gb-btn-small-os" style="text-decoration:none; padding:8px 16px; border:1px solid #e2e8f0; border-radius:6px; color:#334155; font-size:12px; font-weight:700;">Edit Article</a>

@@ -63,11 +63,14 @@ if (isset($_POST['gb_resolve_ticket'])) {
     
 
     
+    .gb-hd-preview { color:#64748b; font-size:12px; line-height:1.4; max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gb-main:not(.gb-tab-overview) .gb-btn-small-os.gb-btn-reply { background: #2e7d32 !important; color: #fff !important; border-color: #2e7d32 !important; }
+    @media (max-width: 720px) { .gb-hd-preview { max-width: none; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
     .gb-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.8); z-index:99999; align-items:center; justify-content:center; padding:20px; text-align:left; backdrop-filter: blur(4px); }
 </style>
 
 <?php $gb_hd_counts = gb_helpdesk_ticket_counts(); ?>
-<?php gb_os_header_open('Helpdesk', ['eyebrow' => 'Messages', 'sub' => 'Support tickets raised by cleaners and customers.']); ?>
+<?php gb_os_header_open('Helpdesk', ['eyebrow' => 'Messages', 'sub_html' => esc_html('Messages sent to the team through the contact form. Open one to read it and reply: replying resolves the ticket. Every message, including those to cleaners, is in') . ' <a href="?tab=support">' . esc_html('Inbox') . '</a>.']); ?>
     <div style="display:flex; gap:10px;">
         <a href="?tab=helpdesk&status=active&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'active' ? 'active' : ''; ?>">Active (<?php echo (int) $gb_hd_counts['active']; ?>)</a>
         <a href="?tab=helpdesk&status=resolved&per_page=<?php echo (int) $per_page; ?>" class="btn-os <?php echo $status_filter == 'resolved' ? 'active' : ''; ?>">Resolved (<?php echo (int) $gb_hd_counts['resolved']; ?>)</a>
@@ -75,7 +78,11 @@ if (isset($_POST['gb_resolve_ticket'])) {
     </div>
 </div>
 
-<?php if ($gb_bulk_msg === 'bulk_deleted'): ?>
+<?php if ($gb_bulk_msg === 'ticket_resolved'): ?>
+    <div style="background:#f0fdf4; border:1px solid #dcfce7; color:#166534; padding:14px 16px; border-radius:12px; margin-bottom:20px; font-weight:600;">Ticket resolved. It no longer counts in Needs you.</div>
+<?php elseif ($gb_bulk_msg === 'ticket_reopened'): ?>
+    <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:14px 16px; border-radius:12px; margin-bottom:20px; font-weight:600;">Ticket reopened.</div>
+<?php elseif ($gb_bulk_msg === 'bulk_deleted'): ?>
     <div style="background:#fef2f2; border:1px solid #fee2e2; color:#991b1b; padding:14px 16px; border-radius:12px; margin-bottom:20px; font-weight:600;">🗑️ Deleted <?php echo (int) $gb_bulk_n; ?> message<?php echo $gb_bulk_n === 1 ? '' : 's'; ?>.</div>
 <?php elseif ($gb_bulk_msg === 'spam_scanned'): ?>
     <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:14px 16px; border-radius:12px; margin-bottom:20px; font-weight:600;">Flagged <?php echo (int) $gb_bulk_n; ?> existing message<?php echo $gb_bulk_n === 1 ? '' : 's'; ?> as spam. Review them under <strong>Spam</strong>, then delete.</div>
@@ -111,10 +118,10 @@ if (isset($_POST['gb_resolve_ticket'])) {
         
         <div class="gb-search-container">
             <span class="dashicons dashicons-search"></span>
-            <input type="text" name="s" class="gb-search-input" value="<?php echo esc_attr($search_query); ?>" placeholder="Search subject or sender...">
+            <input type="search" name="s" class="gb-search-input" value="<?php echo esc_attr($search_query); ?>" placeholder="Search subject or sender..." aria-label="Search tickets">
         </div>
         
-        <select name="sort" class="gb-input" style="width:160px; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+        <select name="sort" class="gb-input" aria-label="Order" style="width:160px; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
             <option value="date_desc" <?php selected($orderby, 'date_desc'); ?>>Newest First</option>
             <option value="date_asc" <?php selected($orderby, 'date_asc'); ?>>Oldest First</option>
         </select>
@@ -141,10 +148,10 @@ if (isset($_POST['gb_resolve_ticket'])) {
 </form>
 
 <div class="gb-card" style="padding:0; overflow-x:auto; background: white; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);">
-    <table class="gb-helpdesk-table">
+    <table class="gb-helpdesk-table gb-table-cards">
         <thead>
             <tr>
-                <th style="width:36px;"><input type="checkbox" id="gb-hd-select-all" title="Select all on this page" style="width:16px; height:16px; cursor:pointer;"></th>
+                <th style="width:36px;"><input type="checkbox" id="gb-hd-select-all" title="Select all on this page" aria-label="Select all tickets on this page" style="width:16px; height:16px; cursor:pointer;"></th>
                 <th>Received</th>
                 <th>Sender</th>
                 <th>Subject & Preview</th>
@@ -152,125 +159,68 @@ if (isset($_POST['gb_resolve_ticket'])) {
             </tr>
         </thead>
         <tbody>
-            <?php 
+            <?php
             $args = [
                 'post_type' => 'gb_message',
                 'post_status' => 'publish',
-                'posts_per_page' => $per_page,
+                'posts_per_page' => -1,
+                'fields' => 'ids',
                 'orderby' => 'date',
                 'order' => ($orderby == 'date_asc') ? 'ASC' : 'DESC',
                 'meta_query' => [
-                    'relation' => 'AND',
-                    [
-                        'key' => '_gb_is_helpdesk',
-                        'value' => '1'
-                    ]
-                ]
+                    ['key' => '_gb_is_helpdesk', 'value' => '1'],
+                ],
             ];
-
-            if ($status_filter === 'spam') {
-                // Quarantine view: everything the filter flagged.
-                $args['meta_query'][] = [
-                    'key' => '_gb_spam',
-                    'value' => '1'
-                ];
-            } else {
-                // Spam never shows in the working views.
-                $args['meta_query'][] = [
-                    'relation' => 'OR',
-                    ['key' => '_gb_spam', 'compare' => 'NOT EXISTS'],
-                    ['key' => '_gb_spam', 'value' => '1', 'compare' => '!='],
-                ];
-
-                // Filter by Resolved Status
-                if ($status_filter == 'resolved') {
-                    $args['meta_query'][] = [
-                        'key' => '_gb_helpdesk_status',
-                        'value' => 'resolved'
-                    ];
-                } else {
-                    $args['meta_query'][] = [
-                        'relation' => 'OR',
-                        ['key' => '_gb_helpdesk_status', 'compare' => 'NOT EXISTS'],
-                        ['key' => '_gb_helpdesk_status', 'value' => 'resolved', 'compare' => '!='],
-                    ];
-                }
-            }
-
             if ($search_query) {
                 $args['s'] = $search_query;
             }
+            /*
+             * Sorted into Active, Resolved and Spam by the same rule as the
+             * counts above and the Needs you panel (gb_helpdesk_ticket_bucket),
+             * so a ticket answered from its message page is Resolved here too.
+             */
+            $gb_hd_ids = array_slice(array_values(array_filter((array) get_posts($args), static function ($id) use ($status_filter) {
+                return gb_helpdesk_ticket_bucket($id) === $status_filter;
+            })), 0, $per_page);
 
-            $messages = new WP_Query($args);
-
-            if($messages->have_posts()): while($messages->have_posts()): $messages->the_post(); 
-                $sender_name = get_post_meta(get_the_ID(), '_gb_sender_name', true);
-                $sender_email = get_post_meta(get_the_ID(), '_gb_sender_email', true);
-                $ticket_id = get_the_ID();
-                $content = get_the_content();
+            if ($gb_hd_ids): foreach ($gb_hd_ids as $ticket_id):
+                $sender_name = get_post_meta($ticket_id, '_gb_sender_name', true);
+                $sender_email = get_post_meta($ticket_id, '_gb_sender_email', true);
+                $content = (string) get_post_field('post_content', $ticket_id);
+                $gb_open_url = '?tab=support&action=view_message&id=' . (int) $ticket_id . '&from=helpdesk';
+                $gb_replied = trim((string) get_post_meta($ticket_id, '_gb_responded_date', true)) !== '';
                 ?>
-                <tr onmouseover="this.style.background='#fbfcfd'" onmouseout="this.style.background='transparent'" style="transition: background 0.2s;">
-                    <td>
-                        <input type="checkbox" class="gb-hd-cb" form="gb-hd-bulk" name="message_ids[]" value="<?php echo (int) $ticket_id; ?>" style="width:16px; height:16px; cursor:pointer;">
+                <tr>
+                    <td class="gb-cell-hide">
+                        <input type="checkbox" class="gb-hd-cb" form="gb-hd-bulk" name="message_ids[]" value="<?php echo (int) $ticket_id; ?>" aria-label="<?php echo esc_attr('Select ticket from ' . ($sender_name ?: $sender_email)); ?>" style="width:16px; height:16px; cursor:pointer;">
+                    </td>
+                    <td data-label="Received">
+                        <div style="font-weight:700; color:#1b5e20; white-space:nowrap;"><?php echo esc_html(gb_os_post_date($ticket_id)); ?></div>
+                        <div style="color:#64748b; font-size:11px;"><?php echo esc_html(date_i18n('g:ia', strtotime((string) get_post_field('post_date', $ticket_id)))); ?></div>
+                    </td>
+                    <td class="gb-cell-main">
+                        <div style="font-weight:700; color: #0f172a;"><?php echo esc_html($sender_name); ?></div>
+                        <div style="color:#64748b; font-size:12px;"><?php echo esc_html($sender_email); ?></div>
                     </td>
                     <td>
-                        <div style="font-weight:700; color:#1b5e20;"><?php echo get_the_date('M j, Y'); ?></div>
-                        <div style="color:#94a3b8; font-size:11px;"><?php echo get_the_time(); ?></div>
+                        <div style="font-weight:700; color:#334155; margin-bottom: 4px;"><?php echo esc_html(get_the_title($ticket_id)); ?></div>
+                        <div class="gb-hd-preview"><?php echo esc_html(wp_strip_all_tags($content)); ?></div>
+                        <?php if ($status_filter === 'resolved'): ?>
+                            <span class="<?php echo $gb_replied ? 'pill-active' : 'pill-trial'; ?>" style="display:inline-block; margin-top:6px; <?php echo $gb_replied ? '' : 'background:#f1f5f9; color:#475569;'; ?>"><?php echo $gb_replied ? 'Replied' : 'Resolved without a reply'; ?></span>
+                        <?php endif; ?>
                     </td>
-                    <td>
-                        <div style="font-weight:600; color: #0f172a;"><?php echo esc_html($sender_name); ?></div>
-                        <div style="color:#94a3b8; font-size:12px;"><?php echo esc_html($sender_email); ?></div>
-                    </td>
-                    <td>
-                        <div style="font-weight:700; color:#334155; margin-bottom: 4px;"><?php the_title(); ?></div>
-                        <div style="color:#64748b; font-size:12px; line-height:1.4; max-width: 350px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                            <?php echo wp_strip_all_tags($content); ?>
-                        </div>
-                    </td>
-                    <td style="text-align:right;">
-                        <div style="display: inline-flex; gap: 8px; align-items: center;">
-                            <button onclick="openMessageModal(<?php echo $ticket_id; ?>)" class="gb-btn-small-os">View</button>
-                            
-                            <?php if($status_filter != 'resolved'): ?>
-                            <form method="post" style="margin:0;">
-                                <input type="hidden" name="ticket_id" value="<?php echo $ticket_id; ?>">
-                                <?php wp_nonce_field('gb_helpdesk_resolve_' . $ticket_id, 'gb_helpdesk_nonce'); ?>
-                                <button type="submit" name="gb_resolve_ticket" class="gb-btn-small-os" style="color: #2e7d32; border-color: #2e7d32;">Resolve</button>
-                            </form>
+                    <td class="gb-cell-actions" style="text-align:right;">
+                        <div style="display:flex; gap:8px; align-items:center; justify-content:flex-end;">
+                            <a href="<?php echo esc_attr($gb_open_url); ?>" class="gb-btn-small-os gb-btn-reply">Open and reply</a>
+                            <?php if ($status_filter === 'active'): ?>
+                                <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['tab' => 'helpdesk', 'action' => 'resolve_ticket', 'id' => $ticket_id], home_url('/manager-dashboard')), 'gb_manager_action_resolve_ticket_' . $ticket_id)); ?>" class="gb-btn-small-os">Resolve</a>
+                            <?php elseif ($status_filter === 'resolved'): ?>
+                                <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['tab' => 'helpdesk', 'action' => 'reopen_ticket', 'id' => $ticket_id, 'status' => 'resolved'], home_url('/manager-dashboard')), 'gb_manager_action_reopen_ticket_' . $ticket_id)); ?>" class="gb-btn-small-os">Reopen</a>
                             <?php endif; ?>
-
-                            <a href="?tab=support&action=view_message&id=<?php echo $ticket_id; ?>" class="gb-btn-primary-os">
-                                <span class="dashicons dashicons-undo" style="font-size: 14px; width: 14px; height: 14px; margin-top: 1px;"></span> Reply
-                            </a>
-                        </div>
-
-                        <div id="msg-modal-<?php echo $ticket_id; ?>" class="gb-modal-overlay">
-                            <div style="background:white; width:100%; max-width:550px; border-radius:20px; padding:40px; position:relative; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);">
-                                <button onclick="openMessageModal(<?php echo $ticket_id; ?>)" style="position:absolute; top:24px; right:24px; border:none; background:none; font-size:24px; cursor:pointer; color:#94a3b8;">&times;</button>
-                                
-                                <span style="display:inline-block; background:#f1f5f9; color:#475569; padding:4px 12px; border-radius:6px; font-size:11px; font-weight:700; text-transform:uppercase; margin-bottom:16px; letter-spacing:0.05em;">Support Inquiry</span>
-                                <h3 style="margin:0 0 8px; font-size:24px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;"><?php the_title(); ?></h3>
-                                <p style="margin:0 0 32px; color:#64748b; font-size:14px;">From: <strong><?php echo esc_html($sender_name); ?></strong></p>
-                                
-                                <div style="background:#f8fafc; padding:24px; border-radius:12px; color:#334155; line-height:1.7; font-size:15px; margin-bottom:32px; border:1px solid #f1f5f9; white-space: pre-wrap;"><?php echo esc_html($content); ?></div>
-                                
-                                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-                                    <?php if($status_filter != 'resolved'): ?>
-                                    <form method="post" style="margin:0;">
-                                        <input type="hidden" name="ticket_id" value="<?php echo $ticket_id; ?>">
-                                        <?php wp_nonce_field('gb_helpdesk_resolve_' . $ticket_id, 'gb_helpdesk_nonce'); ?>
-                                        <button type="submit" name="gb_resolve_ticket" class="gb-btn-small-os" style="width:100%; height: 48px; border-color: #2e7d32; color: #2e7d32; font-size: 14px;">Resolve Ticket</button>
-                                    </form>
-                                    <?php else: ?>
-                                        <div></div>
-                                    <?php endif; ?>
-                                    <a href="?tab=support&action=view_message&id=<?php echo $ticket_id; ?>" class="gb-btn-primary-os" style="justify-content:center; height: 48px; font-size: 14px;">Send Reply</a>
-                                </div>
-                            </div>
                         </div>
                     </td>
                 </tr>
-            <?php endwhile; wp_reset_postdata(); else : ?>
+            <?php endforeach; else : ?>
                 <tr>
                     <td colspan="5" class="gb-table-empty">No tickets here.</td>
                 </tr>
@@ -313,8 +263,4 @@ if (isset($_POST['gb_resolve_ticket'])) {
     };
 })();
 
-function openMessageModal(id) {
-    const modal = document.getElementById('msg-modal-' + id);
-    modal.style.display = (modal.style.display === 'none' || modal.style.display === '') ? 'flex' : 'none';
-}
 </script>
