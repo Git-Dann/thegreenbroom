@@ -407,7 +407,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                     <?php endif; ?>
                 </div>
                 <h3 class="gb-card-title"><?php echo $is_live ? 'Verification' : 'Your application'; ?><?php echo $gb_pilot_paused ? ' · Paused' : ''; ?></h3>
-                <p style="color:var(--text-muted); font-size:0.9rem;"><?php echo $is_live ? 'Your checks, and your DBS renewal.' : 'Four short steps. Your DBS can follow later.'; ?></p>
+                <p style="color:var(--text-muted); font-size:0.9rem;"><?php echo $is_live ? 'Your checks, and your DBS renewal.' : ($profile_status === 'pending' ? 'Sent. See what happens next, and what to do while you wait.' : 'Four short steps. Your DBS can follow later.'); ?></p>
             </a>
 
             <a href="<?php echo gb_cleaner_preview_link(home_url('/settings'), $gb_preview); ?>" class="gb-card">

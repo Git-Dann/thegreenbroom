@@ -180,7 +180,23 @@ $gb_payment_class = static function($payment_status) {
             <?php echo esc_html($gb_rf_notices[$gb_rf_notice][2]); ?>
         </div>
     <?php endif; ?>
-    <form method="post">
+    <?php if (isset($_GET['msg']) && sanitize_key(wp_unslash($_GET['msg'])) === 'cancel_first'): ?>
+        <div class="gb-os-notice gb-os-notice-warn" role="alert" style="margin-bottom:16px; padding:12px 14px; border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:8px; font-size:13px;">
+            <strong>Not deleted.</strong> This booking has been paid for. Cancel it first (Cancel booking, then Save booking), so the customer is refunded and told. You can delete it after that.
+        </div>
+    <?php endif; ?>
+    <?php
+    // What cancelling will do, said before it happens (inc/refunds.php).
+    $gb_cancel_quote = function_exists('gb_booking_refund_quote') ? gb_booking_refund_quote($pid, null, false) : null;
+    if ($gb_cancel_quote && !empty($gb_cancel_quote['remaining_pence']) && empty($gb_cancel_quote['started'])) {
+        $gb_cancel_confirm = 'Cancel this booking? ' . (function_exists('gb_auto_refunds_enabled') && !gb_auto_refunds_enabled()
+            ? 'Automatic refunds are off, so you will need to refund ' . gb_refund_money($gb_cancel_quote['remaining_pence']) . ' yourself.'
+            : 'The customer will be refunded ' . gb_refund_money($gb_cancel_quote['remaining_pence']) . ' in full.') . ' The customer will be emailed.';
+    } else {
+        $gb_cancel_confirm = 'Cancel this booking? The customer will be emailed if the clean has not happened yet.';
+    }
+    ?>
+    <form method="post" data-cancel-confirm="<?php echo esc_attr($gb_cancel_confirm); ?>" data-was-cancelled="<?php echo (get_post_meta($pid, '_gb_booking_status', true) === 'cancelled' || $post->post_status === 'trash') ? '1' : '0'; ?>" onsubmit="var s=this.querySelector('select[name=post_status]'); return !(s && s.value==='trash' && this.getAttribute('data-was-cancelled')!=='1') || confirm(this.getAttribute('data-cancel-confirm'));">
         <input type="hidden" name="post_id" value="<?php echo $pid; ?>">
         <input type="hidden" name="gb_save_action" value="save_booking">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
@@ -192,7 +208,7 @@ $gb_payment_class = static function($payment_status) {
                         <?php echo esc_html($flow_label); ?>
                     </span>
                 </div>
-        <?php gb_os_header_open('Appointment #' . $pid, array_merge(['back' => '?tab=bookings', 'back_label' => 'Back to bookings', 'sub' => 'Manage schedule, assignment and customer details.'], ['after' => ob_get_clean()])); ?>
+        <?php gb_os_header_open('Booking #' . $pid, array_merge(['back' => '?tab=bookings', 'back_label' => 'Back to bookings', 'sub' => 'Manage schedule, assignment and customer details.'], ['after' => ob_get_clean()])); ?>
             <div class="gb-header-actions">
                 <?php
                 // A customer cancelling only marks the booking cancelled; the
@@ -203,10 +219,10 @@ $gb_payment_class = static function($payment_status) {
                 <select name="post_status" class="gb-header-select">
                     <option value="publish" <?php selected($gb_bk_status, 'publish'); ?>>Confirm Booking</option>
                     <option value="pending" <?php selected($gb_bk_status, 'pending'); ?>>Set to Pending</option>
-                    <option value="trash" <?php selected($gb_bk_status, 'trash'); ?>>Cancel Appointment</option>
+                    <option value="trash" <?php selected($gb_bk_status, 'trash'); ?>>Cancel booking</option>
                 </select>
                 <button type="submit" class="gb-header-btn">
-                    Update Appointment
+                    Save booking
                 </button>
             </div>
         </div>
@@ -323,7 +339,7 @@ $gb_payment_class = static function($payment_status) {
                         <span class="dashicons dashicons-shield"></span> System Log
                     </div>
                     <div class="gb-log-item">Booking Created: <strong><?php echo get_the_date('M j, Y', $pid); ?></strong></div>
-                    <div class="gb-log-item">Flow Status: <strong><?php echo esc_html($flow_label); ?></strong></div>
+                    <div class="gb-log-item">Status: <strong><?php echo esc_html($flow_label); ?></strong></div>
                     <div class="gb-log-item">Payment Status: <strong><?php echo esc_html($gb_payment_label($payment_status, $payment_provider)); ?></strong></div>
                     <?php if ($destination_account_id !== ''): ?>
                         <div class="gb-log-item">Connected Account: <strong><?php echo esc_html($destination_account_id); ?></strong></div>
@@ -395,7 +411,7 @@ $gb_payment_class = static function($payment_status) {
                     <th>Customer</th>
                     <th>Service</th>
                     <th>Assigned To</th>
-                    <th>Flow Status</th>
+                    <th>Status</th>
                     <th>Payment</th>
                     <th>Total</th>
                     <th style="text-align:right;">Action</th>

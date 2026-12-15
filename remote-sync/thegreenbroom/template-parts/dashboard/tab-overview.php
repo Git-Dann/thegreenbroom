@@ -299,7 +299,7 @@ $active_services_count = (int) $service_post_counts->publish;
         <div class="gb-widget-head">🚀 Quick Launch</div>
         <div class="gb-widget-body">
             <div class="gb-quick-action-grid">
-                <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-small-os">Add Pro</a>
+                <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-small-os">Add cleaner</a>
                 <a href="?tab=blog" class="gb-btn-small-os">New Post</a>
                 <a href="?tab=bookings" class="gb-btn-small-os">Jobs</a>
                 <a href="?tab=support" class="gb-btn-small-os">Inbox</a>

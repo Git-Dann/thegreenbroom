@@ -28,7 +28,7 @@ class GB_Roles {
 
     public function register_roles() {
         add_role( 'gb_client', 'Client', array( 'read' => true ) );
-        add_role( 'gb_cleaner', 'Cleaner', array( 'read' => true, 'upload_files' => true ) );
+        add_role( 'gb_cleaner', 'Cleaner', array( 'read' => true ) ); // No media library: see the theme's inc/roles.php.
     }
 
     /**

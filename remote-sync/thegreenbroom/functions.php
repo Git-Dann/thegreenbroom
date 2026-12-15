@@ -857,6 +857,90 @@ function gb_get_resource_attachment_id( $resource ) {
     return (int) get_post_meta( $settings_id, '_gb_resource_' . sanitize_key( (string) $resource ), true );
 }
 
+/* --------------------------------------------------------------------------
+ * Keeping replacement resource PDFs private
+ *
+ * A manager can upload a replacement for a bundled PDF (Settings). That
+ * upload is an ordinary media-library file: listed by the public media API
+ * and downloadable by anyone with its address, which defeated the login and
+ * role checks in gb_handle_resource_download(). So the file is moved to the
+ * private store above the web root (the same one as ID and DBS documents)
+ * and kept out of the media API. The download handler still finds it,
+ * because it reads the attachment's file path.
+ * ------------------------------------------------------------------------ */
+
+/** Attachment ids currently used as replacements for protected resources. */
+function gb_protected_resource_attachment_ids() {
+    $ids = array();
+    foreach ( array( 'cleaner-handbook', 'make-the-most-of-your-eco-cleaner', 'certificate-of-insurance' ) as $resource ) {
+        $id = gb_get_resource_attachment_id( $resource );
+        if ( $id ) {
+            $ids[] = $id;
+        }
+    }
+    return $ids;
+}
+
+/** Move one attachment's file (and any preview images) into the private store. */
+function gb_protect_resource_attachment( $attachment_id ) {
+    $attachment_id = (int) $attachment_id;
+    $private       = ( class_exists( 'GB_Uploads' ) && method_exists( 'GB_Uploads', 'private_dir' ) ) ? GB_Uploads::private_dir() : '';
+    $path          = $attachment_id ? get_attached_file( $attachment_id ) : '';
+    if ( $private === '' || ! $path || ! is_readable( $path ) || strpos( $path, $private ) === 0 ) {
+        return false;
+    }
+    $dir = trailingslashit( $private ) . 'resources/';
+    if ( ! file_exists( $dir ) && ! wp_mkdir_p( $dir ) ) {
+        return false;
+    }
+    $target = $dir . wp_unique_filename( $dir, basename( $path ) );
+    if ( ! @rename( $path, $target ) ) {
+        return false;
+    }
+    // PDF preview images WordPress made from page one would show its contents.
+    $meta = wp_get_attachment_metadata( $attachment_id );
+    if ( is_array( $meta ) && ! empty( $meta['sizes'] ) ) {
+        foreach ( $meta['sizes'] as $size ) {
+            if ( ! empty( $size['file'] ) ) {
+                @unlink( trailingslashit( dirname( $path ) ) . basename( $size['file'] ) );
+            }
+        }
+        $meta['sizes'] = array();
+        wp_update_attachment_metadata( $attachment_id, $meta );
+    }
+    update_attached_file( $attachment_id, $target );
+    return true;
+}
+
+/** One-off, and whenever a replacement is chosen in Settings. */
+function gb_protect_all_resource_attachments() {
+    foreach ( gb_protected_resource_attachment_ids() as $id ) {
+        gb_protect_resource_attachment( $id );
+    }
+}
+add_action( 'updated_post_meta', 'gb_protect_resource_on_save', 10, 4 );
+add_action( 'added_post_meta', 'gb_protect_resource_on_save', 10, 4 );
+function gb_protect_resource_on_save( $meta_id, $object_id, $meta_key, $value ) {
+    if ( in_array( $meta_key, array( '_gb_resource_cleaner-handbook', '_gb_resource_make-the-most-of-your-eco-cleaner', '_gb_resource_certificate-of-insurance' ), true ) && (int) $value ) {
+        gb_protect_resource_attachment( (int) $value );
+    }
+}
+
+// Never listed by the public media API.
+add_filter( 'rest_attachment_query', function ( $args ) {
+    $hide = gb_protected_resource_attachment_ids();
+    if ( $hide ) {
+        $args['post__not_in'] = array_merge( isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array(), $hide );
+    }
+    return $args;
+} );
+add_filter( 'rest_prepare_attachment', function ( $response, $post ) {
+    if ( in_array( (int) $post->ID, gb_protected_resource_attachment_ids(), true ) && ! current_user_can( 'upload_files' ) ) {
+        return new WP_Error( 'rest_forbidden', 'Not available.', array( 'status' => 404 ) );
+    }
+    return $response;
+}, 10, 2 );
+
 /**
  * True when a document is actually available (uploaded or bundled).
  */
@@ -2157,6 +2241,16 @@ function gb_seed_verification_log_baseline() {
  * comes out as a file. Manager-only, nonce-signed, and it contains no identity
  * data: what was checked, when, by whom, and each document's fingerprint.
  */
+
+/**
+ * A cell that Excel will show as text. A value starting with =, +, - or @
+ * (a cleaner can type their own name) would otherwise run as a formula.
+ */
+function gb_csv_safe( $value ) {
+    $value = (string) $value;
+    return ( $value !== '' && strpbrk( $value[0], "=+-@\t\r" ) !== false ) ? "'" . $value : $value;
+}
+
 function gb_export_verification_log() {
     if ( ! isset( $_GET['gb_action'] ) || $_GET['gb_action'] !== 'export_verification_log' ) {
         return;
@@ -2186,7 +2280,7 @@ function gb_export_verification_log() {
     $out = fopen( 'php://output', 'w' );
 
     fputcsv( $out, array( 'The Green Broom - verification audit trail' ) );
-    fputcsv( $out, array( 'Cleaner', $cleaner ) );
+    fputcsv( $out, array( 'Cleaner', gb_csv_safe( $cleaner ) ) );
     fputcsv( $out, array( 'Profile ID', $cleaner_id ) );
     fputcsv( $out, array( 'Exported', current_time( 'mysql' ) ) );
     fputcsv( $out, array( 'Exported by', wp_get_current_user()->user_email ) );
@@ -2202,13 +2296,13 @@ function gb_export_verification_log() {
             $details[] = ucfirst( str_replace( '_', ' ', $key ) ) . ': ' . $value;
         }
 
-        fputcsv( $out, array(
+        fputcsv( $out, array_map( 'gb_csv_safe', array(
             isset( $entry['at'] ) ? $entry['at'] : '',
             isset( $entry['at_gmt'] ) ? $entry['at_gmt'] : '',
             GB_Verification_Log::describe( $entry['event'] ),
             implode( ' | ', $details ),
             isset( $entry['actor'] ) ? $entry['actor'] : '',
-        ) );
+        ) ) );
     }
 
     fclose( $out );
@@ -2770,7 +2864,7 @@ require_once get_template_directory() . '/inc/identity-guard.php';
    also makes the run order explicit rather than an accident of hook priority.
    ========================================================================== */
 
-const GB_MIGRATION_VERSION = 27;
+const GB_MIGRATION_VERSION = 28;
 
 function gb_run_one_time_migrations() {
     if ( (int) get_option( 'gb_migration_version', 0 ) >= GB_MIGRATION_VERSION ) {
@@ -2828,7 +2922,9 @@ function gb_run_one_time_migrations() {
         'gb_tidy_existing_names',
         'gb_sync_saved_schedules',
         // Profile addresses without the surname, to match "Cara J." (inc/cleaner-display-name.php).
-        'gb_sync_all_cleaner_slugs'
+        'gb_sync_all_cleaner_slugs',
+        // Replacement handbook/insurance PDFs out of public uploads.
+        'gb_protect_all_resource_attachments'
     );
 
     foreach ( $migrations as $migration ) {

@@ -117,6 +117,12 @@ function gb_manager_todo_items( $include_dismissed = false ) {
                 $what .= ' Their DBS is on its way.';
             }
             $items[] = array( 'who' => get_the_title( $id ), 'what' => $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review', 'group' => 'applications', 'revision' => $revision );
+        } elseif ( function_exists( 'gb_cleaner_approval_blockers' ) ) {
+            // Nothing on the usual list, but still not ready (a referee yet to
+            // reply, a DBS on its way, a document missing). Keep them in view
+            // rather than letting a sent application drop off the list.
+            $blockers = array_slice( (array) gb_cleaner_approval_blockers( $id ), 0, 3 );
+            $items[]  = array( 'who' => get_the_title( $id ), 'what' => 'Waiting for: ' . implode( ', ', $blockers ) . '.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Open', 'group' => 'applications', 'revision' => $revision );
         }
     }
 

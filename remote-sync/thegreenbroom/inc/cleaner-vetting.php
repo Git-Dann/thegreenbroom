@@ -751,8 +751,9 @@ function gb_vetting_daily() {
     $now = current_time( 'timestamp' );
 
     // 1. Untouched for months: delete their ID and DBS. Every unfinished
-    // application, paused or not, however many there are.
-    $all_drafts = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'draft', 'posts_per_page' => -1, 'fields' => 'ids' ) );
+    // application, paused or not, however many there are, and sent ones
+    // nobody has touched in that time either (UK GDPR: not kept forever).
+    $all_drafts = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => array( 'draft', 'pending', 'trash' ), 'posts_per_page' => -1, 'fields' => 'ids' ) );
     foreach ( $all_drafts as $id ) {
         if ( $now - gb_cleaner_last_activity( $id ) > gb_document_purge_months() * 30 * DAY_IN_SECONDS ) {
             $docs = function_exists( 'gb_get_cleaner_verification_documents' ) ? gb_get_cleaner_verification_documents( $id ) : array();
@@ -869,6 +870,24 @@ function gb_vetting_daily() {
     }
 }
 add_action( 'gb_vetting_daily', 'gb_vetting_daily' );
+
+/*
+ * A cleaner deleted in Manager OS (moved to the bin) or deleted for good:
+ * their ID and DBS go with them. Once the bin is emptied nothing could find
+ * the files again, so they would otherwise sit in the private store forever.
+ */
+function gb_purge_documents_on_delete( $post_id ) {
+    if ( get_post_type( $post_id ) !== 'gb_cleaner' || ! function_exists( 'gb_purge_cleaner_verification_documents' ) ) {
+        return;
+    }
+    $docs = function_exists( 'gb_get_cleaner_verification_documents' ) ? gb_get_cleaner_verification_documents( $post_id ) : array();
+    if ( ! empty( $docs ) ) {
+        gb_vetting_log( $post_id, 'documents_deleted', array( 'reason' => 'Cleaner deleted' ) );
+        gb_purge_cleaner_verification_documents( $post_id );
+    }
+}
+add_action( 'wp_trash_post', 'gb_purge_documents_on_delete' );
+add_action( 'before_delete_post', 'gb_purge_documents_on_delete' );
 
 function gb_send_application_nudge( $cleaner_id, $day ) {
     $user = gb_vetting_cleaner_user( $cleaner_id );

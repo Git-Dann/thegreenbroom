@@ -474,6 +474,8 @@ gb_cleaner_preview_toolbar($gb_preview);
                 $gb_todo[] = array('label' => 'Write a few lines about you', 'hint' => 'Your experience, and what you love about cleaning.', 'done' => !$gb_has_gap('About me'), 'url' => gb_cleaner_preview_link(home_url('/edit-profile/'), $gb_preview), 'button' => 'Write about me');
                 $gb_todo[] = array('label' => 'Choose your services and rate', 'hint' => 'What you offer, and your hourly rate.', 'done' => !$gb_has_gap('At least one service') && !$gb_has_gap('An hourly rate'), 'url' => gb_cleaner_preview_link(home_url('/edit-profile/'), $gb_preview), 'button' => 'Choose my services');
                 $gb_todo[] = array('label' => 'Set your working week', 'hint' => 'The days and hours customers can book you.', 'done' => !$gb_has_gap('Working week (Schedule)'), 'url' => gb_cleaner_preview_link(home_url('/schedule/'), $gb_preview), 'button' => 'Set my week');
+                // Without payouts, customers cannot book them even once live.
+                $gb_todo[] = array('label' => 'Set up payouts', 'hint' => 'So we can pay you for every clean. About five minutes with Stripe.', 'done' => get_post_meta($cleaner_id, '_gb_stripe_payouts_enabled', true) === '1', 'url' => gb_cleaner_preview_link(home_url('/settings/#gb-payouts'), $gb_preview), 'button' => 'Set up payouts');
                 $gb_first = null;
                 // The main button is the first thing they can do today (the DBS
                 // is listed, but it cannot be added until it arrives).
@@ -603,6 +605,7 @@ gb_cleaner_preview_toolbar($gb_preview);
                     <?php else: ?>
                     <div class="gb-form-group" id="gb-document-id">
                         <label class="gb-label" for="gb-doc-id">Passport or driving licence</label>
+                        <p class="gb-hint" style="margin:0 0 8px;">JPG, PNG or PDF, up to 8MB.</p>
                         <?php if ($gb_has_id): ?><p class="gb-apply-have">&#10003; We have this. Choose a file only to replace it.</p><?php endif; ?>
                         <input id="gb-doc-id" type="file" name="doc_id" accept=".jpg,.jpeg,.png,.pdf" <?php echo $gb_has_id ? '' : 'required'; ?>>
                     </div>
@@ -619,6 +622,7 @@ gb_cleaner_preview_toolbar($gb_preview);
                             </div>
                         <?php endif; ?>
                         <div data-dbs-route="have" <?php echo $gb_route === 'getting' ? 'hidden' : ''; ?>>
+                            <p class="gb-hint" style="margin:0 0 8px;">JPG, PNG or PDF, up to 8MB.</p>
                             <input id="gb-doc-dbs" type="file" name="doc_dbs" accept=".jpg,.jpeg,.png,.pdf" <?php echo $gb_has_dbs || $gb_route === 'getting' ? '' : 'required'; ?> data-required-when-have="<?php echo $gb_has_dbs ? '0' : '1'; ?>">
                             <div style="margin-top:14px; max-width:240px;">
                                 <label class="gb-label" for="gb-dbs-date">Date of issue</label>
@@ -644,7 +648,7 @@ gb_cleaner_preview_toolbar($gb_preview);
 
                 <?php elseif ($gb_view === 'references'): ?>
                     <h2 class="gb-apply-title" id="gb-step-references">References</h2>
-                    <p class="gb-apply-lead">Two people who can vouch for you, like a past employer or client. Not a relative.</p>
+                    <p class="gb-apply-lead">Two people who can vouch for you, like a past employer or client. Not a relative. We will email them, so let them know to expect it.</p>
                     <?php foreach ([
                         ['1', $v_ref1_name, $v_ref1_addr, $v_ref1_email, $v_ref1_rel, $v_ref1_notrel, $v_ref1_phone],
                         ['2', $v_ref2_name, $v_ref2_addr, $v_ref2_email, $v_ref2_rel, $v_ref2_notrel, $v_ref2_phone],
@@ -653,7 +657,7 @@ gb_cleaner_preview_toolbar($gb_preview);
                             <legend class="gb-apply-ref-title">Referee <?php echo esc_html($rn); ?></legend>
                             <div class="gb-grid-2" style="gap:0 16px;">
                                 <div class="gb-form-group"><label class="gb-label" for="<?php echo esc_attr($rid); ?>-name">Full name</label><input class="gb-input" id="<?php echo esc_attr($rid); ?>-name" type="text" name="ref<?php echo esc_attr($rn); ?>_name" value="<?php echo esc_attr($r_name); ?>" autocomplete="off" required></div>
-                                <div class="gb-form-group"><label class="gb-label" for="<?php echo esc_attr($rid); ?>-rel">How you know them</label><input class="gb-input" id="<?php echo esc_attr($rid); ?>-rel" type="text" name="ref<?php echo esc_attr($rn); ?>_relationship" value="<?php echo esc_attr($r_rel); ?>" placeholder="Former employer" maxlength="120" required></div>
+                                <div class="gb-form-group"><label class="gb-label" for="<?php echo esc_attr($rid); ?>-rel">How you know them</label><input class="gb-input" id="<?php echo esc_attr($rid); ?>-rel" type="text" name="ref<?php echo esc_attr($rn); ?>_relationship" value="<?php echo esc_attr($r_rel); ?>" placeholder="e.g. Former employer" maxlength="120" required></div>
                                 <div class="gb-form-group"><label class="gb-label" for="<?php echo esc_attr($rid); ?>-email">Email</label><input class="gb-input" id="<?php echo esc_attr($rid); ?>-email" type="email" name="ref<?php echo esc_attr($rn); ?>_email" value="<?php echo esc_attr($r_email); ?>" autocomplete="off" required></div>
                                 <div class="gb-form-group"><label class="gb-label" for="<?php echo esc_attr($rid); ?>-phone">Phone</label><input class="gb-input" id="<?php echo esc_attr($rid); ?>-phone" type="tel" name="ref<?php echo esc_attr($rn); ?>_phone" value="<?php echo esc_attr($r_phone); ?>" autocomplete="off" required></div>
                             </div>

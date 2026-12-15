@@ -232,6 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
          * this cleaner (pending, made in the last 30 minutes) - otherwise two
          * people could pay for the same slot. Cancelled ones free the slot.
          */
+        $gb_own_attempts = [];
         $existing = new WP_Query([
             'post_type'      => 'gb_booking',
             'post_status'    => ['publish', 'pending'],
@@ -249,7 +250,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 if (in_array(get_post_meta(get_the_ID(), '_gb_booking_status', true), ['cancelled', 'abandoned'], true)) {
                     continue;
                 }
-                if (get_post_status() === 'pending' && (time() - (int) get_post_time('U', true)) > 30 * MINUTE_IN_SECONDS) {
+                // A checkout holds the slot for 35 minutes; its payment page
+                // closes after 31 (expires_at below), so a held slot cannot be
+                // paid for once it has been let go.
+                if (get_post_status() === 'pending' && (time() - (int) get_post_time('U', true)) > 35 * MINUTE_IN_SECONDS) {
                     continue;
                 }
                 // The customer's own unpaid attempt does not block them
@@ -258,6 +262,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 if (get_post_status() === 'pending' && get_post_meta(get_the_ID(), '_gb_payment_status', true) !== 'paid'
                     && ((get_current_user_id() && (int) get_post_field('post_author', get_the_ID()) === get_current_user_id())
                         || strtolower((string) get_post_meta(get_the_ID(), '_gb_customer_email', true)) === strtolower($form_data['email']))) {
+                    // A signed-in customer's earlier payment page is closed when
+                    // this one opens (below). Not on a typed email alone, which
+                    // anyone could enter; a second payment for the same slot is
+                    // still caught and refunded when it lands (inc/stripe.php).
+                    if (get_current_user_id() && (int) get_post_field('post_author', get_the_ID()) === get_current_user_id()) {
+                        $gb_own_attempts[] = get_the_ID();
+                    }
                     continue;
                 }
                 $ex_time = get_post_meta(get_the_ID(), '_gb_booking_time', true);
@@ -407,7 +418,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 $session_args['payment_intent_data']['transfer_data'] = [
                     'destination' => $destination_account_id,
                 ];
-                $session_args['payment_intent_data']['on_behalf_of'] = $destination_account_id;
+                // No on_behalf_of: cleaners' Connect accounts are created to
+                // receive transfers only (inc/stripe.php), and Stripe refuses
+                // on_behalf_of for an account that cannot take card payments.
+                // The Green Broom is the merchant; the transfer pays the cleaner.
+            }
+
+            // The payment page closes after 31 minutes (Stripe's minimum is
+            // 30), inside the 35-minute hold on the slot.
+            $session_args['expires_at'] = time() + 31 * MINUTE_IN_SECONDS;
+
+            // Close any earlier payment page this customer opened for the same
+            // slot (the back button on Stripe's page), so it cannot also be paid.
+            foreach (array_unique(isset($gb_own_attempts) ? $gb_own_attempts : []) as $gb_old_id) {
+                $gb_old_session = (string) get_post_meta($gb_old_id, '_gb_stripe_checkout_session_id', true);
+                if ($gb_old_session !== '' && get_post_meta($gb_old_id, '_gb_payment_status', true) !== 'paid') {
+                    $gb_expired = gb_stripe_api_request('checkout/sessions/' . rawurlencode($gb_old_session) . '/expire', [], 'POST');
+                    if (!is_wp_error($gb_expired)) {
+                        update_post_meta($gb_old_id, '_gb_booking_status', 'abandoned');
+                    }
+                }
             }
 
             $checkout_session = gb_stripe_api_request('checkout/sessions', $session_args, 'POST');

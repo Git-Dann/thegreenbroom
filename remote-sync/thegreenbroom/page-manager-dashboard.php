@@ -560,6 +560,10 @@ if (isset($_POST['gb_save_action'])) {
         if (!in_array($cleaner_status, $allowed_cleaner_statuses, true)) {
             $cleaner_status = 'draft';
         }
+        // "Approve and make live" (cleaner-edit.php): the same save, status live.
+        if (!empty($_POST['gb_approve_live'])) {
+            $cleaner_status = 'publish';
+        }
 
         /*
          * Going live from this form gets the same hard check as the Approve
@@ -1026,6 +1030,13 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
             // appeared to do nothing for confirmed, pending OR cancelled
             // bookings. Permanently delete bookings so they actually disappear.
             if ($ptype === 'gb_booking') {
+                // A paid booking that is still on must be cancelled first, so
+                // the customer is refunded and told (inc/refunds.php). Deleting
+                // it outright would skip both, and Stripe could no longer match
+                // a later refund to it.
+                if (get_post_status($mid) !== 'trash' && get_post_meta($mid, '_gb_payment_status', true) === 'paid') {
+                    wp_redirect(home_url('/manager-dashboard?tab=bookings&action=edit&id=' . $mid . '&msg=cancel_first')); exit;
+                }
                 wp_delete_post($mid, true);
             } else {
                 wp_trash_post($mid);
@@ -1120,6 +1131,8 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-needs-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
         .gb-needs-btn .dashicons { font-size: 16px; width: 16px; height: 16px; color: #2e7d32; }
         .gb-needs-btn .gb-nav-count { margin-left: 2px; }
+        button.gb-nav-item.gb-nav-needs { width: 100%; background: none; border-top: 0; border-right: 0; border-bottom: 0; font-family: inherit; line-height: inherit; text-align: left; cursor: pointer; }
+        .gb-mobile-needs { position: relative; display: none; }
         /* On a phone the two dashboard buttons sit side by side, equal width. */
         @media (max-width: 760px) {
             .gb-main .gb-os-header .gb-os-header-actions { display: flex !important; flex-wrap: nowrap; gap: 10px; width: 100%; }
@@ -1179,6 +1192,14 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
             }
             .gb-mobile-bar img { height: 30px; width: auto; display: block; background: #fff; padding: 5px 8px; border-radius: 7px; }
             .gb-mobile-title { color: #e2e8f0; font-size: 14px; font-weight: 700; margin-left: auto; text-transform: capitalize; }
+            .gb-mobile-needs {
+                display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+                height: 42px; min-width: 42px; padding: 0 10px; box-sizing: border-box;
+                background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+                border-radius: 9px; color: #fff; cursor: pointer;
+            }
+            .gb-mobile-needs .dashicons { font-size: 20px; width: 20px; height: 20px; }
+            .gb-mobile-needs .gb-nav-count { margin-left: 0; }
             .gb-menu-btn {
                 display: inline-flex; align-items: center; justify-content: center;
                 width: 42px; height: 42px; flex: 0 0 42px; padding: 0;
@@ -1304,6 +1325,11 @@ $gb_todo_n = count($gb_todo);
         </button>
         <img src="https://thegreenbroom.uk/wp-content/uploads/2025/12/tgb-main-logo.png" alt="Green Broom">
         <span class="gb-mobile-title"><?php echo esc_html(str_replace('-', ' ', $tab === 'overview' ? 'Dashboard' : $tab)); ?></span>
+        <?php // Needs you from any tab on a phone, not only the Dashboard. ?>
+        <button type="button" class="gb-mobile-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false" aria-label="<?php echo esc_attr('Needs you' . ($gb_todo_n ? ', ' . $gb_todo_n . ' waiting' : '')); ?>">
+            <span class="dashicons dashicons-bell" aria-hidden="true"></span>
+            <?php if ($gb_todo_n): ?><span class="gb-nav-count" aria-hidden="true"><?php echo (int) $gb_todo_n; ?></span><?php endif; ?>
+        </button>
     </header>
     <div class="gb-sidebar-backdrop" id="gb-sidebar-backdrop" hidden></div>
 
@@ -1330,6 +1356,11 @@ $gb_todo_n = count($gb_todo);
         
         <div class="gb-nav-scroll">
         <a href="?tab=overview" class="gb-nav-item <?php echo $tab=='overview'||$tab=='dashboard'?'active':''; ?>"><span class="dashicons dashicons-dashboard"></span> Dashboard</a>
+        <?php // The same Needs you panel, from any tab. ?>
+        <button type="button" class="gb-nav-item gb-nav-needs" data-needs-open aria-controls="gb-needs-panel" aria-expanded="false">
+            <span class="dashicons dashicons-bell"></span> Needs you
+            <?php if ($gb_todo_n): ?><span class="gb-nav-count"><?php echo (int) $gb_todo_n; ?><span class="screen-reader-text" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"> waiting</span></span><?php endif; ?>
+        </button>
         <a href="?tab=analytics" class="gb-nav-item <?php echo $tab=='analytics'?'active':''; ?>"><span class="dashicons dashicons-chart-bar"></span> Analytics</a>
         <a href="?tab=bookings" class="gb-nav-item <?php echo $tab=='bookings'?'active':''; ?>"><span class="dashicons dashicons-calendar-alt"></span> Bookings</a>
         <a href="?tab=cleaners" class="gb-nav-item <?php echo $tab=='cleaners'?'active':''; ?>"><span class="dashicons dashicons-id"></span> Manage Cleaners</a>
@@ -1420,7 +1451,7 @@ $gb_todo_n = count($gb_todo);
         if (file_exists($file)) { 
             include $file; 
         } else { 
-            echo '<div class="gb-card">Module not found: '.esc_html($tab).'</div>';
+            echo '<div class="gb-os-card"><div class="gb-os-body">That page does not exist. <a href="?tab=overview">Back to the Dashboard</a></div></div>';
         }
         ?>
 

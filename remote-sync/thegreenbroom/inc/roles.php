@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Register Custom Roles
 function gb_register_roles() {
     add_role( 'gb_manager', 'Manager', array('read'=>true, 'edit_posts'=>true, 'edit_others_posts'=>true, 'upload_files'=>true));
-    add_role( 'gb_cleaner', 'Cleaner', array('read'=>true, 'upload_files'=>true, 'edit_posts'=>false));
+    add_role( 'gb_cleaner', 'Cleaner', array('read'=>true, 'upload_files'=>false, 'edit_posts'=>false));
     add_role( 'gb_customer', 'Customer', array('read'=>true, 'upload_files'=>false, 'edit_posts'=>false));
 
     // add_role() is a no-op if the role already exists in the DB, so any
@@ -29,7 +29,7 @@ function gb_register_roles() {
     // attachment during image editing).
     $required_caps = array(
         'gb_manager'  => array('read', 'edit_posts', 'edit_others_posts', 'upload_files'),
-        'gb_cleaner'  => array('read', 'upload_files'),
+        'gb_cleaner'  => array('read'),
         'gb_customer' => array('read'),
     );
     foreach ( $required_caps as $role_key => $caps ) {
@@ -42,6 +42,17 @@ function gb_register_roles() {
                 $role->add_cap( $cap );
             }
         }
+    }
+
+    /*
+     * Cleaners no longer get the media library. Their profile photo is saved
+     * with media_handle_sideload (inc/cleaner-profiles.php), which does not
+     * need it, and with it any new sign-up could browse every file on the
+     * site and host their own files on the domain.
+     */
+    $cleaner = get_role( 'gb_cleaner' );
+    if ( $cleaner && $cleaner->has_cap( 'upload_files' ) ) {
+        $cleaner->remove_cap( 'upload_files' );
     }
 }
 add_action('init', 'gb_register_roles');

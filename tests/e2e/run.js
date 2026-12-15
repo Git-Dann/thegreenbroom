@@ -162,9 +162,9 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}#verification`);
   await nick.fill('#gb-dbs-number', '001234567890');
   for (const k of ['_gb_check_id', '_gb_check_dbs', '_gb_check_refs']) await nick.check(`input[type=checkbox][name=${k}]`);
-  await nick.selectOption('select[name=post_status]', 'publish');
-  await go(nick, 'button:has-text("Save Changes")');
-  check((await meta(nick, amy)).post.post_status === 'publish', 'Cleaner goes live once checks are ticked');
+  check(await nick.locator('button[name=gb_approve_live]').count() === 1, 'An application has an Approve and make live button');
+  await go(nick, 'button[name=gb_approve_live]');
+  check((await meta(nick, amy)).post.post_status === 'publish', 'Approve and make live puts the cleaner live once checks are ticked');
   check((await mails(nick)).some((m) => m.to === 'amy@example.com' && m.subject === 'You are live on The Green Broom'), 'Live email sent');
   check(!/Amy/.test(await todo()), 'A live cleaner drops off Needs you today');
 
@@ -249,6 +249,11 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const listing = await pub.innerText('body');
   check(/Cara L\./.test(listing) && !/Cara Live/.test(listing), 'Listings show first name and initial, not the surname');
   await pub.context().close();
+
+  /* ---------------- Review fixes ---------------- */
+  await nick.goto(`${B}/manager-dashboard/?tab=bookings`);
+  await nick.click('.gb-nav-needs');
+  check(await nick.locator('#gb-needs-panel.is-open').count() === 1, 'Needs you opens from any tab, not only the Dashboard');
 
   /* ---------------- Phones: nothing scrolls sideways ---------------- */
   const pages = [

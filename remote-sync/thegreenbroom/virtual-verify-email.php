@@ -170,9 +170,14 @@ get_header();
 <section class="gb-verify-page">
     <div class="gb-verify-shell">
         <div class="gb-verify-card">
-            <span class="gb-verify-kicker">Account Security</span>
-            <h1 class="gb-verify-title">Verify your email</h1>
-            <p class="gb-verify-copy">The Green Broom uses email verification to protect cleaner and customer accounts before dashboard access, password resets, and booking management continue.</p>
+            <span class="gb-verify-kicker">Your account</span>
+            <?php if ( $email_status === 'verified' ) : ?>
+                <h1 class="gb-verify-title">You're verified</h1>
+                <p class="gb-verify-copy">Thank you. Your email address is confirmed and your account is ready.</p>
+            <?php else : ?>
+                <h1 class="gb-verify-title">Check your inbox</h1>
+                <p class="gb-verify-copy">We have sent you an email with a link to confirm your address. Click it and you are in. This keeps your account safe.</p>
+            <?php endif; ?>
 
             <div class="gb-verify-banner <?php echo esc_attr( $status_tone ); ?>">
                 <?php echo esc_html( $status_message ); ?>
@@ -192,7 +197,7 @@ get_header();
                     <a href="<?php echo esc_url( wp_logout_url( home_url( '/login' ) ) ); ?>" class="gb-verify-btn">Log out</a>
                 </form>
                 <p class="gb-verify-footnote">
-                    No message yet? Check spam, promotions, or corporate filters. Resend is rate-limited to avoid abuse.
+                    Not arrived after a few minutes? Check your spam or promotions folder, then send it again.
                 </p>
                 <?php
                 /*

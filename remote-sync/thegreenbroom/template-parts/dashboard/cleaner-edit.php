@@ -516,6 +516,27 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             </div>
 
             <?php if ($pid && $post->post_status !== 'publish' && !$gb_is_declined): ?>
+                <?php
+                /*
+                 * One button to approve, instead of ticking the checks, changing
+                 * the status box and pressing Save. It saves the whole form
+                 * (including any ticks just made) with the status set to live,
+                 * and the same server-side check still refuses it if anything
+                 * is missing, saying what.
+                 */
+                $gb_approve_blockers = function_exists('gb_cleaner_approval_blockers') ? (array) gb_cleaner_approval_blockers($pid) : array();
+                ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Approve</div></div></div>
+                    <div class="gb-os-body" style="font-size:13px;">
+                        <?php if ($gb_approve_blockers): ?>
+                            <div style="color:#64748b; margin-bottom:10px;">Still needed: <?php echo esc_html(implode(', ', $gb_approve_blockers)); ?>. Tick the checks above as you complete them.</div>
+                        <?php else: ?>
+                            <div style="color:#166534; font-weight:700; margin-bottom:10px;">&#10003; Everything is checked.</div>
+                        <?php endif; ?>
+                        <button type="submit" form="gb-cleaner-form" name="gb_approve_live" value="1" class="gb-header-btn" style="background:#2e7d32; color:#fff; border:none; padding:0 20px; height:42px; border-radius:8px; font-weight:700; cursor:pointer;" onclick="return confirm('Approve this cleaner and make their profile live? They will be emailed.');">Approve and make live</button>
+                    </div>
+                </div>
                 <div class="gb-os-card">
                     <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Decline application</div></div></div>
                     <div class="gb-os-body">

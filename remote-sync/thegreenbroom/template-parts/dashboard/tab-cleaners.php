@@ -106,7 +106,7 @@
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <a href="?tab=cleaners" class="btn-os <?php echo $gb_view === 'all' ? 'active' : ''; ?>">All cleaners</a>
             <a href="?tab=cleaners&view=applications" class="btn-os <?php echo $gb_view === 'applications' ? 'active' : ''; ?>">Applications (<?php echo (int) $gb_app_rows; ?>)</a>
-            <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add Professional</a>
+            <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add cleaner</a>
         </div>
     </div>
 
@@ -207,7 +207,7 @@
                     <td style="text-align:right;">
                         <div class="gb-fleet-actions" style="display:flex; justify-content:flex-end; gap:8px;">
                             <a class="gb-row-btn" href="?tab=cleaners&action=edit&id=<?php echo $cid; ?>">Edit Profile</a>
-                            <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $cid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $cid)); ?>" class="gb-row-btn gb-row-btn-danger" onclick="return confirm('Delete this cleaner profile? It will be moved to trash.');">Delete</a>
+                            <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $cid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $cid)); ?>" class="gb-row-btn gb-row-btn-danger" onclick="return confirm(<?php echo esc_attr(wp_json_encode('Delete ' . get_the_title($cid) . '? Their profile comes off the site straight away, and their ID and DBS documents are deleted for good.')); ?>);">Delete</a>
                         </div>
                     </td>
                 </tr>

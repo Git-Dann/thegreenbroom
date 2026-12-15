@@ -260,7 +260,11 @@ if ( ! empty( $gb_selected_services ) ) {
                 <h2 class="gb-section-title">About</h2>
                 <div class="gb-bio-text">
                     <?php if ($bio_raw !== ''): ?>
-                        <?php echo apply_filters('the_content', $bio_raw); ?>
+                        <?php
+                        // Paragraphs only. Not the_content, which would run any
+                        // [shortcode] a cleaner typed into their bio.
+                        echo wpautop(wptexturize(wp_kses_post(strip_shortcodes($bio_raw))));
+                        ?>
                     <?php else: ?>
                         <p>A verified professional with The Green Broom, specialising in eco-friendly cleaning.</p>
                     <?php endif; ?>
@@ -326,7 +330,11 @@ if ( ! empty( $gb_selected_services ) ) {
                         <div class="gb-review-card">
                             <div class="gb-rev-header">
                                 <div class="gb-rev-author">
-                                    <?php echo esc_html(get_comment_author($comment)); ?>
+                                    <?php
+                                    // Customers get the same privacy as cleaners: "Sam P.", not their full name.
+                                    $gb_rev_name = (string) get_comment_author($comment);
+                                    echo esc_html(function_exists('gb_public_name_from') ? gb_public_name_from($gb_rev_name, 'initial') : $gb_rev_name);
+                                    ?>
                                     <?php if ($is_client): ?>
                                         <span class="gb-rev-verified" title="Booked with this cleaner">✓ Verified Client</span>
                                     <?php endif; ?>
