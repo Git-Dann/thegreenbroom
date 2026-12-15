@@ -161,7 +161,7 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
 
     <div class="gb-container gb-subpage-body">
         <?php echo $msg; ?>
-        <form method="post" enctype="multipart/form-data">
+        <form method="post" enctype="multipart/form-data" data-gb-unsaved>
             <fieldset <?php disabled((bool)$gb_preview); ?>>
             <input type="hidden" name="gb_save" value="1">
             <?php wp_nonce_field('gb_edit_profile', 'gb_edit_profile_nonce'); ?>
@@ -244,7 +244,7 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                     </div>
                     <?php endif; ?>
 
-                    <div class="gb-form-actions gb-only-narrow">
+                    <div class="gb-form-actions gb-only-narrow gb-sticky-save">
                         <button type="submit" class="gb-btn gb-btn-primary">Save changes</button>
                     </div>
                 </div>

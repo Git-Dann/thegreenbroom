@@ -40,7 +40,7 @@ gb_cleaner_preview_toolbar($gb_preview);
     <div class="gb-container gb-subpage-body">
         <?php echo $msg; ?>
         <div class="gb-subpage-layout">
-            <form class="gb-card" method="post" action="">
+            <form class="gb-card" method="post" action="" data-gb-unsaved>
                 <fieldset <?php disabled((bool)$gb_preview); ?>>
                 <div class="gb-card-head"><h2 class="gb-card-title">Your working week</h2><?php if (!$gb_schedule['saved']): ?><span class="gb-badge gb-badge-warning">Not saved yet</span><?php endif; ?></div>
                 <?php wp_nonce_field('gb_save_schedule', 'gb_schedule_nonce'); ?>

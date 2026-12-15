@@ -49,7 +49,7 @@ $gb_billing_manageable  = function_exists('gb_membership_has_billing_account')
     && gb_membership_has_billing_account($current_user->ID);
 
 $gb_listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false, 'tone'=>'none'];
-$gb_billing_label = $gb_listing_state['label'];
+$gb_billing_label = $gb_listing_state['label'] === 'Team profile' ? 'Free listing' : $gb_listing_state['label'];
 $gb_billing_class = $gb_listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
 // Renewal dates must belong to the same subscription/mode as the status.
 $gb_has_subscription = $gb_listing_state['paid'] && !in_array($gb_listing_state['label'], ['Free listing', 'Team profile'], true);
@@ -154,9 +154,11 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
                 </div>
             <?php endif; ?>
 
+            <?php if ($gb_has_subscription): ?>
             <div class="gb-fact-list">
                 <div class="gb-fact"><span><?php echo $gb_billing_ending ? 'Ends' : 'Renews'; ?></span><strong><?php echo esc_html($gb_billing_ending && $gb_billing_cancels !== '' ? $gb_billing_cancels : $gb_billing_renewal); ?></strong></div>
             </div>
+            <?php endif; ?>
 
             <?php if ($gb_billing_ending): ?>
                 <p class="gb-hint">
@@ -180,9 +182,23 @@ $gb_support_url = gb_cleaner_preview_link(home_url('/contact-support/'), $gb_pre
                     <?php echo $gb_billing_ending ? 'or turn renewal back on' : 'or stop your listing'; ?>.
                     <a href="<?php echo esc_url($gb_support_url); ?>">Ask us</a> if you would rather we did it for you.
                 </p>
+            <?php elseif (in_array($gb_listing_state['label'], ['Free listing', 'Team profile'], true)): ?>
+                <p class="gb-hint" style="margin:0;">Your listing is free, so there is nothing to pay. <a href="<?php echo esc_url($gb_support_url); ?>">Ask us</a> if you have any questions.</p>
             <?php else: ?>
-                <p class="gb-hint">There is no subscription billing to manage here. Contact us if you need help with your listing.</p>
-                <a href="<?php echo esc_url($gb_support_url); ?>" class="gb-btn gb-btn-secondary">Contact the team about your plan</a>
+                <?php
+                /*
+                 * No listing subscription yet (or it has ended): say what it
+                 * costs and offer the button, rather than "nothing to manage",
+                 * which contradicted the free-three-months offer on Join.
+                 */
+                $gb_restart = $gb_listing_state['label'] === 'Cancelled';
+                ?>
+                <p class="gb-hint"><?php echo $gb_restart
+                    ? 'Your listing has ended, so customers cannot book you. Restart it any time.'
+                    : 'Start your listing so customers can book you. Your first three months are free, and you can cancel any time before you pay anything.'; ?></p>
+                <?php if (!function_exists('gb_pricing_checkout_button') || !gb_pricing_checkout_button('cleaner_monthly', $gb_restart ? 'Restart my listing' : 'Start my free three months')): ?>
+                    <a href="<?php echo esc_url($gb_support_url); ?>" class="gb-btn gb-btn-secondary">Ask the team about your listing</a>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
 

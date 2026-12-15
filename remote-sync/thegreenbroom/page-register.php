@@ -42,7 +42,7 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
         } elseif ( ! is_email($email) ) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ Please enter a valid email address.</div>';
         } elseif ( ! $terms_accepted ) {
-            $agreement_name = $type === 'customer' ? "Subscribers' Terms of Association" : 'Terms of Business';
+            $agreement_name = $type === 'customer' ? "Subscribers' Terms of Association" : 'Terms & Conditions';
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ Please confirm that you have read and agree to the ' . esc_html( $agreement_name ) . '.</div>';
         } elseif ( is_wp_error($password_check) ) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ ' . esc_html($password_check->get_error_message()) . '</div>';
@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('register-service-area').required = isCleaner;
         cleanerNote.style.display = isCleaner ? 'block' : 'none';
         termsLink.href = isCleaner ? '<?php echo esc_url(function_exists('gb_get_terms_page_url') ? gb_get_terms_page_url() : home_url('/terms/')); ?>' : '<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>';
-        termsLink.textContent = isCleaner ? 'Terms of Business' : "Subscribers' Terms of Association";
+        termsLink.textContent = isCleaner ? 'Terms & Conditions' : "Subscribers' Terms of Association";
     };
     // Outside the recruitment areas: a waiting list, not an account.
     var areaSelect = document.getElementById('register-service-area');

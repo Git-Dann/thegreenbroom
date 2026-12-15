@@ -2942,3 +2942,57 @@ require_once get_template_directory() . '/inc/catalogue-update.php';
 require_once get_template_directory() . '/inc/application-alerts.php';
 
 require_once get_template_directory() . '/inc/pilot-area.php';
+
+/*
+ * Customers who open a cleaner-only page (/inbox/, /settings/ and the rest,
+ * often from an old link or by typing the address) go to their own account
+ * instead of a "no cleaner profile" message. Cleaners and the team are
+ * never redirected.
+ */
+add_action( 'template_redirect', function () {
+    if ( ! is_user_logged_in() || ! is_page() ) {
+        return;
+    }
+    $user  = wp_get_current_user();
+    $roles = (array) $user->roles;
+    if ( in_array( 'gb_cleaner', $roles, true ) || in_array( 'gb_manager', $roles, true ) || current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    if ( ! array_intersect( array( 'gb_customer', 'gb_client', 'subscriber' ), $roles ) ) {
+        return;
+    }
+    $cleaner_pages = array( 'cleaner-dashboard', 'edit-profile', 'verify-profile', 'schedule', 'inbox', 'settings' );
+    $slug          = (string) get_post_field( 'post_name', get_queried_object_id() );
+    $template      = basename( (string) get_page_template_slug() );
+    if ( in_array( $slug, $cleaner_pages, true ) || in_array( preg_replace( '/^page-|\.php$/', '', $template ), $cleaner_pages, true ) ) {
+        wp_safe_redirect( home_url( '/my-account/' ) );
+        exit;
+    }
+}, 5 );
+
+/*
+ * "You have unsaved changes": any front-end form marked data-gb-unsaved
+ * (Edit profile, Schedule) warns before the page is left with changes
+ * nobody has saved. Cleaners were losing a half-written bio by tapping a
+ * link to another page.
+ */
+add_action( 'wp_footer', function () {
+    ?>
+    <script>
+    (function () {
+        var forms = document.querySelectorAll('form[data-gb-unsaved]');
+        if (!forms.length) { return; }
+        var dirty = false;
+        forms.forEach(function (f) {
+            f.addEventListener('input', function () { dirty = true; });
+            f.addEventListener('change', function () { dirty = true; });
+            f.addEventListener('submit', function () { dirty = false; });
+        });
+        window.addEventListener('beforeunload', function (e) {
+            if (dirty) { e.preventDefault(); e.returnValue = ''; }
+        });
+    })();
+    </script>
+    <?php
+}, 50 );
+

@@ -81,6 +81,7 @@ $is_verified  = function_exists('gb_cleaner_is_fully_verified')
         'post_status' => ['publish', 'pending'],
     ]);
     $now_ts = current_time('timestamp');
+    $gb_upcoming = [];
     foreach ($bookings as $job) {
         $booking_post_status = get_post_status($job->ID);
         $flow_status = $gb_resolve_booking_flow($job->ID, $booking_post_status ?: '');
@@ -90,6 +91,16 @@ $is_verified  = function_exists('gb_cleaner_is_fully_verified')
 
         $booking_ts = strtotime(get_post_meta($job->ID, '_gb_booking_date', true) . ' ' . get_post_meta($job->ID, '_gb_booking_time', true));
         $payment_status = sanitize_key((string) get_post_meta($job->ID, '_gb_payment_status', true));
+        // Jobs still to come, for "Your next jobs" below.
+        if ($booking_ts >= $now_ts && ($flow_status === 'confirmed' || $payment_status === 'paid')) {
+            $gb_upcoming[] = [
+                'ts'       => $booking_ts,
+                'hours'    => (float) (get_post_meta($job->ID, '_gb_booking_duration', true) ?: 2),
+                'service'  => (string) get_post_meta($job->ID, '_gb_booking_service', true),
+                'customer' => strtok(trim((string) get_post_meta($job->ID, '_gb_customer_name', true)), ' ') ?: 'Customer',
+                'address'  => (string) get_post_meta($job->ID, '_gb_customer_address', true),
+            ];
+        }
         if ($booking_ts < $now_ts && ($flow_status === 'confirmed' || $payment_status === 'paid')) {
             $jobs_done++;
 
@@ -109,12 +120,15 @@ $is_verified  = function_exists('gb_cleaner_is_fully_verified')
         }
     }
     $earnings = number_format($earnings, 2);
+    usort($gb_upcoming, static function ($a, $b) { return $a['ts'] <=> $b['ts']; });
     $view_count = (int) get_post_meta($cleaner_id, '_gb_profile_views', true);
 }
 
 // Membership Badge Logic
 $listing_state = $cleaner_id ? gb_identity_listing_state($cleaner_id) : ['label'=>'No subscription', 'paid'=>false];
 $sub_label = $listing_state['label'];
+// "Team profile" is the team's word for a profile they created; to the cleaner it is simply free.
+if ($sub_label === 'Team profile') { $sub_label = 'Free listing'; }
 $sub_class = $listing_state['paid'] ? 'gb-badge-success' : 'gb-badge-warning';
 // Outside the areas we cover: nothing is being reviewed, so say paused.
 $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && gb_cleaner_pilot_paused($cleaner_id);
@@ -314,6 +328,39 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
             </div>
             <?php endif; ?>
         <?php else: ?>
+        <?php
+        /*
+         * The jobs coming up, first. Cleaners could see what they had earned
+         * but not where they were going next.
+         */
+        $gb_next = array_slice(isset($gb_upcoming) ? $gb_upcoming : [], 0, 5);
+        ?>
+        <div class="gb-card mb-20" id="gb-next-jobs">
+            <div class="gb-card-head">
+                <h2 class="gb-card-title">Your next jobs</h2>
+                <?php if (!empty($gb_upcoming)): ?><span class="gb-badge gb-badge-success"><?php echo count($gb_upcoming); ?> booked</span><?php endif; ?>
+            </div>
+            <?php if ($gb_next): ?>
+                <ul class="gb-job-list">
+                    <?php foreach ($gb_next as $gb_job): ?>
+                        <li class="gb-job">
+                            <div class="gb-job-when">
+                                <strong><?php echo esc_html(date_i18n('D j M', $gb_job['ts'])); ?></strong>
+                                <span><?php echo esc_html(function_exists('gb_clock') ? gb_clock($gb_job['ts']) : date_i18n('g:ia', $gb_job['ts'])); ?></span>
+                            </div>
+                            <div class="gb-job-what">
+                                <strong><?php echo esc_html(($gb_job['service'] !== '' ? $gb_job['service'] : 'Clean') . ' for ' . $gb_job['customer']); ?></strong>
+                                <span><?php echo esc_html(rtrim(rtrim(number_format($gb_job['hours'], 1), '0'), '.') . ' hours' . ($gb_job['address'] !== '' ? ' · ' . $gb_job['address'] : '')); ?></span>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/inbox/'), $gb_preview)); ?>" class="gb-btn gb-btn-secondary gb-btn-sm">Message a customer</a>
+            <?php else: ?>
+                <p class="gb-hint" style="margin:0 0 12px;">No jobs booked yet. Keep your working week up to date so customers can book you.</p>
+                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/schedule/'), $gb_preview)); ?>" class="gb-btn gb-btn-secondary gb-btn-sm">Check my working week</a>
+            <?php endif; ?>
+        </div>
         <div class="gb-grid-4 mb-20">
             <div class="gb-card text-center">
                 <span style="font-size:2rem; font-weight:800; color:var(--color-primary); display:block;">£<?php echo $earnings; ?></span>

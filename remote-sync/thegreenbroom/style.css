@@ -94,10 +94,17 @@ a.gb-card:hover {
 /* 5. COMPONENT: BUTTONS */
 .gb-btn {
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 12px 24px; border-radius: 8px;
-    font-weight: 600; font-size: 0.95rem;
-    cursor: pointer; transition: 0.2s; border: none;
+    box-sizing: border-box; min-height: 46px;
+    padding: 11px 24px; border-radius: 8px;
+    font-weight: 600; font-size: 0.95rem; line-height: 1.25;
+    cursor: pointer; transition: 0.2s;
+    /* Every button the same height: a transparent border where others have a real one. */
+    border: 1px solid transparent;
     text-decoration: none;
+}
+/* A focus ring that shows on white cards and green buttons alike. */
+.gb-btn:focus-visible, .gb-input:focus-visible, .gb-select:focus-visible, .gb-textarea:focus-visible {
+    outline: 2px solid var(--color-primary); outline-offset: 2px;
 }
 
 .gb-btn-primary { background-color: var(--color-primary); color: white !important; }
@@ -110,7 +117,7 @@ a.gb-card:hover {
 .gb-btn-danger:hover { background-color: var(--text-danger); color: white !important; }
 
 .gb-btn-block { width: 100%; }
-.gb-btn-sm { padding: 6px 12px; font-size: 0.85rem; }
+.gb-btn-sm { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; }
 
 /* 6. COMPONENT: FORMS */
 .gb-form-group { margin-bottom: 20px; }
@@ -731,7 +738,7 @@ select.gb-input.gb-input-sm { padding-right: 36px; }
 
     /* Safety net: nothing should be able to scroll the page sideways. */
     @media (max-width: 900px) {
-        html, body { overflow-x: hidden; }
+        html, body { overflow-x: hidden; overflow-x: clip; } /* clip: no sideways scroll, and sticky elements still work */
         img, video, iframe, table { max-width: 100%; }
     }
 
@@ -1431,6 +1438,10 @@ select::-ms-expand { display: none; }
 .gb-subpage-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
 /* Where a page has a save button in each column, only one shows. */
 .gb-subpage .gb-only-narrow { display: none; }
+/* On phones, Save stays in reach at the bottom of the screen (Edit profile). */
+@media (max-width: 900px) {
+    .gb-subpage .gb-sticky-save { position: sticky; bottom: 0; z-index: 20; margin: 0; padding: 12px 0; background: var(--bg-body); }
+}
 @media (max-width: 900px) {
     .gb-subpage-layout, .gb-subpage-split { grid-template-columns: minmax(0, 1fr); }
     .gb-subpage-aside { position: static; }
@@ -1531,6 +1542,14 @@ select::-ms-expand { display: none; }
 .gb-avatar-initials { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); color: #1b5e20; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; line-height: 1; }
 .gb-profile-avatar.gb-avatar-initials { display: flex; font-size: 44px; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); }
 .gb-avatar-fill.gb-avatar-initials { display: flex; width: 100%; height: 100%; font-size: 52px; border-radius: 0; }
+
+/* A cleaner's next jobs (page-cleaner-dashboard.php): when on the left, what and where on the right. */
+.gb-job-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.gb-job { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #f1f5f9; font-size: .9rem; line-height: 1.4; }
+.gb-job:last-child { border-bottom: 0; }
+.gb-job-when { flex: 0 0 96px; display: flex; flex-direction: column; }
+.gb-job-when span, .gb-job-what span { color: var(--text-muted); font-size: .85rem; }
+.gb-job-what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 
 /* A labelled row of facts: Settings' membership and payouts. */
 .gb-fact-list { margin: 0 0 18px; }
