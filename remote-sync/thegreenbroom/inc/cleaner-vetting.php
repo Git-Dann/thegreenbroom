@@ -183,7 +183,8 @@ function gb_vetting_submission_missing( $cleaner_id ) {
     if ( $phone !== '' && ! gb_valid_uk_phone( $phone ) ) {
         $missing[] = 'A UK phone number for you';
     }
-    $dbs = gb_dbs_date_problem( get_post_meta( $cleaner_id, '_gb_dbs_issue_date', true ) );
+    // No date to check while the certificate is still on its way.
+    $dbs = function_exists( 'gb_dbs_on_its_way' ) && gb_dbs_on_its_way( $cleaner_id ) ? '' : gb_dbs_date_problem( get_post_meta( $cleaner_id, '_gb_dbs_issue_date', true ) );
     if ( $dbs !== '' ) {
         $missing[] = ucfirst( $dbs );
     }
@@ -292,6 +293,11 @@ function gb_cleaner_approval_blockers( $cleaner_id, $overrides = array() ) {
     }
     foreach ( gb_profile_gaps( $cleaner_id, $overrides ) as $gap ) {
         $blockers[] = 'Profile: ' . $gap;
+    }
+    if ( function_exists( 'gb_dbs_on_its_way' ) && gb_dbs_on_its_way( $cleaner_id ) ) {
+        $blockers = array_map( static function ( $b ) {
+            return $b === 'DBS Certificate' ? 'DBS certificate (the cleaner is getting one; we email you when it arrives)' : $b;
+        }, $blockers );
     }
     return array_values( array_unique( $blockers ) );
 }
@@ -598,6 +604,29 @@ add_action( 'template_redirect', 'gb_reference_form_route', 1 );
 function gb_on_application_submitted( $cleaner_id ) {
     $cleaner_id = (int) $cleaner_id;
     $user       = gb_vetting_cleaner_user( $cleaner_id );
+    $dbs_later  = function_exists( 'gb_dbs_on_its_way' ) && gb_dbs_on_its_way( $cleaner_id );
+    if ( get_post_meta( $cleaner_id, '_gb_submitted_at', true ) === '' ) {
+        update_post_meta( $cleaner_id, '_gb_submitted_at', current_time( 'mysql' ) );
+    }
+    if ( $user && $dbs_later ) {
+        gb_vetting_send( $user->user_email, 'We have your application', array(
+            'Hi ' . gb_vetting_first_name( $cleaner_id ) . ',',
+            '',
+            'Thank you, your application to The Green Broom is in.',
+            '',
+            'What happens next:',
+            '- We check your photo ID.',
+            '- We contact your two referees.',
+            '- When your DBS certificate arrives, add it here and we will check it straight away:',
+            gb_application_step_url( 'documents' ),
+            '',
+            'You can go live as soon as we have seen your DBS. While you wait, it is worth finishing your profile so it is ready for customers: a friendly photo, a few lines about you, your services and your working week.',
+            home_url( '/edit-profile/' ),
+            '',
+            'The Green Broom',
+        ) );
+        $user = null;
+    }
     if ( $user ) {
         gb_vetting_send( $user->user_email, 'We have your application', array(
             'Hi ' . gb_vetting_first_name( $cleaner_id ) . ',',
@@ -617,7 +646,17 @@ function gb_on_application_submitted( $cleaner_id ) {
     }
 
     $area = (string) get_post_meta( $cleaner_id, '_gb_application_service_area', true );
-    gb_vetting_send( gb_vetting_team_email(), 'Application ready to review: ' . get_the_title( $cleaner_id ), array(
+    gb_vetting_send( gb_vetting_team_email(), 'Application ready to review: ' . get_the_title( $cleaner_id ), $dbs_later ? array(
+        get_the_title( $cleaner_id ) . ' has sent their application' . ( $area !== '' ? ' (' . $area . ')' : '' ) . '. Their DBS certificate is on its way; everything else is in.',
+        '',
+        'To do in Manager OS now:',
+        '1. Check their photo ID, and that they look 18 or over.',
+        '2. Press "Email both referees" and wait for their replies.',
+        '',
+        'We will email you when their DBS arrives, so you can check it and set them live.',
+        '',
+        gb_vetting_manager_url( $cleaner_id, 'verification' ),
+    ) : array(
         get_the_title( $cleaner_id ) . ' has submitted their application' . ( $area !== '' ? ' (' . $area . ')' : '' ) . '. Everything they need to give us is in.',
         '',
         'To do in Manager OS:',
@@ -836,28 +875,67 @@ function gb_send_application_nudge( $cleaner_id, $day ) {
     if ( ! $user ) {
         return false;
     }
-    $left = function_exists( 'gb_cleaner_verification_missing' ) ? gb_cleaner_verification_missing( $cleaner_id, 'submission' ) : array();
-    $subject = $day >= 14 ? 'Still want to clean with The Green Broom?' : ( $day >= 7 ? 'Your application is nearly there' : 'Pick up where you left off' );
-    $lines   = array(
+    /*
+     * Built from the same four steps as the form, so the email says exactly
+     * how close they are ("2 steps to go") and what is left in each step,
+     * and links straight to the first unfinished one.
+     */
+    $steps = function_exists( 'gb_application_steps' ) ? gb_application_steps( $cleaner_id ) : array();
+    $left  = array_filter( $steps, static function ( $s ) {
+        return ! $s['done'];
+    } );
+    $count = count( $left );
+    $first = $left ? reset( $left ) : null;
+
+    if ( $day >= 14 ) {
+        $subject = 'Still want to clean with The Green Broom?';
+    } elseif ( $count === 1 ) {
+        $subject = 'Just one step left on your application';
+    } elseif ( $count > 1 ) {
+        $subject = 'You are ' . $count . ' steps away from joining The Green Broom';
+    } else {
+        $subject = 'Your application is ready to send';
+    }
+
+    $lines = array(
         'Hi ' . gb_vetting_first_name( $cleaner_id ) . ',',
         '',
         $day >= 14
-            ? 'We noticed your application has not been finished. If you still want to join, everything you have added so far is saved.'
+            ? 'We noticed your application has not been sent yet. If you still want to join, everything you have added so far is saved.'
             : 'Thanks for starting your application to clean with The Green Broom. Everything you have added so far is saved.',
         '',
     );
-    if ( $left ) {
-        $lines[] = 'Still to do:';
-        foreach ( array_slice( $left, 0, 8 ) as $item ) {
-            $lines[] = '- ' . $item;
+    if ( $count ) {
+        $lines[] = $count === 1 ? 'You have one step left:' : 'You have ' . $count . ' steps left:';
+        $n = 0;
+        foreach ( $steps as $key => $step ) {
+            $n++;
+            if ( $step['done'] ) {
+                continue;
+            }
+            $lines[] = '';
+            $lines[] = 'Step ' . $n . ': ' . $step['label'];
+            foreach ( array_slice( $step['gaps'], 0, 4 ) as $gap ) {
+                $lines[] = '- ' . $gap;
+            }
         }
+        $lines[] = '';
+    } else {
+        $lines[] = 'Everything is in. Just open your application and press "Send my application".';
+        $lines[] = '';
+    }
+    // Only when it is the DBS that is holding them up.
+    $dbs_gap = false;
+    foreach ( isset( $left['documents'] ) ? $left['documents']['gaps'] : array() as $gap ) {
+        $dbs_gap = $dbs_gap || stripos( $gap, 'DBS' ) !== false;
+    }
+    if ( $dbs_gap ) {
+        $lines[] = 'Waiting for your DBS certificate? You do not need it yet. In step 2, choose "I am getting one" and send your application now. We will check everything else while you wait.';
         $lines[] = '';
     }
     $lines = array_merge( $lines, array(
-        'Not got a DBS certificate yet? You can request a Basic DBS online from GOV.UK (https://www.gov.uk/request-copy-criminal-record) and carry on with everything else while you wait.',
-        '',
-        'Continue your application:',
-        home_url( '/verify-profile/' ),
+        'Carry on where you left off:',
+        gb_application_step_url( $left ? (string) current( array_keys( $left ) ) : '' ),
         '',
         'Stuck on anything? Just reply to this email and we will help.',
         '',

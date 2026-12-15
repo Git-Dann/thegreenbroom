@@ -88,7 +88,17 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
                     update_post_meta($pid, '_gb_application_service_area', $service_area);
                     gb_set_cleaner_location($pid, $service_area);
                     gb_sync_cleaner_verification_state($pid, 'draft');
-                    if ($pid && !is_wp_error($pid)) { gb_notify_application_started($pid); }
+                    if ($pid && !is_wp_error($pid)) {
+                        gb_notify_application_started($pid);
+                        // Who recommended them: a referral link, or a name they typed.
+                        if (function_exists('gb_referral_capture_on_register')) {
+                            gb_referral_capture_on_register($pid,
+                                isset($_POST['gb_ref']) ? sanitize_text_field(wp_unslash($_POST['gb_ref'])) : '',
+                                isset($_POST['referred_by']) ? wp_unslash($_POST['referred_by']) : '');
+                        }
+                        // A web address that matches how their name is shown (inc/cleaner-display-name.php).
+                        if (function_exists('gb_sync_cleaner_slug')) { gb_sync_cleaner_slug($pid); }
+                    }
                     // Fingerprint them (sign-up IP included, which is only
                     // known now) and flag a likely second account. Allowed
                     // through either way: see inc/identity-guard.php.
@@ -179,7 +189,22 @@ get_header();
             $gb_reg_free = function_exists('gb_pricing_field') ? trim((string) gb_pricing_field('_gb_price_clean_free')) : '';
             $gb_reg_show_free = $gb_reg_free !== '' && (!function_exists('gb_pricing_panel_enabled') || gb_pricing_panel_enabled('cleaner'));
             ?>
-            <p id="gb-cleaner-signup-note" style="display:none; margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><?php if ($gb_reg_show_free): ?><strong><?php echo esc_html($gb_reg_free); ?>.</strong> Nothing to pay today. <?php endif; ?>To join, you will need photo ID, a Basic DBS certificate and two references. You can save as you go.</p>
+            <p id="gb-cleaner-signup-note" style="display:none; margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><?php if ($gb_reg_show_free): ?><strong><?php echo esc_html($gb_reg_free); ?>.</strong> Nothing to pay today. <?php endif; ?>Your application takes about ten minutes: photo ID, two references and a Basic DBS certificate. No DBS yet? You can apply without one and add it later.</p>
+            <?php
+            // Arrived from a Green Broom cleaner's referral link (inc/referrals.php).
+            $gb_ref_code = isset($_REQUEST['ref']) ? sanitize_text_field(wp_unslash($_REQUEST['ref'])) : (isset($_POST['gb_ref']) ? sanitize_text_field(wp_unslash($_POST['gb_ref'])) : '');
+            $gb_ref_from = ($gb_ref_code !== '' && function_exists('gb_referral_cleaner_by_code')) ? gb_referral_cleaner_by_code($gb_ref_code) : 0;
+            ?>
+            <?php if ($gb_ref_from): ?>
+                <input type="hidden" name="gb_ref" value="<?php echo esc_attr($gb_ref_code); ?>">
+                <p id="gb-referral-note" style="margin:0 0 18px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; color:#166534; font-size:13px; line-height:1.5;"><strong><?php echo esc_html(function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($gb_ref_from) : get_the_title($gb_ref_from)); ?> recommended you.</strong> Once you are verified and have done your first job, we will refund the cost of your DBS certificate.</p>
+            <?php else: ?>
+                <div class="gb-form-group" id="gb-referred-by-group" hidden>
+                    <label class="gb-label" for="register-referred-by">Recommended by a Green Broom cleaner? (optional)</label>
+                    <input id="register-referred-by" type="text" name="referred_by" class="gb-input" maxlength="80" placeholder="Their name" value="<?php echo esc_attr(isset($_POST['referred_by']) ? sanitize_text_field(wp_unslash($_POST['referred_by'])) : ''); ?>">
+                    <p style="margin:8px 0 0; font-size:12px; color:#64748b;">Recommended cleaners get their DBS fee refunded once they are verified and have done their first job.</p>
+                </div>
+            <?php endif; ?>
             <div class="gb-form-group" id="gb-register-password-group">
                 <label class="gb-label" for="register-password">Password</label>
                 <input id="register-password" type="password" name="password" class="gb-input" required autocomplete="new-password" aria-describedby="register-password-help">
@@ -223,6 +248,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('register-password').required = !waiting;
         document.querySelector('input[name="terms_acceptance"]').required = !waiting;
         cleanerNote.style.display = (typeSelect.value === 'cleaner' && !waiting) ? 'block' : 'none';
+        var refGroup = document.getElementById('gb-referred-by-group');
+        if (refGroup) { refGroup.hidden = !(typeSelect.value === 'cleaner' && !waiting); }
+        var refNote = document.getElementById('gb-referral-note');
+        if (refNote) { refNote.style.display = (typeSelect.value === 'cleaner' && !waiting) ? 'block' : 'none'; }
         document.getElementById('gb-register-submit').textContent = waiting ? 'Join the waiting list' : 'Sign Up';
     };
     typeSelect.addEventListener('change', function () { updateCleanerNote(); updateWaitlist(); });

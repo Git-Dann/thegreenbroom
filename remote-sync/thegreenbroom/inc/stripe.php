@@ -1047,7 +1047,9 @@ function gb_send_booking_confirmation_emails($booking_id) {
     $address          = (string) get_post_meta($booking_id, '_gb_customer_address', true);
     $total_gbp        = (float) get_post_meta($booking_id, '_gb_booking_total_gbp', true);
     $cleaner_post_id  = (int) get_post_meta($booking_id, '_gb_booking_cleaner_id', true);
-    $cleaner_name     = $cleaner_post_id ? get_the_title($cleaner_post_id) : 'TBC';
+    $cleaner_name     = $cleaner_post_id ? get_post_field('post_title', $cleaner_post_id, 'raw') : 'TBC';
+    // Customers see the name the cleaner chose to show (inc/cleaner-display-name.php).
+    $cleaner_public   = ($cleaner_post_id && function_exists('gb_cleaner_public_name')) ? gb_cleaner_public_name($cleaner_post_id) : $cleaner_name;
     $cleaner_user_id  = $cleaner_post_id ? (int) get_post_field('post_author', $cleaner_post_id) : 0;
 
     $site_name  = get_bloginfo('name');
@@ -1064,7 +1066,7 @@ function gb_send_booking_confirmation_emails($booking_id) {
         $subject = sprintf('[%s] Your booking is confirmed — %s on %s', $site_name, $service, $date_fmt);
         $body    = "Hi {$customer_name},\n\nYour booking is confirmed. Here are the details:\n\n"
                  . "Service:      {$service}\n"
-                 . "Professional: {$cleaner_name}\n"
+                 . "Professional: {$cleaner_public}\n"
                  . "Date:         {$date_fmt}\n"
                  . "Time:         {$time_fmt}\n"
                  . "Duration:     {$duration} hour" . ($duration === 1 ? '' : 's') . "\n"
@@ -1085,7 +1087,7 @@ function gb_send_booking_confirmation_emails($booking_id) {
                 'first_name'         => gb_brevo_first_name( $customer_name ),
                 'booking_url'        => $booking_url,
                 'service'            => $service,
-                'professional_name'  => $cleaner_name,
+                'professional_name'  => $cleaner_public,
                 'date'               => $date_fmt,
                 'time'               => $time_fmt,
                 'duration'           => $customer_duration,

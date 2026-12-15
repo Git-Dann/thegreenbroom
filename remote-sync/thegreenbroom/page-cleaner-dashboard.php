@@ -183,30 +183,27 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         </div>
     <?php endif;
     if ($gb_applying):
-        $gb_gaps = function_exists('gb_get_cleaner_vetting_gaps') ? gb_get_cleaner_vetting_gaps($cleaner_id) : [];
-        $gb_steps = [
-            ['done' => true, 'label' => 'Create your account', 'short' => 'Account', 'help' => 'Done. Welcome to The Green Broom.', 'anchor' => ''],
-            ['done' => !in_array('Phone', $gb_gaps, true), 'label' => 'Add your phone number', 'short' => 'Phone number', 'help' => 'So we can reach you about your application.', 'anchor' => '#gb-contact'],
-            ['done' => !in_array('ID', $gb_gaps, true), 'label' => 'Upload your photo ID', 'short' => 'Photo ID', 'help' => 'A passport or driving licence. A clear photo or scan is fine.', 'anchor' => '#gb-document-id'],
-            ['done' => !in_array('DBS', $gb_gaps, true), 'label' => 'Upload your Basic DBS certificate', 'short' => 'DBS certificate', 'help' => 'dbs', 'anchor' => '#gb-document-dbs'],
-            ['done' => !in_array('Ref 1', $gb_gaps, true) && !in_array('Ref 2', $gb_gaps, true), 'label' => 'Add two character references', 'short' => 'Two references', 'help' => 'Two people who know you and are not relatives. We contact them, not you.', 'anchor' => '#gb-reference-1'],
-            ['done' => !in_array('Terms', $gb_gaps, true), 'label' => 'Sign the Terms of Association', 'short' => 'Signed terms', 'help' => 'Read and sign online in a couple of minutes.', 'anchor' => '#gb-terms'],
-        ];
+        // The same four steps as the application form (inc/application-steps.php).
+        $gb_steps = [];
+        $gb_n = 0;
+        foreach (gb_application_steps($cleaner_id) as $gb_k => $gb_st) {
+            $gb_n++;
+            $gb_steps[] = ['done' => $gb_st['done'], 'short' => 'Step ' . $gb_n . ': ' . $gb_st['label'], 'url' => gb_application_step_url($gb_k), 'waiting' => $gb_st['state'] === 'waiting'];
+        }
         $gb_done  = count(array_filter(array_column($gb_steps, 'done')));
         $gb_total = count($gb_steps);
         $gb_left  = $gb_total - $gb_done;
-        $gb_next_anchor = '';
-        foreach ($gb_steps as $gb_s) { if (!$gb_s['done']) { $gb_next_anchor = $gb_s['anchor']; break; } }
-        $gb_title = $gb_left === 0 ? 'Everything is ready: submit your application' : ($gb_left === 1 ? 'Just one step left' : 'You are ' . $gb_left . ' steps away from going live');
+        $gb_next_url = gb_application_step_url();
+        $gb_title = $gb_left === 0 ? 'Everything is ready: send your application' : ($gb_left === 1 ? 'Just one step left' : 'You are ' . $gb_left . ' steps away from sending your application');
     ?>
         <div class="gb-container" style="margin-top:-50px; position:relative; z-index:10;">
             <div class="gb-card" style="padding:20px 24px; margin-bottom:20px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px 20px; flex-wrap:wrap;">
                     <div style="min-width:0;">
                         <h2 style="margin:0 0 2px; font-size:1.15rem;"><?php echo esc_html($gb_title); ?></h2>
-                        <p style="margin:0; font-size:14px; color:var(--text-muted);"><?php echo (int) $gb_done; ?> of <?php echo (int) $gb_total; ?> done. Everything saves as you go, so you can finish in stages.</p>
+                        <p style="margin:0; font-size:14px; color:var(--text-muted);"><?php echo (int) $gb_done; ?> of <?php echo (int) $gb_total; ?> steps done, about ten minutes in all. No DBS yet? You can send your application without it.</p>
                     </div>
-                    <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_next_anchor), $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="white-space:nowrap;"><?php echo $gb_left === 0 ? 'Submit my application' : 'Continue my application'; ?></a>
+                    <a href="<?php echo esc_url(gb_cleaner_preview_link($gb_next_url, $gb_preview)); ?>" class="gb-btn gb-btn-primary" style="white-space:nowrap;"><?php echo $gb_left === 0 ? 'Send my application' : ($gb_done === 0 ? 'Start my application' : 'Continue my application'); ?></a>
                 </div>
                 <div style="height:6px; background:#e8f5e9; border-radius:999px; overflow:hidden; margin:14px 0 12px;" role="progressbar" aria-valuemin="0" aria-valuemax="<?php echo (int) $gb_total; ?>" aria-valuenow="<?php echo (int) $gb_done; ?>" aria-label="Application progress">
                     <div style="height:100%; width:<?php echo (int) round($gb_done / $gb_total * 100); ?>%; background:var(--color-primary);"></div>
@@ -215,10 +212,10 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                     <?php foreach ($gb_steps as $gb_s): ?>
                         <li style="display:flex; align-items:center; gap:7px;">
                             <span aria-hidden="true" style="width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; <?php echo $gb_s['done'] ? 'background:var(--color-primary); color:#fff;' : 'border:1.5px solid #cbd5e1; color:transparent;'; ?>">&#10003;</span>
-                            <?php if ($gb_s['done'] || $gb_s['anchor'] === ''): ?>
+                            <?php if ($gb_s['done']): ?>
                                 <span style="color:var(--text-muted);"><?php echo esc_html($gb_s['short']); ?><span class="screen-reader-text"><?php echo $gb_s['done'] ? ' (done)' : ''; ?></span></span>
                             <?php else: ?>
-                                <a href="<?php echo esc_url(gb_cleaner_preview_link(home_url('/verify-profile/' . $gb_s['anchor']), $gb_preview)); ?>" style="font-weight:600;"><?php echo esc_html($gb_s['short']); ?></a>
+                                <a href="<?php echo esc_url(gb_cleaner_preview_link($gb_s['url'], $gb_preview)); ?>" style="font-weight:600;"><?php echo esc_html($gb_s['short']); ?></a>
                             <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
@@ -240,7 +237,10 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                         Your listing subscription is not active, so customers cannot find or book you. Restart it
                         from Become a Cleaner and your profile goes straight back on.
                     <?php elseif ($gb_block === 'not_live'): ?>
-                        <?php if ($profile_status === 'pending'): ?>
+                        <?php if ($profile_status === 'pending' && gb_dbs_on_its_way($cleaner_id)): ?>
+                            We are checking your ID and references now. Your DBS certificate is the last thing we need:
+                            add it as soon as it arrives and you can go live once we have seen it.
+                        <?php elseif ($profile_status === 'pending'): ?>
                             Your documents and references have been submitted. You do not need to send them again.
                             While we review them, you can finish your photo, services and availability.
                         <?php else: ?>
@@ -263,7 +263,7 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                 <?php
                 $gb_block_cta = [
                     'listing_inactive' => ['/join/', 'Restart my listing'],
-                    'not_live'         => $profile_status === 'pending' ? ['/edit-profile/', 'Finish my profile'] : ['/verify-profile/', 'Continue my verification'],
+                    'not_live'         => $profile_status === 'pending' ? (gb_dbs_on_its_way($cleaner_id) ? ['/verify-profile/?step=documents', 'Add my DBS'] : ['/edit-profile/', 'Finish my profile']) : ['/verify-profile/', 'Continue my application'],
                     'fully_booked'     => ['/edit-profile/', 'Update my availability'],
                     'not_connected'    => ['/settings/', 'Set up payouts'],
                 ];
@@ -334,6 +334,42 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
         </div>
         <?php endif; ?>
 
+        <?php if ($is_live && function_exists('gb_referral_link') && ($gb_ref_link = gb_referral_link($cleaner_id)) !== ''): ?>
+            <?php
+            /*
+             * Recommend a cleaner (inc/referrals.php). A friend who joins from
+             * this link gets their DBS fee refunded once they are verified and
+             * have done their first job.
+             */
+            $gb_ref_count = count(gb_referrals_made_by($cleaner_id, true)); // Live cleaners only: "joined" means working with us.
+            $gb_ref_share = 'I clean with The Green Broom and thought you would like it. Join with my link and they will refund your DBS check once you are set up: ' . $gb_ref_link;
+            ?>
+            <div class="gb-card mb-20" id="gb-recommend">
+                <div class="gb-card-head">
+                    <h2 class="gb-card-title">Know a great cleaner?</h2>
+                    <?php if ($gb_ref_count): ?><span class="gb-badge gb-badge-success"><?php echo (int) $gb_ref_count; ?> joined</span><?php endif; ?>
+                </div>
+                <p class="gb-hint" style="margin-top:0;">Share your link. If they join, get verified and do their first job, we refund the cost of their DBS certificate.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <input class="gb-input" id="gb-ref-link" type="text" readonly value="<?php echo esc_attr($gb_ref_link); ?>" style="flex:1 1 260px; min-width:0;" aria-label="Your recommendation link">
+                    <button type="button" class="gb-btn gb-btn-secondary" data-copy="#gb-ref-link">Copy link</button>
+                    <a class="gb-btn gb-btn-primary" href="<?php echo esc_url('https://wa.me/?text=' . rawurlencode($gb_ref_share)); ?>" target="_blank" rel="noopener">Share on WhatsApp</a>
+                </div>
+            </div>
+            <script>
+            document.querySelectorAll('[data-copy]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var input = document.querySelector(btn.getAttribute('data-copy'));
+                    if (!input) return;
+                    input.select();
+                    var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1800); };
+                    if (navigator.clipboard) { navigator.clipboard.writeText(input.value).then(done, function () { document.execCommand('copy'); done(); }); }
+                    else { document.execCommand('copy'); done(); }
+                });
+            });
+            </script>
+        <?php endif; ?>
+
         <h2 class="mb-20">Manage Your Business</h2>
         
         <div class="gb-grid-3">
@@ -370,8 +406,8 @@ $gb_pilot_paused = $cleaner_id && function_exists('gb_cleaner_pilot_paused') && 
                         <span class="gb-badge gb-badge-danger">Complete setup</span>
                     <?php endif; ?>
                 </div>
-                <h3 class="gb-card-title">Get Verified<?php echo $gb_pilot_paused ? ' · Paused' : ''; ?></h3>
-                <p style="color:var(--text-muted); font-size:0.9rem;">Photo ID, a Basic DBS and two references.</p>
+                <h3 class="gb-card-title"><?php echo $is_live ? 'Verification' : 'Your application'; ?><?php echo $gb_pilot_paused ? ' · Paused' : ''; ?></h3>
+                <p style="color:var(--text-muted); font-size:0.9rem;"><?php echo $is_live ? 'Your checks, and your DBS renewal.' : 'Four short steps. Your DBS can follow later.'; ?></p>
             </a>
 
             <a href="<?php echo gb_cleaner_preview_link(home_url('/settings'), $gb_preview); ?>" class="gb-card">

@@ -233,6 +233,30 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 </div>
             </div>
 
+            <?php $gb_app = ($pid && function_exists('gb_applicant_progress')) ? gb_applicant_progress($pid) : null; ?>
+            <?php if ($gb_app && !$gb_app['declined']): ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-list-view"></span> Their application</div><span style="font-size:12px; font-weight:700; color:#64748b;"><?php echo (int) $gb_app['done']; ?> of 4 steps</span></div></div>
+                    <div class="gb-os-body">
+                        <dl style="display:grid; grid-template-columns:150px minmax(0,1fr); gap:8px; margin:0 0 14px; font-size:13px;">
+                            <dt style="color:#64748b;">Where they are</dt><dd style="margin:0; font-weight:700;"><?php echo esc_html($gb_app['stage_label']); ?><?php echo $gb_app['stuck'] ? ' <span style="color:#92400e;">(stuck)</span>' : ''; ?></dd>
+                            <dt style="color:#64748b;">Last active</dt><dd style="margin:0;"><?php echo esc_html($gb_app['idle_days'] < 1 ? 'Today' : ($gb_app['idle_days'] === 1 ? 'Yesterday' : $gb_app['idle_days'] . ' days ago')); ?></dd>
+                            <dt style="color:#64748b;">Signed up</dt><dd style="margin:0;"><?php echo esc_html(date_i18n('j M Y', $gb_app['joined'])); ?></dd>
+                            <?php if ($gb_app['referred_by'] !== ''): ?><dt style="color:#64748b;">Recommended by</dt><dd style="margin:0;"><?php echo esc_html($gb_app['referred_by']); ?></dd><?php endif; ?>
+                        </dl>
+                        <?php $gb_si = 0; foreach ($gb_app['steps'] as $gb_st): $gb_si++; ?>
+                            <div style="display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid #f1f5f9; font-size:13px;">
+                                <span><strong>Step <?php echo (int) $gb_si; ?>:</strong> <?php echo esc_html($gb_st['label']); ?>
+                                    <?php if (!$gb_st['done'] && $gb_st['gaps']): ?><span style="display:block; color:#64748b; font-size:12px; margin-top:2px;"><?php echo esc_html(implode(', ', $gb_st['gaps'])); ?></span><?php endif; ?>
+                                </span>
+                                <span class="<?php echo $gb_st['state'] === 'done' ? 'pill-active' : 'pill-trial'; ?>"><?php echo esc_html($gb_st['state'] === 'done' ? 'Done' : ($gb_st['state'] === 'waiting' ? 'DBS on its way' : 'To do')); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                        <?php if (!$gb_app['email_ok']): ?><p style="margin:10px 0 0; font-size:12.5px; color:#92400e;">They have not confirmed their email address yet.</p><?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if ($pid) { include get_template_directory() . '/template-parts/dashboard/cleaner-onboarding.php'; } ?>
         </div>
 
@@ -245,7 +269,8 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         $gb_status_row('Stage', $gb_stage['label'], (isset($gb_stage['tone']) && $gb_stage['tone'] === 'active') ? 'ok' : 'todo');
                         $gb_status_row('Area', $gb_area_paused ? 'Paused' : $gb_area_label, $gb_area_paused ? 'todo' : 'ok', 'overview');
                         $gb_status_row('Photo ID', $gb_checks['id'] ? 'Verified' : ($gb_doc_on_file('doc_id') ? 'To check' : 'Not uploaded'), $gb_checks['id'] ? 'ok' : ($gb_doc_on_file('doc_id') ? 'todo' : 'off'), 'verification');
-                        $gb_status_row('Basic DBS', $gb_checks['dbs'] ? 'Verified' : ($gb_doc_on_file('doc_dbs') ? 'To check' : 'Not uploaded'), $gb_checks['dbs'] ? 'ok' : ($gb_doc_on_file('doc_dbs') ? 'todo' : 'off'), 'verification');
+                        $gb_dbs_coming = function_exists('gb_dbs_on_its_way') && gb_dbs_on_its_way($pid);
+                        $gb_status_row('Basic DBS', $gb_checks['dbs'] ? 'Verified' : ($gb_doc_on_file('doc_dbs') ? 'To check' : ($gb_dbs_coming ? 'On its way' : 'Not uploaded')), $gb_checks['dbs'] ? 'ok' : ($gb_doc_on_file('doc_dbs') || $gb_dbs_coming ? 'todo' : 'off'), 'verification');
                         $gb_status_row('References', $gb_checks['refs'] ? ($gb_refs_confirm ? 'Confirm' : 'Verified') : ($gb_has_refs ? 'To contact' : 'Not given'), $gb_checks['refs'] && !$gb_refs_confirm ? 'ok' : ($gb_has_refs ? 'todo' : 'off'), 'verification');
                         $gb_status_row('Terms', $toa_signed ? 'Signed' : 'Not signed', $toa_signed ? 'ok' : 'off');
                         $gb_status_row('Verified badge', $gb_badge_shown ? 'Shown' : 'Hidden', $gb_badge_shown ? 'ok' : 'off');
@@ -563,6 +588,16 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             <div class="gb-os-card">
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Service Details</div></div></div>
                 <div class="gb-os-body">
+                    <?php if ($pid && function_exists('gb_cleaner_name_display')): $gb_full_title = get_post_field('post_title', $pid, 'raw'); ?>
+                        <div style="margin-bottom:15px;">
+                            <label class="gb-os-label" for="gb-cp-namedisplay">Name shown to customers</label>
+                            <select id="gb-cp-namedisplay" name="gb_name_display" class="gb-os-input">
+                                <option value="initial" <?php selected(gb_cleaner_name_display($pid), 'initial'); ?>><?php echo esc_html(gb_public_name_from($gb_full_title, 'initial')); ?> (first name and initial)</option>
+                                <option value="full" <?php selected(gb_cleaner_name_display($pid), 'full'); ?>><?php echo esc_html(gb_public_name_from($gb_full_title, 'full')); ?> (full name)</option>
+                            </select>
+                            <p style="margin:6px 0 0; font-size:11.5px; color:#94a3b8;">The cleaner chooses this in Edit profile. Manager OS always shows their full name.</p>
+                        </div>
+                    <?php endif; ?>
                     <div style="margin-bottom:15px;">
                         <label class="gb-os-label" for="gb-cp-rate">Hourly Rate (&pound;)</label>
                         <input type="number" id="gb-cp-rate" name="hourly_rate" class="gb-os-input" value="<?php echo esc_attr($rate); ?>">
@@ -668,6 +703,39 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                     <input type="date" id="gb-cp-renew" name="_gb_sub_renewal" class="gb-os-input" value="<?php echo esc_attr(get_post_meta($pid, '_gb_sub_renewal', true)); ?>">
                 </div>
             </div>
+            <?php if ($pid && function_exists('gb_dbs_refund_state')): ?>
+                <?php
+                $gb_refund     = gb_dbs_refund_state($pid);
+                $gb_ref_by     = gb_referral_source_label($pid);
+                $gb_ref_made   = count(gb_referrals_made_by($pid));
+                $gb_ref_live   = count(gb_referrals_made_by($pid, true));
+                ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title"><span class="dashicons dashicons-groups"></span> Recommendations</div></div></div>
+                    <div class="gb-os-body" style="font-size:13px;">
+                        <?php if ($gb_ref_by !== ''): ?>
+                            <div style="margin-bottom:10px;">Recommended by <strong><?php echo esc_html($gb_ref_by); ?></strong>.<?php if (gb_referral_is_typed($pid)): ?> <span style="color:#64748b;">They typed this name, so check with that cleaner before refunding.</span><?php endif; ?></div>
+                            <?php if ($gb_refund === 'refunded'): ?>
+                                <div style="font-weight:700; color:#166534;">&#10003; DBS refund paid <?php echo esc_html(date_i18n('j M Y', strtotime((string) get_post_meta($pid, '_gb_dbs_refunded', true)))); ?></div>
+                            <?php elseif ($gb_refund === 'due'): ?>
+                                <div style="font-weight:700; color:#92400e; margin-bottom:10px;">DBS refund due: verified and first job done.</div>
+                                <button type="submit" form="gb-refund-form" class="gb-btn-small-os" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
+                            <?php else: ?>
+                                <div style="color:#64748b;">Their DBS fee is refunded once they are verified and have done their first job. We will add it to Needs you when it is due.</div>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <div style="color:#64748b; margin-bottom:<?php echo get_post_status($pid) === 'publish' ? '10px' : '0'; ?>;">Not recommended by anyone.</div>
+                        <?php endif; ?>
+                        <?php if (get_post_status($pid) === 'publish'): ?>
+                            <div style="margin-top:12px; padding-top:12px; border-top:1px solid #f1f5f9;">
+                                <label class="gb-os-label" for="gb-ref-link">Their link to recommend others</label>
+                                <input id="gb-ref-link" class="gb-os-input" type="text" readonly value="<?php echo esc_attr(gb_referral_link($pid)); ?>" onclick="this.select();">
+                                <div style="margin-top:8px; color:#64748b;"><?php echo esc_html(($gb_ref_made === 1 ? '1 person has signed up from it' : $gb_ref_made . ' people have signed up from it') . ($gb_ref_made ? ', ' . $gb_ref_live . ' now live.' : '.')); ?></div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php
             // Stripe's view of the listing in the current mode, trial history, and
             // any sign that this is the same person as another cleaner account.
@@ -680,7 +748,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
 </form>
 
 <?php // Small forms for the vetting buttons above, which sit inside the main form and point here with form="". ?>
-<?php foreach (['gb-decline-form' => 'decline_cleaner', 'gb-reopen-form' => 'reopen_cleaner', 'gb-refs-form' => 'request_references'] as $gb_fid => $gb_act): ?>
+<?php foreach (['gb-decline-form' => 'decline_cleaner', 'gb-reopen-form' => 'reopen_cleaner', 'gb-refs-form' => 'request_references', 'gb-refund-form' => 'dbs_refunded'] as $gb_fid => $gb_act): ?>
     <form method="post" id="<?php echo esc_attr($gb_fid); ?>" hidden>
         <input type="hidden" name="post_id" value="<?php echo (int) $pid; ?>">
         <input type="hidden" name="gb_save_action" value="<?php echo esc_attr($gb_act); ?>">

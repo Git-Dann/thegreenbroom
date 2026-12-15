@@ -30,6 +30,25 @@ class WP_User { public $ID = 0; public $user_email = ''; public $display_name = 
   function __construct($id = 0) { if (is_object($id)) { foreach (get_object_vars($id) as $k => $v) { $this->$k = $v; } return; } $u = $GLOBALS['W']['users'][(int) $id] ?? null; if ($u) { foreach ($u as $k => $v) { $this->$k = $v; } $this->first_name = get_user_meta($this->ID, 'first_name', true); $this->last_name = get_user_meta($this->ID, 'last_name', true); } }
   function exists() { return $this->ID > 0; } function set_role($r) { $this->roles = [$r]; $GLOBALS['W']['users'][$this->ID]['roles'] = [$r]; } function add_role($r) { $this->roles[] = $r; $GLOBALS['W']['users'][$this->ID]['roles'] = $this->roles; }
   function has_cap($c) { return in_array('administrator', $this->roles, true); } function __get($k) { return get_user_meta($this->ID, $k, true); } }
+/* A small meta_query: key/value with =, !=, IN, EXISTS, NOT EXISTS; AND or OR; nested groups. */
+function fw_post_meta_query($id, array $q) {
+  $or = strtoupper($q['relation'] ?? 'AND') === 'OR'; unset($q['relation']);
+  $hit = $or ? false : true;
+  foreach ($q as $c) {
+    if (!is_array($c)) continue;
+    if (!isset($c['key'])) { $ok = fw_post_meta_query($id, $c); }
+    else {
+      $v = $GLOBALS['W']['meta'][$id][$c['key']] ?? null; $cmp = strtoupper($c['compare'] ?? (isset($c['value']) && is_array($c['value']) ? 'IN' : '='));
+      if ($cmp === 'EXISTS') $ok = $v !== null; elseif ($cmp === 'NOT EXISTS') $ok = $v === null;
+      elseif ($cmp === 'IN') $ok = $v !== null && in_array((string) $v, array_map('strval', (array) $c['value']), true);
+      elseif ($cmp === '!=') $ok = (string) $v !== (string) ($c['value'] ?? '');
+      elseif ($cmp === '=') $ok = $v !== null && (!isset($c['value']) || (string) $v === (string) $c['value']);
+      else $ok = true;
+    }
+    $hit = $or ? ($hit || $ok) : ($hit && $ok);
+  }
+  return $hit;
+}
 class WP_Post { public $ID; public $post_title = ''; public $post_content = ''; public $post_status = 'publish'; public $post_type = 'post'; public $post_author = 0; public $post_date = ''; public $post_modified = ''; public $post_name = ''; public $post_excerpt = ''; public $post_parent = 0; public $menu_order = 0; public $comment_count = 0; public $post_mime_type = ''; public $guid = ''; public $post_date_gmt = ''; public $post_modified_gmt = '';
   function __construct($a = []) { foreach ($a as $k => $v) { $this->$k = $v; } } }
 class WP_Query { public $posts = []; public $post_count = 0; public $found_posts = 0; public $max_num_pages = 1; public $i = 0; public $query_vars = [];
@@ -52,6 +71,7 @@ function fw_query($a) {
     if (!empty($a['author']) && (int) $a['author'] !== (int) $p['post_author']) continue;
     if (!empty($a['name']) && $a['name'] !== $p['post_name']) continue;
     if (!empty($a['meta_key'])) { $v = $GLOBALS['W']['meta'][$p['ID']][$a['meta_key']] ?? null; if ($v === null) continue; if (isset($a['meta_value']) && (string) $v !== (string) $a['meta_value']) continue; }
+    if (!empty($a['meta_query']) && !fw_post_meta_query($p['ID'], (array) $a['meta_query'])) continue;
     $out[] = new WP_Post($p);
   }
   usort($out, function ($x, $y) { return strcmp($y->post_date, $x->post_date); });
@@ -65,7 +85,7 @@ function get_post($id = null) { if (is_object($id)) return $id; $id = $id ?: ($G
 function get_post_field($f, $id = null) { $p = get_post($id); return $p ? ($p->$f ?? '') : ''; }
 function get_post_status($id = null) { return get_post_field('post_status', $id) ?: false; }
 function get_post_type($id = null) { return get_post_field('post_type', $id) ?: false; }
-function get_the_title($id = null) { return get_post_field('post_title', $id); }
+function get_the_title($id = null) { $p = get_post($id); return $p ? apply_filters('the_title', get_post_field('post_title', $p->ID), $p->ID) : ''; }
 function the_title() { echo esc_html(get_the_title()); }
 function get_the_ID() { return $GLOBALS['post']->ID ?? 0; }
 function get_the_content() { return get_post_field('post_content'); }

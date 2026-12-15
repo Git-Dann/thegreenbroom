@@ -221,6 +221,20 @@ if (isset($_POST['gb_save_action'])) {
             $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?needs_notice=' . rawurlencode($result['status']) . '#needs-you');
             wp_safe_redirect($target);
             exit;
+        case 'dbs_refunded':
+            // A recommended cleaner's DBS refund has been paid (inc/referrals.php).
+            $gb_ok = $pid && get_post_type($pid) === 'gb_cleaner' && function_exists('gb_mark_dbs_refunded')
+                && (!function_exists('gb_needs_can_manage') || gb_needs_can_manage()) && gb_mark_dbs_refunded($pid);
+            if ($gb_ok && function_exists('gb_needs_log')) {
+                gb_needs_log('marked DBS refund paid', ['who' => get_the_title($pid), 'what' => '']);
+            }
+            $gb_back = function_exists('wp_get_referer') ? (string) wp_get_referer() : '';
+            if ($gb_back === '' || strpos($gb_back, home_url('/manager-dashboard')) !== 0) {
+                $gb_back = home_url('/manager-dashboard/?tab=overview');
+            }
+            $gb_back = remove_query_arg('needs_notice', strtok($gb_back, '#'));
+            wp_safe_redirect(add_query_arg('needs_notice', $gb_ok ? 'saved' : 'stale', $gb_back) . (strpos($gb_back, 'action=edit') !== false ? '#billing' : '#needs-you'));
+            exit;
         case 'save_booking':
             if (!$pid || get_post_type($pid) !== 'gb_booking') {
                 wp_die('Invalid booking target.');
@@ -652,6 +666,10 @@ if (isset($_POST['gb_save_action'])) {
 
         // Keep location keys synced for manager/public cleaner pages.
         gb_set_cleaner_location($pid, $location);
+        // How their name shows to customers, and the web address that follows it.
+        if (isset($_POST['gb_name_display']) && function_exists('gb_set_cleaner_name_display')) {
+            gb_set_cleaner_name_display($pid, sanitize_key(wp_unslash($_POST['gb_name_display'])));
+        }
         if (isset($_POST['_gb_postcodes']) && function_exists('gb_normalise_postcode_districts')) {
             update_post_meta($pid, '_gb_postcodes', gb_normalise_postcode_districts(wp_unslash($_POST['_gb_postcodes'])));
         }
