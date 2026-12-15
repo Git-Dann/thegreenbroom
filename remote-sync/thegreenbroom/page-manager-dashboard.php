@@ -219,10 +219,11 @@ if (isset($_POST['gb_save_action'])) {
         case 'needs_photo':
             $result = gb_needs_act(substr($save_action, 6), sanitize_text_field(wp_unslash($_POST['gb_needs_key'] ?? '')));
             // Back to wherever it was done: the Needs you page, or the Dashboard panel.
-            $gb_ref       = (string) wp_get_referer();
-            $gb_from_page = strpos($gb_ref, 'tab=needs') !== false;
-            $gb_ref_group = '';
-            if ($gb_from_page) { parse_str((string) parse_url($gb_ref, PHP_URL_QUERY), $gb_ref_q); $gb_ref_group = sanitize_key($gb_ref_q['group'] ?? ''); }
+            // The page's forms say so themselves: WordPress drops the referer
+            // when a form posts back to the same address.
+            $gb_page_flag = sanitize_key(wp_unslash($_POST['gb_needs_page'] ?? ''));
+            $gb_from_page = $gb_page_flag !== '';
+            $gb_ref_group = $gb_page_flag !== '' && $gb_page_flag !== '1' ? $gb_page_flag : '';
             $target = !empty($result['url']) ? $result['url'] : home_url('/manager-dashboard/?' . ($gb_from_page ? 'tab=needs&' . ($gb_ref_group !== '' ? 'group=' . $gb_ref_group . '&' : '') : '') . 'needs_notice=' . rawurlencode($result['status']) . ($gb_from_page ? '' : '#needs-you'));
             wp_safe_redirect($target);
             exit;
@@ -233,9 +234,20 @@ if (isset($_POST['gb_save_action'])) {
             if ($gb_ok && function_exists('gb_needs_log')) {
                 gb_needs_log('marked DBS refund paid', ['who' => get_the_title($pid), 'what' => '']);
             }
-            $gb_back = function_exists('wp_get_referer') ? (string) wp_get_referer() : '';
-            if ($gb_back === '' || strpos($gb_back, home_url('/manager-dashboard')) !== 0) {
-                $gb_back = home_url('/manager-dashboard/?tab=overview');
+            // Back to the page it was done on. wp_get_referer() is empty when the
+            // form posts to its own address (the cleaner page does), so read the
+            // raw referer and keep it only if it is a Manager OS address.
+            $gb_page_flag = sanitize_key(wp_unslash($_POST['gb_needs_page'] ?? ''));
+            if ($gb_page_flag !== '') {
+                $gb_back = home_url('/manager-dashboard/?tab=needs' . ($gb_page_flag !== '1' ? '&group=' . $gb_page_flag : ''));
+            } else {
+                $gb_back = function_exists('wp_get_raw_referer') ? (string) wp_get_raw_referer() : (string) wp_unslash($_POST['_wp_http_referer'] ?? ($_SERVER['HTTP_REFERER'] ?? ''));
+                if ($gb_back !== '' && $gb_back[0] === '/' && (strlen($gb_back) < 2 || $gb_back[1] !== '/')) {
+                    $gb_back = preg_replace('#^(https?://[^/]+).*$#', '$1', home_url('/')) . $gb_back;
+                }
+                if ($gb_back === '' || strpos($gb_back, home_url('/manager-dashboard')) !== 0) {
+                    $gb_back = home_url('/manager-dashboard/?tab=overview');
+                }
             }
             $gb_back = remove_query_arg('needs_notice', strtok($gb_back, '#'));
             wp_safe_redirect(add_query_arg('needs_notice', $gb_ok ? 'saved' : 'stale', $gb_back) . (strpos($gb_back, 'action=edit') !== false ? '#billing' : (strpos($gb_back, 'tab=needs') !== false ? '' : '#needs-you')));
@@ -1216,12 +1228,30 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-needs-section-head .dashicons { color: #2e7d32; }
         .gb-inline-form { display: inline-flex; margin: 0; }
         .gb-needs-table td { vertical-align: middle; }
+        /* The section card lets the ⋯ menu spill out, so round the header row itself. */
+        .gb-os-card.gb-needs-section { overflow: visible; }
+        .gb-needs-section > .gb-needs-table:first-child thead th:first-child { border-top-left-radius: 12px; }
+        .gb-needs-section > .gb-needs-table:first-child thead th:last-child { border-top-right-radius: 12px; }
+        .gb-needs-table .gb-row-actions { flex-wrap: nowrap !important; align-items: center; }
+        .gb-needs-extras { display: contents; }
+        .gb-needs-more { display: none; }
+        .gb-needs-more > summary.gb-row-btn { width: auto; height: auto; padding: 7px 9px !important; align-self: stretch; }
+        .gb-needs-more > summary .dashicons { font-size: 14px; width: 14px; height: 14px; line-height: 1; }
+        .gb-needs-more .gb-inline-form { display: block; }
+        @media (max-width: 1499px) {
+            .gb-needs-extras { display: none; }
+            .gb-needs-more { display: block; }
+        }
+        @media (max-width: 720px) {
+            .gb-main table.gb-table-cards td.gb-cell-actions .gb-needs-more { flex: 0 0 auto; }
+            .gb-main table.gb-table-cards td.gb-cell-actions .gb-needs-more > summary { min-height: 40px; padding: 0 14px !important; }
+            .gb-main table.gb-table-cards td.gb-cell-actions .gb-todo-menu-list button { min-height: 0; justify-content: flex-start; }
+        }
         .gb-needs-table tr.gb-needs-warn td.gb-cell-main strong { color: #92400e; }
         .gb-needs-table tr.gb-needs-ok td.gb-cell-main strong { color: #166534; }
         .gb-needs-notice .gb-os-body { color: #166534; font-weight: 600; }
         /* The Needs you page has room for the whole sentence; the panel keeps it to two lines. */
         .gb-needs-page .gb-todo-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
-        .gb-needs-page .gb-os-body { padding: 8px 0; }
         @media (max-width: 640px) {
             .gb-needs-page .gb-todo-row { flex-wrap: wrap; padding: 12px 16px; }
             .gb-needs-page .gb-todo-text { flex-basis: 100%; }
@@ -1250,8 +1280,13 @@ if (isset($_GET['approve_cleaner']) && (in_array('gb_manager', (array) $current_
         .gb-todo-more[open] .gb-more-less { display: inline; }
         .gb-todo-empty { padding: 16px 20px; font-size: 13.5px; color: #64748b; }
         .gb-todo-history { padding: 14px 20px; border-top: 1px solid #e2e8f0; font-size: 12.5px; color: #64748b; }
-        .gb-todo-history > summary { cursor: pointer; font-weight: 700; color: #334155; }
+        /* Same slate chevron as the Manager OS accordions (.gb-acc), not the browser's triangle. */
+        .gb-todo-history > summary { cursor: pointer; font-weight: 700; color: #334155; list-style: none; display: flex; align-items: center; gap: 10px; }
+        .gb-todo-history > summary::-webkit-details-marker { display: none; }
+        .gb-todo-history > summary::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-right: 2px solid #64748b; border-bottom: 2px solid #64748b; transform: rotate(-45deg); transition: transform .15s ease; }
+        .gb-todo-history[open] > summary::before { transform: rotate(45deg); }
         /* On the Needs you page the history sits in its own card, so no divider line above it. */
+        .gb-needs-history-card .gb-os-body { padding: 16px 20px; }
         .gb-needs-history-card .gb-todo-history { border-top: 0; padding: 0; }
         .gb-todo-history p { font-size: 12px; margin: 8px 0; }
         .gb-todo-history ol { padding-left: 20px; margin: 0; font-size: 12px; }

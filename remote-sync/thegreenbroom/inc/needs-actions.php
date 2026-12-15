@@ -69,10 +69,10 @@ function gb_needs_act($action, $key = '') {
             if ($owner && $owner !== $uid && !($action === 'release' && current_user_can('manage_options'))) { return ['status'=>'owned']; }
             if ($action === 'claim' && !$owner) {
                 $claims[$item['identity']] = $uid;
-                gb_needs_log('taken ownership', $item);
+                gb_needs_log('is handling', $item);
             } elseif ($action === 'release' && $owner) {
                 unset($claims[$item['identity']]);
-                gb_needs_log('released ownership', $item);
+                gb_needs_log('stopped handling', $item);
             }
             update_option('gb_needs_claims', $claims, false);
         } else {
