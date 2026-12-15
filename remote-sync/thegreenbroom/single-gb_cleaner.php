@@ -528,6 +528,8 @@ if ( ! empty( $gb_selected_services ) ) {
 
 <script>
     function openMsgModal() { document.getElementById('gb-msg-modal').style.display = 'flex'; }
+    // "Message <cleaner>" links from My account and booking pages land here with #message.
+    if (location.hash === '#message' && document.getElementById('gb-msg-modal')) { openMsgModal(); }
     function closeMsgModal() { document.getElementById('gb-msg-modal').style.display = 'none'; }
 
     jQuery(document).ready(function($){

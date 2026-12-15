@@ -22,7 +22,15 @@ $hero_link_2   = get_post_meta(get_the_ID(), '_gb_hero_link_2', true)   ?: '/joi
 // "500+ homes" claim, so there was no way to take that claim down.
 $trust_text    = metadata_exists('post', get_the_ID(), '_gb_trust_banner')
     ? trim((string) get_post_meta(get_the_ID(), '_gb_trust_banner', true))
-    : 'Trusted by 500+ Homes Across the UK • 100% Vetted Cleaners';
+    : 'Trusted local cleaners, ID and DBS checked';
+/*
+ * "500+ homes" is a count nobody can stand behind while the directory is
+ * this small. Pages that still hold the old default word for word (it was
+ * seeded, never typed) get the new one; anything a manager wrote is kept.
+ */
+if ($trust_text === 'Trusted by 500+ Homes Across the UK • 100% Vetted Cleaners') {
+    $trust_text = 'Trusted local cleaners, ID and DBS checked';
+}
 
 // C. Split Section (Value Prop)
 $split_head    = get_post_meta(get_the_ID(), '_gb_split_head', true)    ?: "Clean homes shouldn't cost the Earth.";
@@ -79,10 +87,33 @@ $reviews_btn   = get_post_meta(get_the_ID(), '_gb_reviews_btn', true)   ?: 'Leav
 $reviews_link  = trim((string) get_post_meta(get_the_ID(), '_gb_reviews_link', true));
 
 // H. Bottom CTA
-$cta_heading   = get_post_meta(get_the_ID(), '_gb_cta_heading', true)   ?: 'Ready to make money cleaning?';
-$cta_sub       = get_post_meta(get_the_ID(), '_gb_cta_sub', true)       ?: 'Join The Green Broom today.';
-$cta_btn_1     = get_post_meta(get_the_ID(), '_gb_cta_btn_1', true)     ?: 'Get Started Now';
-$cta_link_1    = get_post_meta(get_the_ID(), '_gb_cta_link_1', true)    ?: '/register';
+/*
+ * The homepage speaks to customers, so its closing banner asks them to find
+ * a cleaner. It used to read "Ready to make money cleaning?", recruiting
+ * cleaners at the bottom of a page selling cleans; Become a Cleaner stays in
+ * the hero and the footer. Stored values that are still the old defaults
+ * word for word move to the new ones; anything typed in Manager OS is kept.
+ */
+$gb_cta_old = array(
+    '_gb_cta_heading' => array('Ready to make money cleaning?', 'Ready for a cleaner home?'),
+    '_gb_cta_sub'     => array('Join The Green Broom today.', 'Find a trusted local cleaner covering your postcode.'),
+    '_gb_cta_btn_1'   => array('Get Started Now', 'Find a cleaner'),
+    '_gb_cta_link_1'  => array('/register', '/cleaner-listings'),
+);
+// The four move together, and only while the heading is still the old one:
+// a manager's own heading keeps whatever they set beneath it.
+$gb_cta_was_old = in_array((string) get_post_meta(get_the_ID(), '_gb_cta_heading', true), array('', $gb_cta_old['_gb_cta_heading'][0]), true);
+$gb_cta_val = static function ($key) use ($gb_cta_old, $gb_cta_was_old) {
+    $stored = (string) get_post_meta(get_the_ID(), $key, true);
+    if ($gb_cta_was_old && ($stored === '' || $stored === $gb_cta_old[$key][0])) {
+        return $gb_cta_old[$key][1];
+    }
+    return $stored !== '' ? $stored : $gb_cta_old[$key][0];
+};
+$cta_heading   = $gb_cta_val('_gb_cta_heading');
+$cta_sub       = $gb_cta_val('_gb_cta_sub');
+$cta_btn_1     = $gb_cta_val('_gb_cta_btn_1');
+$cta_link_1    = $gb_cta_val('_gb_cta_link_1');
 
 /*
  * The dashboard has offered a "Secondary CTA Button" for some time and this
@@ -113,6 +144,10 @@ $split_image = $gb_image_source( $split_img, 'large', 600, 900 );
 ?>
 
 <style>
+    /* Visible focus: brand green on light sections, white on the dark hero
+       and the green banner, where a green ring would disappear. */
+    #gb-front-page a:focus-visible, #gb-front-page button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 8px; }
+    #gb-front-page .gb-hero a:focus-visible, #gb-front-page .gb-cta-banner a:focus-visible { outline-color: #fff; outline-offset: 3px; }
     /* RESET & LAYOUT */
     #gb-front-page { width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow-x: hidden; color: #333; }
     .gb-container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
@@ -264,9 +299,9 @@ $split_image = $gb_image_source( $split_img, 'large', 600, 900 );
      * Wording, prices and the button all come from Settings, and the same panel
      * appears on Find a Cleaner, so the figures are stated once.
      */
-    if ( function_exists( 'gb_render_pricing_panel' ) ) {
-        gb_render_pricing_panel( 'customer' );
-    }
+    // Through the template part, so a signed-in customer is not sent to
+    // "Create an account now" (template-parts/customer-pricing-panel.php).
+    get_template_part( 'template-parts/customer-pricing-panel' );
     ?>
 
     <section class="gb-section gb-bg-light">
