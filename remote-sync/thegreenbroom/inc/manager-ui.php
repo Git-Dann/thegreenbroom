@@ -89,14 +89,16 @@ function gb_manager_todo_items( $include_dismissed = false ) {
             continue;
         }
         $revision = [];
-        foreach (['_gb_check_id','_gb_check_dbs','_gb_check_refs','_gb_dbs_cert_number','_gb_ref1_requested','_gb_ref2_requested','_gb_ref1_response','_gb_ref2_response','_gb_doc_id','_gb_doc_dbs'] as $meta_key) {
+        foreach (['_gb_check_id','_gb_check_dbs','_gb_check_refs','_gb_dbs_cert_number','_gb_ref1_requested','_gb_ref2_requested','_gb_ref1_response','_gb_ref2_response','_gb_doc_id','_gb_doc_dbs','_gb_dbs_pending'] as $meta_key) {
             $revision[$meta_key] = get_post_meta($id, $meta_key, true);
         }
         $steps = array();
         if ( get_post_meta( $id, '_gb_check_id', true ) !== '1' ) {
             $steps[] = 'check their photo ID';
         }
-        if ( get_post_meta( $id, '_gb_check_dbs', true ) !== '1' || trim( (string) get_post_meta( $id, '_gb_dbs_cert_number', true ) ) === '' ) {
+        // A DBS still on its way is not something the team can act on yet.
+        $dbs_later = function_exists( 'gb_dbs_on_its_way' ) && gb_dbs_on_its_way( $id );
+        if ( ! $dbs_later && ( get_post_meta( $id, '_gb_check_dbs', true ) !== '1' || trim( (string) get_post_meta( $id, '_gb_dbs_cert_number', true ) ) === '' ) ) {
             $steps[] = 'check their DBS';
         }
         $asked   = get_post_meta( $id, '_gb_ref1_requested', true ) && get_post_meta( $id, '_gb_ref2_requested', true );
@@ -111,6 +113,9 @@ function gb_manager_todo_items( $include_dismissed = false ) {
             $items[] = array( 'who' => get_the_title( $id ), 'what' => 'Everything is checked. Ready to go live.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Set live', 'tone' => 'ok', 'group' => 'applications', 'revision' => $revision );
         } elseif ( $steps ) {
             $what    = ucfirst( implode( ', ', array_slice( $steps, 0, -1 ) ) . ( count( $steps ) > 1 ? ' and ' : '' ) . end( $steps ) ) . '.';
+            if ( $dbs_later ) {
+                $what .= ' Their DBS is on its way.';
+            }
             $items[] = array( 'who' => get_the_title( $id ), 'what' => $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review', 'group' => 'applications', 'revision' => $revision );
         }
     }
@@ -178,12 +183,26 @@ function gb_manager_todo_items( $include_dismissed = false ) {
         }
     }
 
+    // Applicants who have stopped, and DBS refunds now due (inc/application-steps.php, inc/referrals.php).
+    if ( function_exists( 'gb_applicant_stuck_todo_items' ) ) {
+        $items = array_merge( $items, gb_applicant_stuck_todo_items() );
+    }
+    if ( function_exists( 'gb_referral_todo_items' ) ) {
+        $items = array_merge( $items, gb_referral_todo_items() );
+    }
+
     $dismissed = (array) get_user_meta( get_current_user_id(), '_gb_needs_dismissed', true );
     $snoozed = (array) get_user_meta(get_current_user_id(), '_gb_needs_snoozed', true);
     $claims = (array) get_option('gb_needs_claims', []);
     foreach ( $items as &$item ) {
         if ($item['group'] === 'reviews') { sort($item['revision']); }
-        $item['key'] = hash( 'sha256', serialize( $item ) );
+        // Fields named in 'volatile' (such as "4 days ago") change without
+        // the task changing, so they are left out of its key: dismissing or
+        // snoozing it still holds the next day.
+        $hashed = $item;
+        foreach ( (array) ( $item['volatile'] ?? array() ) as $field ) { unset( $hashed[ $field ] ); }
+        unset( $hashed['volatile'] );
+        $item['key'] = hash( 'sha256', serialize( $hashed ) );
         $item['identity'] = hash('sha256', $item['group'] . '|' . $item['url']);
         $item['owner'] = (int) ($claims[$item['identity']] ?? 0);
     }
@@ -198,7 +217,9 @@ function gb_manager_todo_items( $include_dismissed = false ) {
 function gb_manager_todo_groups() {
     return array(
         'applications' => array( 'label' => 'Applications', 'icon' => 'dashicons-id-alt' ),
+        'stuck'        => array( 'label' => 'Stuck applications', 'icon' => 'dashicons-clock' ),
         'renewals'     => array( 'label' => 'DBS renewals', 'icon' => 'dashicons-shield' ),
+        'refunds'      => array( 'label' => 'DBS refunds', 'icon' => 'dashicons-money-alt' ),
         'photos'       => array( 'label' => 'New photos', 'icon' => 'dashicons-format-image' ),
         'messages'     => array( 'label' => 'Messages', 'icon' => 'dashicons-email-alt' ),
         'reviews'      => array( 'label' => 'Reviews', 'icon' => 'dashicons-star-filled' ),
@@ -269,6 +290,19 @@ function gb_render_manager_todo_list( array $gb_todo ) {
                                     <input type="hidden" name="gb_save_action" value="needs_photo">
                                     <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
                                     <button type="submit" class="gb-btn-small-os">Looks fine</button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if (!empty($gb_t['phone'])): ?>
+                                <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $gb_t['phone'])); ?>" class="gb-btn-small-os">Call</a>
+                            <?php elseif (!empty($gb_t['email'])): ?>
+                                <a href="<?php echo esc_url('mailto:' . $gb_t['email']); ?>" class="gb-btn-small-os">Email</a>
+                            <?php endif; ?>
+                            <?php if (!empty($gb_t['refund'])): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="dbs_refunded">
+                                    <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['refund']; ?>">
+                                    <button type="submit" class="gb-btn-small-os" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($gb_t['group'] === 'waiting'): ?>

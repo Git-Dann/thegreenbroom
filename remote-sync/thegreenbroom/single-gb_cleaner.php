@@ -219,7 +219,7 @@ if ( ! empty( $gb_selected_services ) ) {
     <?php if (has_post_thumbnail()): ?>
         <?php the_post_thumbnail('medium', ['class' => 'gb-profile-avatar', 'alt' => esc_attr(get_the_title()) . ' profile photo']); ?>
     <?php else: ?>
-        <img src="https://www.gravatar.com/avatar/?d=mp&s=150" class="gb-profile-avatar" alt="">
+        <?php echo function_exists('gb_cleaner_avatar_html') ? gb_cleaner_avatar_html(get_the_ID(), 'medium', 'gb-profile-avatar') : '<img src="https://www.gravatar.com/avatar/?d=mp&s=150" class="gb-profile-avatar" alt="">'; ?>
     <?php endif; ?>
 
     <h1 class="gb-profile-name"><?php the_title(); ?></h1>

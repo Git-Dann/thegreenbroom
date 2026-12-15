@@ -60,31 +60,55 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   if (link) await amyP.goto(link.replace(/&amp;/g, '&'));
 
   await amyP.goto(B + '/verify-profile/');
-  check(await amyP.locator('#gb-phone').count() === 1, 'Get verified opens after confirming email');
+  check(await amyP.locator('#gb-phone').count() === 1, 'The application opens on step 1 after confirming email');
+  check(await amyP.locator('#gb-doc-id').count() === 0, 'One step per screen: later steps are not on step 1');
+  await shot(amyP, 'apply-1-about');
+  // Step 1. A bad number is caught on Continue, and the screen stays put.
   await amyP.fill('#gb-phone', '12345');
+  for (const n of ['confirm_age', 'confirm_rtw']) await amyP.check(`input[name=${n}]`);
+  await go(amyP, 'button[value=next]');
+  check(/A UK phone number for you/.test(await notices(amyP)), 'Bad phone number is caught');
+  check(await amyP.locator('#gb-phone').count() === 1, 'A step with a problem stays on screen');
+  await amyP.fill('#gb-phone', '07444 555666');
+  await go(amyP, 'button[value=next]');
+  check(await amyP.locator('#gb-doc-id').count() === 1 && /step=documents/.test(amyP.url()), 'Continue moves on to step 2');
+  // "Save and finish later" keeps step 1's answers while on step 2.
+  await go(amyP, 'button[value=save]');
+  check(/Saved/.test(await notices(amyP)) && (await meta(amyP, await cleanerId(amyP, 'amy'))).meta._gb_cleaner_phone === '07444 555666', 'Saving one step leaves the others alone');
+  await shot(amyP, 'apply-2-documents');
+  // Step 2. An old DBS is caught.
   await amyP.setInputFiles('#gb-doc-id', DOC);
   await amyP.setInputFiles('#gb-doc-dbs', DOC);
   await amyP.fill('#gb-dbs-date', days(800));
-  for (const [n, name, email, phone] of [['1', 'Ann Lee', 'ann@example.com', '07111 111111'], ['2', 'Bob Ray', 'amy@example.com', '0711']]) {
+  await go(amyP, 'button[value=next]');
+  check(/last 12 months/.test(await notices(amyP)), 'Old DBS certificate is caught');
+  await amyP.fill('#gb-dbs-date', days(60));
+  await go(amyP, 'button[value=next]');
+  check(await amyP.locator('#gb-r1-name').count() === 1, 'Continue moves on to step 3');
+  // Back keeps what was typed, without checking it.
+  await amyP.fill('#gb-r1-name', 'Ann Lee');
+  await go(amyP, 'button[value=go_documents]');
+  await go(amyP, 'button[value=next]');
+  check(await amyP.inputValue('#gb-r1-name') === 'Ann Lee', 'Back saves a half-done step');
+  // Step 3. Their own email as a referee is caught.
+  for (const [n, name, email, phone] of [['1', 'Ann Lee', 'ann@example.com', '07111 111111'], ['2', 'Bob Ray', 'amy@example.com', '07333 333333']]) {
     await amyP.fill(`#gb-r${n}-name`, name); await amyP.fill(`#gb-r${n}-email`, email); await amyP.fill(`#gb-r${n}-phone`, phone);
     await amyP.fill(`#gb-r${n}-addr`, '1 High St, Crosby'); await amyP.fill(`#gb-r${n}-rel`, 'Former employer');
     await amyP.check(`input[name=ref${n}_not_relative]`);
   }
-  for (const n of ['confirm_age', 'confirm_rtw', 'toa_agree']) await amyP.check(`input[name=${n}]`);
-  await go(amyP, 'button:has-text("Submit for verification")');
-  let t = await notices(amyP);
-  check(/A UK phone number for you/.test(t), 'Bad phone number is caught');
-  check(/last 12 months/.test(t), 'Old DBS certificate is caught');
-  check(/your own email address/.test(t), 'Own email as a referee is caught');
-  await amyP.fill('#gb-phone', '07444 555666');
-  await amyP.fill('#gb-dbs-date', days(60));
+  await shot(amyP, 'apply-3-references');
+  await go(amyP, 'button[value=next]');
+  check(/your own email address/.test(await notices(amyP)), 'Own email as a referee is caught');
   await amyP.fill('#gb-r2-email', 'bob@example.com');
-  await amyP.fill('#gb-r2-phone', '07333 333333');
-  for (const n of ['confirm_age', 'confirm_rtw', 'toa_agree', 'ref1_not_relative', 'ref2_not_relative']) {
-    if (!(await amyP.isChecked(`input[name=${n}]`))) await amyP.check(`input[name=${n}]`);
-  }
-  await go(amyP, 'button:has-text("Submit for verification")');
-  check(/Everything received/.test(await notices(amyP)), 'Application submits once everything is right');
+  await go(amyP, 'button[value=next]');
+  // Step 4. Sign and send.
+  check(await amyP.locator('#gb-toa-name').count() === 1, 'Continue moves on to step 4');
+  await shot(amyP, 'apply-4-sign');
+  await amyP.check('input[name=toa_agree]');
+  await go(amyP, 'button:has-text("Send my application")');
+  check(/What happens next/i.test(await amyP.innerText('body')) && /Add my photo/.test(await amyP.innerText('body')), 'Application submits, and the next screen says what happens next and what to do');
+  check(/gb_done=sent/.test(amyP.url()), 'Sending redirects, so a refresh cannot send it twice');
+  await shot(amyP, 'apply-5-sent');
   const subMails = (await mails(amyP)).filter((m) => m.subject === 'We have your application' || /^Application ready to review/.test(m.subject));
   check(subMails.length === 2, 'Cleaner and team are emailed on submission');
 
@@ -209,10 +233,27 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await api(nick, '/fw-cron');
   check((await mails(nick)).length === before + cron.length, 'Daily job does not send the same reminder twice');
 
+  /* ---------------- Applications, referral, public names ---------------- */
+  await nick.goto(`${B}/manager-dashboard/?tab=cleaners&view=applications`);
+  check(await nick.locator('.gb-funnel-tile').count() >= 5 && /Where they are/i.test(await nick.innerText('body')), 'Manager OS shows the applicant tracker');
+  await shot(nick, 'manager-applications');
+  await caraP.goto(`${B}/cleaner-dashboard/`);
+  const refLink = await caraP.locator('input[readonly][value*="ref="]').first().inputValue().catch(() => '');
+  check(/register\/\?type=cleaner&ref=[A-Z2-9]{6}/.test(refLink), 'A live cleaner has a link to recommend others');
+  const r = await page(390, 844);
+  await r.goto(refLink.replace(/^https?:\/\/[^/]+/, B));
+  check(/Cara L\. recommended you/.test(await r.innerText('body')), 'The link says who recommended them and mentions the refund');
+  await r.context().close();
+  const pub = await page();
+  await pub.goto(`${B}/cleaner-listings/`);
+  const listing = await pub.innerText('body');
+  check(/Cara L\./.test(listing) && !/Cara Live/.test(listing), 'Listings show first name and initial, not the surname');
+  await pub.context().close();
+
   /* ---------------- Phones: nothing scrolls sideways ---------------- */
   const pages = [
-    [0, '/register/?type=cleaner'], [amy, ''], [amy, '/verify-profile/'], [amy, '/edit-profile/'], [amy, '/schedule/'], [amy, '/settings/'], [amy, '/contact-support/'], [amy, '/inbox/'],
-    ['admin', '/manager-dashboard/?tab=overview'], ['admin', '/manager-dashboard/?tab=cleaners'], ['admin', '/manager-dashboard/?tab=cleaners&action=edit&id=' + amy],
+    [0, '/register/?type=cleaner'], [amy, ''], [amy, '/verify-profile/'], [amy, '/verify-profile/?step=references'], [amy, '/edit-profile/'], [amy, '/schedule/'], [amy, '/settings/'], [amy, '/contact-support/'], [amy, '/inbox/'],
+    ['admin', '/manager-dashboard/?tab=overview'], ['admin', '/manager-dashboard/?tab=cleaners'], ['admin', '/manager-dashboard/?tab=cleaners&view=applications'], ['admin', '/manager-dashboard/?tab=cleaners&action=edit&id=' + amy],
     ['admin', '/manager-dashboard/?tab=settings'], ['admin', '/manager-dashboard/?tab=helpdesk'], ['admin', '/manager-dashboard/?tab=support'], ['admin', '/manager-dashboard/?tab=bookings'],
   ];
   const amyUser = await userId(nick, 'amy@example.com');

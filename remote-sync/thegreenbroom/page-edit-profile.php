@@ -67,6 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_save'])) {
          * "Manchester".
          */
         gb_set_cleaner_location($cleaner_id, $loc);
+        // How their name shows to customers (inc/cleaner-display-name.php).
+        if (isset($_POST['name_display']) && function_exists('gb_set_cleaner_name_display')) {
+            gb_set_cleaner_name_display($cleaner_id, sanitize_key(wp_unslash($_POST['name_display'])));
+        }
         if (isset($_POST['postcodes']) && function_exists('gb_normalise_postcode_districts')) {
             update_post_meta($cleaner_id, '_gb_postcodes', gb_normalise_postcode_districts(wp_unslash($_POST['postcodes'])));
         }
@@ -148,7 +152,8 @@ $gb_mine = is_array($gb_mine) ? $gb_mine : [];
 
 <?php
 $gb_profile_live = get_post_status($cleaner_id) === 'publish';
-$gb_display_name = get_the_title($cleaner_id);
+// The preview card shows the name exactly as customers will see it.
+$gb_display_name = function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($cleaner_id) : get_the_title($cleaner_id);
 $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
 ?>
 <div class="gb-page-wrapper gb-subpage">
@@ -194,6 +199,16 @@ $gb_area_label   = $gb_area === 'outside' ? 'Outside our areas' : $gb_area;
                             <input id="gb-postcodes" type="text" name="postcodes" class="gb-input" value="<?php echo esc_attr((string) get_post_meta($cleaner_id, '_gb_postcodes', true)); ?>" placeholder="e.g. L21, L22, L23" autocapitalize="characters" aria-describedby="gb-postcodes-hint">
                             <p class="gb-hint" id="gb-postcodes-hint" style="margin:6px 0 0; font-size:.8rem;">Customers search by postcode, so list the first part of each one you travel to.</p>
                         </div>
+                        <?php if (function_exists('gb_cleaner_name_display')): $gb_full = get_post_field('post_title', $cleaner_id, 'raw'); $gb_nd = gb_cleaner_name_display($cleaner_id); ?>
+                            <div class="gb-form-group" role="group" aria-labelledby="gb-name-display-label" style="margin:20px 0 0; padding-top:20px; border-top:1px solid #f1f5f9;">
+                                <span class="gb-label" id="gb-name-display-label">How customers see your name</span>
+                                <div class="gb-option-grid" style="grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); margin:6px 0 8px;">
+                                    <label class="gb-option"><input type="radio" name="name_display" value="initial" <?php checked($gb_nd, 'initial'); ?>><span><strong><?php echo esc_html(gb_public_name_from($gb_full, 'initial')); ?></strong><br>First name and initial</span></label>
+                                    <label class="gb-option"><input type="radio" name="name_display" value="full" <?php checked($gb_nd, 'full'); ?>><span><strong><?php echo esc_html(gb_public_name_from($gb_full, 'full')); ?></strong><br>Full name</span></label>
+                                </div>
+                                <p class="gb-hint" style="margin:0; font-size:.8rem;">Only your public profile changes. We always keep your full, verified name for checks and payouts. Your photo is optional too.</p>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <?php if (!empty($gb_services_all)): ?>

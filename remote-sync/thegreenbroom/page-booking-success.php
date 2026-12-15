@@ -29,7 +29,7 @@ if ($booking_id) {
             $time = get_post_meta($booking_id, '_gb_booking_time', true);
             $service = get_post_meta($booking_id, '_gb_booking_service', true);
             $cleaner_id = get_post_meta($booking_id, '_gb_booking_cleaner_id', true);
-            $cleaner_name = get_the_title($cleaner_id);
+            $cleaner_name = function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($cleaner_id) : get_the_title($cleaner_id);
             $address = get_post_meta($booking_id, '_gb_customer_address', true);
             
             // Time Calcs

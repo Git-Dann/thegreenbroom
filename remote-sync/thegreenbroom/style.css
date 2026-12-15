@@ -1451,6 +1451,87 @@ select::-ms-expand { display: none; }
 .gb-option:hover { border-color: #cbd5e1; background: #f8fafc; }
 .gb-option input { width: 17px; height: 17px; flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--color-primary); }
 
+/* The cleaner application in four steps (page-verify-profile.php). */
+.gb-step-eyebrow { display: block; margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--color-primary); }
+.gb-step-list { list-style: none; margin: 14px 0 18px; padding: 0; }
+.gb-step a { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: inherit; text-decoration: none; }
+.gb-step:last-child a { border-bottom: 0; }
+.gb-step-num { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; border: 1.5px solid #cbd5e1; color: var(--text-muted); background: #fff; }
+.gb-step-text { display: flex; flex-direction: column; min-width: 0; font-size: .9rem; line-height: 1.35; }
+.gb-step-text small { color: var(--text-muted); font-size: .8rem; }
+.gb-step.is-done .gb-step-num { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.gb-step.is-waiting .gb-step-num { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+.gb-step.is-current .gb-step-num { border-color: var(--color-primary); color: var(--color-primary); }
+.gb-step.is-current .gb-step-text strong { color: var(--color-primary); }
+.gb-badge-info { background: #e0f2fe; color: #075985; }
+
+/* One step per screen: a narrow column, the 1-2-3-4 bar, one card. */
+.gb-apply { max-width: 680px; margin: 0 auto; }
+.gb-apply-card { padding: 28px 32px; }
+.gb-stepper { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: -4px 0 24px; padding: 0 0 20px; border-bottom: 1px solid #f1f5f9; }
+.gb-stepper li { position: relative; text-align: center; }
+.gb-stepper li + li::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: #e2e8f0; }
+.gb-stepper li.is-done + li::before { background: var(--color-primary); }
+.gb-stepper button { position: relative; z-index: 1; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 2px; border: 0; background: none; font: inherit; color: var(--text-muted); cursor: pointer; }
+.gb-stepper button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: 6px; }
+.gb-stepper-label { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.gb-stepper .is-done .gb-step-num { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.gb-stepper .is-current .gb-step-num { border-color: var(--color-primary); background: var(--color-primary); color: #fff; box-shadow: 0 0 0 4px #e8f5e9; }
+.gb-stepper .is-current .gb-stepper-label { color: var(--text-main); font-weight: 700; }
+.gb-apply-title { margin: 0 0 4px; font-size: 1.4rem; line-height: 1.25; }
+.gb-apply-lead { margin: 0 0 22px; color: var(--text-muted); font-size: .95rem; line-height: 1.5; }
+.gb-apply-have { margin: 0 0 10px; color: var(--color-primary); font-size: .9rem; font-weight: 600; }
+.gb-apply-divider { margin-top: 22px; padding-top: 22px; border-top: 1px solid #f1f5f9; }
+.gb-apply-ref { min-width: 0; margin: 0; padding: 0; border: 0; }
+.gb-apply-ref.gb-apply-divider { margin-top: 22px; padding-top: 22px; border-top: 1px solid #f1f5f9; }
+.gb-apply-ref-title + * { clear: both; }
+.gb-apply-ref-title { float: left; width: 100%; padding: 0; margin: 0 0 12px; font-size: .8rem; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--text-muted); }
+.gb-apply-terms { max-height: 260px; overflow: auto; padding: 0 16px 16px; font-size: .875rem; line-height: 1.6; white-space: pre-wrap; }
+.gb-apply-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 28px; }
+.gb-apply-actions .gb-btn-primary { min-width: 160px; }
+.gb-apply-foot { margin: 14px 0 0; text-align: center; font-size: .9rem; color: var(--text-muted); }
+.gb-apply-foot span { margin: 0 6px; }
+.gb-apply-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-primary); cursor: pointer; }
+.gb-apply-link:hover { text-decoration: underline; }
+.gb-apply-link:disabled { color: var(--text-muted); cursor: default; text-decoration: none; }
+.gb-apply-change { margin-left: auto; font-size: .85rem; font-weight: 600; color: var(--color-primary); }
+.gb-apply-timeline { list-style: none; margin: 4px 0 0; padding: 0; }
+.gb-apply-timeline li { position: relative; display: flex; gap: 12px; padding: 0 0 18px; }
+.gb-apply-timeline li:last-child { padding-bottom: 0; }
+.gb-apply-timeline li + li::before { content: ""; position: absolute; left: 12px; top: -18px; height: 18px; width: 2px; background: #e2e8f0; }
+.gb-apply-timeline li.is-done + li::before { background: var(--color-primary); }
+.gb-apply-timeline li > span:last-child { display: flex; flex-direction: column; font-size: .92rem; line-height: 1.4; }
+.gb-apply-timeline small { color: var(--text-muted); font-size: .85rem; }
+.gb-apply-timeline .is-done .gb-step-num { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.gb-apply-timeline .is-current .gb-step-num { border-color: var(--color-primary); color: var(--color-primary); }
+.gb-apply-sent { margin-top: 0; background: #fff; }
+.gb-apply-photo { display: flex; align-items: center; gap: 16px; margin: 10px 0 8px; padding: 16px 18px; border: 1.5px dashed #a5d6a7; border-radius: 12px; background: #f1f8f1; }
+.gb-apply-photo-avatar { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; font-size: 22px; }
+.gb-apply-photo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: .9rem; line-height: 1.45; }
+.gb-apply-photo-text span { color: var(--text-muted); }
+@media (max-width: 640px) {
+    .gb-apply-photo { flex-wrap: wrap; }
+    .gb-apply-photo-text { flex-basis: calc(100% - 80px); }
+    .gb-apply-photo .gb-btn { width: 100%; }
+}
+@media (max-width: 640px) {
+    .gb-subpage .gb-apply-card { padding: 22px 18px; }
+    .gb-apply-title { font-size: 1.25rem; }
+    .gb-stepper-label { font-size: 11.5px; }
+    .gb-apply-actions .gb-btn-primary { flex: 1; min-width: 0; }
+    .gb-subpage .gb-apply-actions .gb-btn { width: auto; }
+}
+.gb-guide { margin-top: 16px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-body); }
+.gb-guide > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; font-size: .9rem; color: var(--color-primary); list-style-position: inside; }
+.gb-guide > ol { margin: 0; padding: 0 18px 14px 34px; font-size: .9rem; line-height: 1.6; color: var(--text-main); }
+.gb-guide > ol li { margin-bottom: 6px; }
+
+/* A cleaner without a photo: their initials in the brand green
+   (inc/cleaner-display-name.php). Takes the size of the image it replaces. */
+.gb-avatar-initials { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); color: #1b5e20; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; line-height: 1; }
+.gb-profile-avatar.gb-avatar-initials { display: flex; font-size: 44px; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); }
+.gb-avatar-fill.gb-avatar-initials { display: flex; width: 100%; height: 100%; font-size: 52px; border-radius: 0; }
+
 /* A labelled row of facts: Settings' membership and payouts. */
 .gb-fact-list { margin: 0 0 18px; }
 .gb-fact { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: .9rem; }

@@ -98,9 +98,21 @@
 <?php } else {
     // --- LIST VIEW (Full Table Aligned) ---
 ?>
-    <?php gb_os_header_open('Cleaners', ['eyebrow' => 'People', 'sub' => 'Every cleaner, where they are up to, and their subscription.']); ?>
-        <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add Professional</a>
+    <?php
+    $gb_view     = isset($_GET['view']) && $_GET['view'] === 'applications' ? 'applications' : 'all';
+    $gb_app_rows = function_exists('gb_applicant_tracker_rows') ? count(gb_applicant_tracker_rows()) : 0;
+    gb_os_header_open('Cleaners', ['eyebrow' => 'People', 'sub' => $gb_view === 'applications' ? 'Everyone applying to join, and exactly where they are up to.' : 'Every cleaner, where they are up to, and their subscription.']);
+    ?>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <a href="?tab=cleaners" class="btn-os <?php echo $gb_view === 'all' ? 'active' : ''; ?>">All cleaners</a>
+            <a href="?tab=cleaners&view=applications" class="btn-os <?php echo $gb_view === 'applications' ? 'active' : ''; ?>">Applications (<?php echo (int) $gb_app_rows; ?>)</a>
+            <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add Professional</a>
+        </div>
     </div>
+
+    <?php if ($gb_view === 'applications'): ?>
+        <?php include get_template_directory() . '/template-parts/dashboard/applicant-tracker.php'; ?>
+    <?php else: ?>
 
     <div class="gb-os-card" style="padding:0; overflow:hidden;">
         <div class="gb-table-scroll">
@@ -213,6 +225,8 @@
         <?php endif; ?>
         </div>
     </div>
+
+    <?php endif; ?>
 
     <?php $gb_wait = function_exists('gb_waitlist_get') ? gb_waitlist_get() : []; ?>
     <?php if ($gb_wait): ?>

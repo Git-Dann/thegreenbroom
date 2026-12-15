@@ -1665,7 +1665,10 @@ function gb_cleaner_verification_missing( $cleaner_id, $context = 'approval' ) {
     if ( class_exists( 'GB_Uploads' ) && method_exists( 'GB_Uploads', 'get_cleaner_verification_document' ) ) {
         foreach ( $doc_labels as $field => $label ) {
             $doc = GB_Uploads::get_cleaner_verification_document( $cleaner_id, $field );
-            if ( empty( $doc ) ) {
+            // A cleaner who is getting their DBS can still send their
+            // application (inc/application-steps.php). Only for sending:
+            // going live ('approval') still needs the certificate itself.
+            if ( empty( $doc ) && ! ( $field === 'doc_dbs' && $context === 'submission' && function_exists( 'gb_dbs_on_its_way' ) && gb_dbs_on_its_way( $cleaner_id ) ) ) {
                 $missing[] = $label;
             }
         }
@@ -2740,6 +2743,9 @@ require_once get_template_directory() . '/inc/verification-repair.php';
 require_once get_template_directory() . '/inc/name-format.php';
 require_once get_template_directory() . '/inc/manager-ui.php';
 require_once get_template_directory() . '/inc/cleaner-vetting.php';
+require_once get_template_directory() . '/inc/application-steps.php';
+require_once get_template_directory() . '/inc/referrals.php';
+require_once get_template_directory() . '/inc/cleaner-display-name.php';
 require_once get_template_directory() . '/inc/connect-modes.php';
 require_once get_template_directory() . '/inc/stripe.php';
 require_once get_template_directory() . '/inc/refunds.php';
@@ -2764,7 +2770,7 @@ require_once get_template_directory() . '/inc/identity-guard.php';
    also makes the run order explicit rather than an accident of hook priority.
    ========================================================================== */
 
-const GB_MIGRATION_VERSION = 26;
+const GB_MIGRATION_VERSION = 27;
 
 function gb_run_one_time_migrations() {
     if ( (int) get_option( 'gb_migration_version', 0 ) >= GB_MIGRATION_VERSION ) {
@@ -2820,7 +2826,9 @@ function gb_run_one_time_migrations() {
         'gb_analytics_remove_deploy_checks',
         'gb_reset_inferred_reference_checks',
         'gb_tidy_existing_names',
-        'gb_sync_saved_schedules'
+        'gb_sync_saved_schedules',
+        // Profile addresses without the surname, to match "Cara J." (inc/cleaner-display-name.php).
+        'gb_sync_all_cleaner_slugs'
     );
 
     foreach ( $migrations as $migration ) {
