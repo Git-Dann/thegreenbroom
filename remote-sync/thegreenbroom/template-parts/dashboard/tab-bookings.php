@@ -100,10 +100,10 @@ $gb_payment_class = static function($payment_status) {
     .gb-summary-item { border-right: 1px solid #f1f5f9; }
     .gb-summary-item:last-child { border-right: none; }
     .gb-summary-val { display: block; font-size: 20px; font-weight: 800; color: #1b5e20; margin-bottom: 4px; }
-    .gb-summary-lab { font-size: 11px; font-weight: 600; color: #94a3b8; text-transform: uppercase; }
+    .gb-summary-lab { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; }
 
     /* Client Sidebar & Quick Action */
-    .gb-mgmt-label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; }
+    .gb-mgmt-label { display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 8px; }
     .gb-quick-action { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 20px; margin-top: 20px; }
     .gb-qa-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #92400e; margin-bottom: 12px; }
     .gb-qa-title .dashicons { font-size: 18px; width: 18px; height: 18px; }
@@ -180,7 +180,23 @@ $gb_payment_class = static function($payment_status) {
             <?php echo esc_html($gb_rf_notices[$gb_rf_notice][2]); ?>
         </div>
     <?php endif; ?>
-    <form method="post">
+    <?php if (isset($_GET['msg']) && sanitize_key(wp_unslash($_GET['msg'])) === 'cancel_first'): ?>
+        <div class="gb-os-notice gb-os-notice-warn" role="alert" style="margin-bottom:16px; padding:12px 14px; border:1px solid #fde68a; background:#fffbeb; color:#92400e; border-radius:8px; font-size:13px;">
+            <strong>Not deleted.</strong> This booking has been paid for. Cancel it first (Cancel booking, then Save booking), so the customer is refunded and told. You can delete it after that.
+        </div>
+    <?php endif; ?>
+    <?php
+    // What cancelling will do, said before it happens (inc/refunds.php).
+    $gb_cancel_quote = function_exists('gb_booking_refund_quote') ? gb_booking_refund_quote($pid, null, false) : null;
+    if ($gb_cancel_quote && !empty($gb_cancel_quote['remaining_pence']) && empty($gb_cancel_quote['started'])) {
+        $gb_cancel_confirm = 'Cancel this booking? ' . (function_exists('gb_auto_refunds_enabled') && !gb_auto_refunds_enabled()
+            ? 'Automatic refunds are off, so you will need to refund ' . gb_refund_money($gb_cancel_quote['remaining_pence']) . ' yourself.'
+            : 'The customer will be refunded ' . gb_refund_money($gb_cancel_quote['remaining_pence']) . ' in full.') . ' The customer will be emailed.';
+    } else {
+        $gb_cancel_confirm = 'Cancel this booking? The customer will be emailed if the clean has not happened yet.';
+    }
+    ?>
+    <form method="post" data-gb-guard data-cancel-confirm="<?php echo esc_attr($gb_cancel_confirm); ?>" data-was-cancelled="<?php echo (get_post_meta($pid, '_gb_booking_status', true) === 'cancelled' || $post->post_status === 'trash') ? '1' : '0'; ?>" onsubmit="var s=this.querySelector('select[name=post_status]'); return !(s && s.value==='trash' && this.getAttribute('data-was-cancelled')!=='1') || confirm(this.getAttribute('data-cancel-confirm'));">
         <input type="hidden" name="post_id" value="<?php echo $pid; ?>">
         <input type="hidden" name="gb_save_action" value="save_booking">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
@@ -192,7 +208,7 @@ $gb_payment_class = static function($payment_status) {
                         <?php echo esc_html($flow_label); ?>
                     </span>
                 </div>
-        <?php gb_os_header_open('Appointment #' . $pid, array_merge(['back' => '?tab=bookings', 'back_label' => 'Back to bookings', 'sub' => 'Manage schedule, assignment and customer details.'], ['after' => ob_get_clean()])); ?>
+        <?php gb_os_header_open('Booking #' . $pid, array_merge(['back' => '?tab=bookings', 'back_label' => 'Back to bookings', 'sub' => 'Manage schedule, assignment and customer details.'], ['after' => ob_get_clean()])); ?>
             <div class="gb-header-actions">
                 <?php
                 // A customer cancelling only marks the booking cancelled; the
@@ -203,10 +219,10 @@ $gb_payment_class = static function($payment_status) {
                 <select name="post_status" class="gb-header-select">
                     <option value="publish" <?php selected($gb_bk_status, 'publish'); ?>>Confirm Booking</option>
                     <option value="pending" <?php selected($gb_bk_status, 'pending'); ?>>Set to Pending</option>
-                    <option value="trash" <?php selected($gb_bk_status, 'trash'); ?>>Cancel Appointment</option>
+                    <option value="trash" <?php selected($gb_bk_status, 'trash'); ?>>Cancel booking</option>
                 </select>
                 <button type="submit" class="gb-header-btn">
-                    Update Appointment
+                    Save booking
                 </button>
             </div>
         </div>
@@ -232,10 +248,10 @@ $gb_payment_class = static function($payment_status) {
                 <span class="gb-summary-lab">Payment</span>
                 <span class="gb-summary-val" style="font-size:16px;"><?php echo esc_html($gb_payment_label($payment_status, $payment_provider)); ?></span>
                 <?php if ($booking_total > 0): ?>
-                    <div style="margin-top:4px; font-size:11px; color:#94a3b8;">£<?php echo number_format($booking_total, 2); ?></div>
+                    <div style="margin-top:4px; font-size:11px; color:#64748b;">£<?php echo number_format($booking_total, 2); ?></div>
                 <?php endif; ?>
                 <?php if ($platform_fee_gbp > 0 || $cleaner_net_gbp > 0): ?>
-                    <div style="margin-top:2px; font-size:10px; color:#94a3b8;">Fee £<?php echo number_format($platform_fee_gbp, 2); ?> / Net £<?php echo number_format($cleaner_net_gbp, 2); ?></div>
+                    <div style="margin-top:2px; font-size:10px; color:#64748b;">Fee £<?php echo number_format($platform_fee_gbp, 2); ?> / Net £<?php echo number_format($cleaner_net_gbp, 2); ?></div>
                 <?php endif; ?>
                 <?php if ($gb_rf_amount > 0): ?>
                     <div style="margin-top:4px; font-size:11px; font-weight:700; color:#b45309;">Refunded £<?php echo esc_html(number_format($gb_rf_amount, 2)); ?></div>
@@ -322,8 +338,8 @@ $gb_payment_class = static function($payment_status) {
                     <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px; font-weight:800; color:#64748b; font-size:11px; text-transform:uppercase;">
                         <span class="dashicons dashicons-shield"></span> System Log
                     </div>
-                    <div class="gb-log-item">Booking Created: <strong><?php echo get_the_date('M j, Y', $pid); ?></strong></div>
-                    <div class="gb-log-item">Flow Status: <strong><?php echo esc_html($flow_label); ?></strong></div>
+                    <div class="gb-log-item">Booking made: <strong><?php echo esc_html(gb_os_post_date($pid)); ?></strong></div>
+                    <div class="gb-log-item">Status: <strong><?php echo esc_html($flow_label); ?></strong></div>
                     <div class="gb-log-item">Payment Status: <strong><?php echo esc_html($gb_payment_label($payment_status, $payment_provider)); ?></strong></div>
                     <?php if ($destination_account_id !== ''): ?>
                         <div class="gb-log-item">Connected Account: <strong><?php echo esc_html($destination_account_id); ?></strong></div>
@@ -332,7 +348,7 @@ $gb_payment_class = static function($payment_status) {
                         <div class="gb-log-item">Paid: <strong>£<?php echo esc_html(number_format($booking_total, 2)); ?></strong></div>
                         <div class="gb-log-item">Refunded: <strong>£<?php echo esc_html(number_format($gb_rf_amount, 2)); ?><?php echo $gb_rf_label !== '' ? ' (' . esc_html($gb_rf_label) . ')' : ''; ?></strong></div>
                         <?php if ($gb_rf_at !== '' && $gb_rf_amount > 0): ?>
-                            <div class="gb-log-item">Last refund: <strong><?php echo esc_html(mysql2date('j M Y, H:i', $gb_rf_at)); ?></strong></div>
+                            <div class="gb-log-item">Last refund: <strong><?php echo esc_html(gb_os_date($gb_rf_at, true)); ?></strong></div>
                         <?php endif; ?>
                         <?php if ($gb_rf_id !== ''): ?>
                             <div class="gb-log-item">Refund ID: <strong><?php echo esc_html($gb_rf_id); ?></strong></div>
@@ -388,14 +404,14 @@ $gb_payment_class = static function($payment_status) {
 
     <div class="gb-card" style="padding:0; overflow:hidden;">
         <div class="gb-table-scroll">
-        <table class="gb-booking-table">
+        <table class="gb-booking-table gb-table-cards">
             <thead>
                 <tr>
                     <th>Date & Time</th>
                     <th>Customer</th>
                     <th>Service</th>
                     <th>Assigned To</th>
-                    <th>Flow Status</th>
+                    <th>Status</th>
                     <th>Payment</th>
                     <th>Total</th>
                     <th style="text-align:right;">Action</th>
@@ -437,27 +453,27 @@ $gb_payment_class = static function($payment_status) {
                     $has_visible_rows = true;
                 ?>
                 <tr>
-                    <td>
-                        <div style="font-weight:700; color:#1b5e20;"><?php echo date('M j, Y', strtotime($date)); ?></div>
-                        <div style="color:#94a3b8; font-size:11px;"><?php echo $time; ?></div>
+                    <td data-label="When">
+                        <div style="font-weight:700; color:#1b5e20;"><?php echo esc_html(gb_os_date($date)); ?></div>
+                        <div style="color:#64748b; font-size:11px;"><?php echo esc_html($time); ?></div>
                     </td>
-                    <td><div style="font-weight:600;"><?php echo get_post_meta($bid, '_gb_customer_name', true); ?></div></td>
-                    <td><div style="text-transform: capitalize;"><?php echo esc_html($service); ?></div></td>
-                    <td>
+                    <td class="gb-cell-main"><div style="font-weight:700; color:#0f172a;"><?php echo esc_html(get_post_meta($bid, '_gb_customer_name', true) ?: 'No name given'); ?></div></td>
+                    <td data-label="Service"><div style="text-transform: capitalize;"><?php echo esc_html($service); ?></div></td>
+                    <td data-label="Cleaner">
                         <?php if($cid): ?>
                             <a href="?tab=cleaners&action=edit&id=<?php echo $cid; ?>" class="cleaner-tag">
                                 <span class="dashicons dashicons-admin-users"></span> <?php echo get_the_title($cid); ?>
                             </a>
                         <?php else: ?>
-                            <span class="cleaner-tag" style="border:1px dashed #cbd5e1; color:#94a3b8; background:transparent;">Unassigned</span>
+                            <span class="cleaner-tag" style="border:1px dashed #cbd5e1; color:#64748b; background:transparent;">Unassigned</span>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td data-label="Status">
                         <span class="<?php echo esc_attr($gb_flow_class($flow_status)); ?>">
                             <?php echo esc_html($gb_flow_label($flow_status)); ?>
                         </span>
                     </td>
-                    <td>
+                    <td data-label="Payment">
                         <span class="<?php echo esc_attr($gb_payment_class($payment_status)); ?>"><?php echo esc_html($gb_payment_label($payment_status, $payment_provider)); ?></span>
                         <?php
                         $gb_row_refund        = (float) get_post_meta($bid, '_gb_refund_amount_gbp', true);
@@ -470,13 +486,13 @@ $gb_payment_class = static function($payment_status) {
                             <div style="margin-top:4px; font-size:11px; font-weight:700; color:#991b1b;">Refund failed</div>
                         <?php endif; ?>
                     </td>
-                    <td style="font-weight:700; color:#0f172a;"><?php echo $total_gbp > 0 ? '£' . number_format($total_gbp, 2) : '—'; ?></td>
+                    <td data-label="Total" style="font-weight:700; color:#0f172a;"><?php echo $total_gbp > 0 ? '£' . number_format($total_gbp, 2) : '—'; ?></td>
                     <?php
                     $gb_del_confirm = ($payment_status === 'paid')
                         ? 'WARNING: this booking has a recorded PAID payment. Deleting it permanently removes the local record of that charge/payout (this does NOT refund the customer in Stripe). Delete anyway?'
                         : 'Permanently delete this booking? This cannot be undone.';
                     ?>
-                    <td style="text-align:right;">
+                    <td class="gb-cell-actions" style="text-align:right;">
                         <div style="display:flex; justify-content:flex-end; gap:8px;">
                             <a href="?tab=bookings&action=edit&id=<?php echo $bid; ?>" class="gb-btn-small-os">Manage</a>
                             <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $bid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $bid)); ?>" class="gb-btn-small-os" style="color:#ef4444;" onclick="return confirm('<?php echo esc_js($gb_del_confirm); ?>');">Delete</a>

@@ -49,8 +49,11 @@
                     ],
                     ['label' => 'Cleaner Listings', 'url' => '/cleaner-listings'],
                     ['label' => 'Blog', 'url' => '/blog'],
-                    ['label' => 'Create Account', 'url' => '/register']
                 ];
+                // Signed-in people already have an account; Dashboard sits beside the menu.
+                if ( ! is_user_logged_in() ) {
+                    $header_menu[] = ['label' => 'Create Account', 'url' => '/register'];
+                }
                 ?>
                 <ul class="nav-menu">
                     <?php foreach ( $header_menu as $item ) : 

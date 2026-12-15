@@ -162,9 +162,9 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await nick.goto(`${B}/manager-dashboard/?tab=cleaners&action=edit&id=${amy}#verification`);
   await nick.fill('#gb-dbs-number', '001234567890');
   for (const k of ['_gb_check_id', '_gb_check_dbs', '_gb_check_refs']) await nick.check(`input[type=checkbox][name=${k}]`);
-  await nick.selectOption('select[name=post_status]', 'publish');
-  await go(nick, 'button:has-text("Save Changes")');
-  check((await meta(nick, amy)).post.post_status === 'publish', 'Cleaner goes live once checks are ticked');
+  check(await nick.locator('button[name=gb_approve_live]').count() === 1, 'An application has an Approve and make live button');
+  await go(nick, 'button[name=gb_approve_live]');
+  check((await meta(nick, amy)).post.post_status === 'publish', 'Approve and make live puts the cleaner live once checks are ticked');
   check((await mails(nick)).some((m) => m.to === 'amy@example.com' && m.subject === 'You are live on The Green Broom'), 'Live email sent');
   check(!/Amy/.test(await todo()), 'A live cleaner drops off Needs you today');
 
@@ -204,10 +204,13 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   check(/waiting list/.test(await notices(w)), 'Cleaners outside the areas join the waiting list');
   await nick.goto(`${B}/manager-dashboard/?tab=overview#needs-you`);
   const waitingRow = nick.locator('.gb-todo-group[aria-label="Waiting list"]');
+  await nick.click('.gb-todo-group[aria-label="Waiting list"] .gb-todo-menu > summary');
   await go(nick, '.gb-todo-group[aria-label="Waiting list"] form:has(input[value="needs_claim"]) button');
   check(await waitingRow.getByText('Handling:', {exact:false}).count() === 1, 'Taking ownership shows who is handling the task');
+  await nick.click('.gb-todo-group[aria-label="Waiting list"] .gb-todo-menu > summary');
   await go(nick, '.gb-todo-group[aria-label="Waiting list"] form:has(input[value="needs_release"]) button');
   check(await waitingRow.locator('input[value="needs_claim"]').count() === 1, 'Owner can release the task');
+  await nick.click('.gb-todo-group[aria-label="Waiting list"] .gb-todo-menu > summary');
   await go(nick, '.gb-todo-group[aria-label="Waiting list"] form:has(input[value="needs_snooze"]) button');
   check(await waitingRow.count() === 0, 'Snoozed task leaves the active list');
   await go(nick, 'form:has(input[value="needs_restore"]) button');
@@ -249,6 +252,11 @@ const days = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const listing = await pub.innerText('body');
   check(/Cara L\./.test(listing) && !/Cara Live/.test(listing), 'Listings show first name and initial, not the surname');
   await pub.context().close();
+
+  /* ---------------- Review fixes ---------------- */
+  await nick.goto(`${B}/manager-dashboard/?tab=bookings`);
+  await nick.click('.gb-nav-needs');
+  check(await nick.locator('#gb-needs-panel.is-open').count() === 1, 'Needs you opens from any tab, not only the Dashboard');
 
   /* ---------------- Phones: nothing scrolls sideways ---------------- */
   const pages = [

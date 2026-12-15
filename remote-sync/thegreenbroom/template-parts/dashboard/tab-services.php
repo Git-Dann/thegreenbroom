@@ -41,7 +41,7 @@ $connected_cleaners = get_posts([
     .gb-service-heading { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
     .gb-service-heading h2 { margin:0; color:#1b5e20; font-size:15px; line-height:1.3; }
     .gb-service-description { margin:4px 0 0; color:#64748b; font-size:12px; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .gb-service-detail-label { display:block; color:#94a3b8; font-size:10px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
+    .gb-service-detail-label { display:block; color:#64748b; font-size:10px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
     .gb-service-detail-value { display:block; margin-top:4px; color:#0f172a; font-size:13px; font-weight:700; }
     .gb-service-integration { min-width:0; }
     .gb-service-integration strong { display:block; color:#334155; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -94,7 +94,7 @@ $connected_cleaners = get_posts([
     $stripe_last_sync = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_product_last_sync'), true)) : '';
     $stripe_last_error = $post ? sanitize_text_field((string) get_post_meta($pid, gb_service_stripe_meta_key('_gb_stripe_product_last_error'), true)) : '';
 ?>
-    <form method="post">
+    <form method="post" data-gb-guard>
         <input type="hidden" name="post_id" value="<?php echo $pid; ?>">
         <input type="hidden" name="gb_save_action" value="save_service">
         <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
@@ -122,7 +122,7 @@ $connected_cleaners = get_posts([
                 <div>
                     <label class="gb-label">Default Duration (Hours)</label>
                     <input type="number" name="_gb_service_duration" class="gb-input" value="<?php echo esc_attr($duration); ?>" min="1" required>
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Used in booking slot calculations.</p>
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">Used in booking slot calculations.</p>
                 </div>
                 <div>
                     <label class="gb-label">Service Icon (Emoji)</label>
@@ -134,7 +134,7 @@ $connected_cleaners = get_posts([
                 <div>
                     <label class="gb-label">Hourly Surcharge (£/hr)</label>
                     <input type="number" name="service_price" class="gb-input" value="<?php echo esc_attr($price); ?>" min="0" step="0.01">
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Booking uses cleaner rate + this surcharge. Stripe product sync uses this as product price (min £0.50).</p>
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">Booking uses cleaner rate + this surcharge. Stripe product sync uses this as product price (min £0.50).</p>
                 </div>
                 <div>
                     <label class="gb-label">Storefront Destination Cleaner (Optional)</label>
@@ -151,7 +151,7 @@ $connected_cleaners = get_posts([
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <p style="color:#94a3b8; font-size:12px; margin-top:8px;">Used for destination-charge storefront purchases only.</p>
+                    <p style="color:#64748b; font-size:12px; margin-top:8px;">Used for destination-charge storefront purchases only.</p>
                 </div>
             </div>
 

@@ -1015,9 +1015,24 @@ function gb_sync_booking_from_checkout_session($booking_id, $session_id) {
 
     if ($payment_status === 'paid') {
         $was_already_confirmed = get_post_meta($booking_id, '_gb_booking_status', true) === 'confirmed';
+        /*
+         * The slot is held for 35 minutes and the payment page closes after
+         * 31, but a payment can still land after someone else has taken the
+         * same time. Check again before confirming: if the slot has gone,
+         * cancel this one, which refunds it in full and tells the customer
+         * (inc/refunds.php), rather than sending a cleaner to two homes.
+         */
+        if (!$was_already_confirmed && gb_booking_slot_clash($booking_id)) {
+            update_post_meta($booking_id, '_gb_refund_note', 'The time was booked by someone else while this customer was paying, so it was cancelled and refunded automatically.');
+            wp_trash_post($booking_id);
+            error_log('[gb] Booking ' . $booking_id . ' paid after its slot was taken; cancelled and refunded.');
+            return $session;
+        }
         wp_update_post(['ID' => $booking_id, 'post_status' => 'publish']);
         update_post_meta($booking_id, '_gb_booking_status', 'confirmed');
-        if (!$was_already_confirmed) {
+        // The webhook and the success page often confirm the same payment at
+        // the same moment; only the first to claim it sends the emails.
+        if (!$was_already_confirmed && add_post_meta($booking_id, '_gb_confirm_emails_sent', current_time('mysql'), true)) {
             gb_send_booking_confirmation_emails($booking_id);
         }
     } else {
@@ -1030,6 +1045,45 @@ function gb_sync_booking_from_checkout_session($booking_id, $session_id) {
     }
 
     return $session;
+}
+
+/**
+ * Another live booking for the same cleaner that overlaps this one: a
+ * confirmed booking, or someone else's checkout still within its hold.
+ * Returns that booking's id, or 0.
+ */
+function gb_booking_slot_clash($booking_id) {
+    $booking_id = absint($booking_id);
+    $cleaner_id = (int) get_post_meta($booking_id, '_gb_booking_cleaner_id', true);
+    $date       = (string) get_post_meta($booking_id, '_gb_booking_date', true);
+    $start      = strtotime($date . ' ' . get_post_meta($booking_id, '_gb_booking_time', true));
+    $end        = $start + max(1, (int) get_post_meta($booking_id, '_gb_booking_duration', true)) * HOUR_IN_SECONDS;
+    if (!$cleaner_id || !$start) {
+        return 0;
+    }
+    $others = get_posts([
+        'post_type'      => 'gb_booking',
+        'post_status'    => ['publish'],
+        'posts_per_page' => -1,
+        'fields'         => 'ids',
+        'post__not_in'   => [$booking_id],
+        'meta_query'     => [
+            'relation' => 'AND',
+            ['key' => '_gb_booking_cleaner_id', 'value' => $cleaner_id],
+            ['key' => '_gb_booking_date', 'value' => $date],
+        ],
+    ]);
+    foreach ($others as $other) {
+        if (in_array(get_post_meta($other, '_gb_booking_status', true), ['cancelled', 'abandoned'], true)) {
+            continue;
+        }
+        $o_start = strtotime($date . ' ' . get_post_meta($other, '_gb_booking_time', true));
+        $o_end   = $o_start + max(1, (int) get_post_meta($other, '_gb_booking_duration', true)) * HOUR_IN_SECONDS;
+        if ($start < $o_end && $end > $o_start) {
+            return (int) $other;
+        }
+    }
+    return 0;
 }
 
 function gb_send_booking_confirmation_emails($booking_id) {
@@ -1482,6 +1536,7 @@ function gb_handle_stripe_storefront_checkout() {
     }
 
     if (
+        !function_exists('gb_refund_user_is_manager') || !gb_refund_user_is_manager() ||
         empty($_POST['_wpnonce']) ||
         !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpnonce'])), 'gb_stripe_storefront_checkout')
     ) {
@@ -1554,9 +1609,14 @@ function gb_handle_stripe_storefront_checkout() {
     exit;
 }
 add_action('admin_post_gb_stripe_storefront_checkout', 'gb_handle_stripe_storefront_checkout');
-add_action('admin_post_nopriv_gb_stripe_storefront_checkout', 'gb_handle_stripe_storefront_checkout');
 
 function gb_render_stripe_storefront_shortcode($atts = []) {
+    // A test tool for the team (Manager OS, Settings). It lists connected
+    // cleaners' legal names and account ids, so nobody else may render it,
+    // wherever the shortcode is typed.
+    if (!function_exists('gb_refund_user_is_manager') || !gb_refund_user_is_manager()) {
+        return '';
+    }
     $config = gb_require_stripe_config(['secret_key', 'publishable_key']);
     if (is_wp_error($config)) {
         return '<div style="padding:14px; border:1px solid #fecaca; border-radius:8px; background:#fef2f2; color:#991b1b;">' . esc_html($config->get_error_message()) . '</div>';

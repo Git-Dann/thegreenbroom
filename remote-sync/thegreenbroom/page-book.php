@@ -232,6 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
          * this cleaner (pending, made in the last 30 minutes) - otherwise two
          * people could pay for the same slot. Cancelled ones free the slot.
          */
+        $gb_own_attempts = [];
         $existing = new WP_Query([
             'post_type'      => 'gb_booking',
             'post_status'    => ['publish', 'pending'],
@@ -249,7 +250,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 if (in_array(get_post_meta(get_the_ID(), '_gb_booking_status', true), ['cancelled', 'abandoned'], true)) {
                     continue;
                 }
-                if (get_post_status() === 'pending' && (time() - (int) get_post_time('U', true)) > 30 * MINUTE_IN_SECONDS) {
+                // A checkout holds the slot for 35 minutes; its payment page
+                // closes after 31 (expires_at below), so a held slot cannot be
+                // paid for once it has been let go.
+                if (get_post_status() === 'pending' && (time() - (int) get_post_time('U', true)) > 35 * MINUTE_IN_SECONDS) {
                     continue;
                 }
                 // The customer's own unpaid attempt does not block them
@@ -258,6 +262,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 if (get_post_status() === 'pending' && get_post_meta(get_the_ID(), '_gb_payment_status', true) !== 'paid'
                     && ((get_current_user_id() && (int) get_post_field('post_author', get_the_ID()) === get_current_user_id())
                         || strtolower((string) get_post_meta(get_the_ID(), '_gb_customer_email', true)) === strtolower($form_data['email']))) {
+                    // A signed-in customer's earlier payment page is closed when
+                    // this one opens (below). Not on a typed email alone, which
+                    // anyone could enter; a second payment for the same slot is
+                    // still caught and refunded when it lands (inc/stripe.php).
+                    if (get_current_user_id() && (int) get_post_field('post_author', get_the_ID()) === get_current_user_id()) {
+                        $gb_own_attempts[] = get_the_ID();
+                    }
                     continue;
                 }
                 $ex_time = get_post_meta(get_the_ID(), '_gb_booking_time', true);
@@ -407,7 +418,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['gb_action']) && $_POS
                 $session_args['payment_intent_data']['transfer_data'] = [
                     'destination' => $destination_account_id,
                 ];
-                $session_args['payment_intent_data']['on_behalf_of'] = $destination_account_id;
+                // No on_behalf_of: cleaners' Connect accounts are created to
+                // receive transfers only (inc/stripe.php), and Stripe refuses
+                // on_behalf_of for an account that cannot take card payments.
+                // The Green Broom is the merchant; the transfer pays the cleaner.
+            }
+
+            // The payment page closes after 31 minutes (Stripe's minimum is
+            // 30), inside the 35-minute hold on the slot.
+            $session_args['expires_at'] = time() + 31 * MINUTE_IN_SECONDS;
+
+            // Close any earlier payment page this customer opened for the same
+            // slot (the back button on Stripe's page), so it cannot also be paid.
+            foreach (array_unique(isset($gb_own_attempts) ? $gb_own_attempts : []) as $gb_old_id) {
+                $gb_old_session = (string) get_post_meta($gb_old_id, '_gb_stripe_checkout_session_id', true);
+                if ($gb_old_session !== '' && get_post_meta($gb_old_id, '_gb_payment_status', true) !== 'paid') {
+                    $gb_expired = gb_stripe_api_request('checkout/sessions/' . rawurlencode($gb_old_session) . '/expire', [], 'POST');
+                    if (!is_wp_error($gb_expired)) {
+                        update_post_meta($gb_old_id, '_gb_booking_status', 'abandoned');
+                    }
+                }
             }
 
             $checkout_session = gb_stripe_api_request('checkout/sessions', $session_args, 'POST');
@@ -455,11 +485,26 @@ get_header();
     .gb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
     label { display: block; margin-bottom: 8px; font-weight: 700; color: #334155; font-size: 14px; }
     input, select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; background-color: #fff; }
-    input:focus, select:focus { border-color: #10b981; outline: none; box-shadow: 0 0 0 3px rgba(16,185,129,0.12); }
+    input:focus, select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgba(46,125,50,0.15); }
+    input:focus-visible, select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
     .gb-total-row { display: flex; justify-content: space-between; font-size: 19px; font-weight: 800; margin-top: 18px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.2); }
-    .gb-btn-submit { width: 100%; background: #047857; color: white; border: none; padding: 16px; border-radius: 8px; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 18px; transition: 0.2s; }
-    .gb-btn-submit:hover { background: #065f46; }
-    .gb-btn-submit[disabled] { opacity: 0.8; cursor: not-allowed; }
+    /* Brand green, the same height and radius as .gb-btn (was off-palette teal). */
+    .gb-btn-submit { width: 100%; min-height: 46px; background: var(--color-primary); color: white; border: none; padding: 12px 16px; border-radius: 8px; font-weight: 700; font-size: 15px; font-family: inherit; cursor: pointer; margin-top: 18px; transition: 0.2s; }
+    .gb-btn-submit:hover { background: var(--color-primary-dark); }
+    .gb-btn-submit[disabled] { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+    /* The summary is dark, so its button's focus ring is white. */
+    .gb-btn-submit:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    #gb-book-page a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 8px; }
+    .gb-summary-card a:focus-visible { outline-color: #fff; }
+
+    /* Booking not possible: a card in place of the form. */
+    .gb-book-closed { max-width: 640px; margin: 0 auto; }
+    .gb-book-closed .gb-card-head { padding-bottom: 14px; margin-bottom: 16px; }
+    .gb-book-closed .gb-card-title { margin: 0; font-size: 1.2rem; }
+    .gb-book-closed p { margin: 0 0 12px; color: var(--text-muted); line-height: 1.6; }
+    .gb-book-closed-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+    .gb-book-closed-actions .gb-btn { min-height: 46px; box-sizing: border-box; }
+    @media (max-width: 600px) { .gb-book-closed { padding: 22px 18px; } .gb-book-closed-actions .gb-btn { width: 100%; } }
     .gb-login-prompt { background: #e0f2fe; color: #0369a1; padding: 15px; border-radius: 8px; margin-bottom: 25px; font-size: 14px; }
     .gb-field-help { margin-top: 6px; font-size: 12px; color: #64748b; }
     .gb-summary-card p { color: #f8fafc; }
@@ -502,17 +547,48 @@ get_header();
     $gb_book_nopay   = function_exists('gb_get_stripe_config_issues') && gb_get_stripe_config_issues(gb_get_stripe_config(), ['secret_key', 'publishable_key']);
     $gb_book_blocked = $gb_book_paused || $gb_book_nopay || ($cleaner_id > 0 && ! gb_cleaner_can_take_bookings($cleaner_id));
     ?>
+    <?php
+    // Messaging is on the cleaner's profile (#message opens it there), and
+    // works whether or not they can be booked online.
+    $gb_book_public = function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($cleaner_id) : $cleaner_name;
+    $gb_book_msg    = ($cleaner_id && get_post_status($cleaner_id) === 'publish') ? get_permalink($cleaner_id) . '#message' : '';
+    ?>
     <?php if ($gb_book_blocked) : ?>
-        <div class="gb-book-blocked">
+        <?php
+        /*
+         * The form used to show underneath this, fully fillable, with a
+         * disabled "Not available" button at the end. Now the card replaces
+         * the form: the one useful thing to do is message the cleaner, or
+         * find someone else.
+         */
+        ?>
+        <section class="gb-card gb-book-closed" aria-labelledby="gb-book-closed-title">
+            <div class="gb-card-head">
+                <h1 class="gb-card-title" id="gb-book-closed-title">
+                    <?php if ($gb_book_nopay && !$gb_book_paused) : ?>
+                        Online booking is not open yet
+                    <?php elseif ($gb_book_paused) : ?>
+                        Online booking is paused
+                    <?php else : ?>
+                        <?php echo esc_html($gb_book_public); ?> is not taking online bookings yet
+                    <?php endif; ?>
+                </h1>
+            </div>
             <?php if ($gb_book_nopay && !$gb_book_paused) : ?>
-                <strong>Online booking is not open yet</strong>
-                <p>We are finishing setting up secure payments. Please message <?php echo esc_html($cleaner_name); ?> from their profile in the meantime.</p>
+                <p>We are finishing setting up secure payments, so bookings cannot be taken online just yet.</p>
             <?php else : ?>
-                <strong><?php echo $gb_book_paused ? 'Online booking is paused' : esc_html($cleaner_name) . ' is not taking online bookings yet'; ?></strong>
                 <p><?php echo esc_html(gb_cleaner_booking_block_message($cleaner_id)); ?></p>
             <?php endif; ?>
-            <a class="gb-btn gb-btn-primary" href="<?php echo esc_url(home_url('/cleaner-listings')); ?>">Find another cleaner</a>
-        </div>
+            <?php if ($gb_book_msg !== '') : ?>
+                <p>You can still message <?php echo esc_html($gb_book_public); ?> to ask about a clean.</p>
+            <?php endif; ?>
+            <div class="gb-book-closed-actions">
+                <?php if ($gb_book_msg !== '') : ?>
+                    <a class="gb-btn gb-btn-primary" href="<?php echo esc_url($gb_book_msg); ?>">Message <?php echo esc_html($gb_book_public); ?></a>
+                <?php endif; ?>
+                <a class="gb-btn <?php echo $gb_book_msg !== '' ? 'gb-btn-secondary' : 'gb-btn-primary'; ?>" href="<?php echo esc_url(home_url('/cleaner-listings/')); ?>">Find another cleaner</a>
+            </div>
+        </section>
     <?php endif; ?>
 
     <?php if (!empty($error_messages)) : ?>
@@ -526,6 +602,7 @@ get_header();
         </div>
     <?php endif; ?>
 
+    <?php if (!$gb_book_blocked) : ?>
     <form method="post" class="gb-book-container" id="gb-booking-form" novalidate>
         <input type="hidden" name="gb_action" value="make_booking">
         <input type="hidden" name="cleaner_id" value="<?php echo esc_attr($cleaner_id); ?>">
@@ -642,7 +719,7 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
             <p class="gb-summary-meta"><strong>Estimated Finish:</strong> <span id="summary-end">-</span></p>
 
             <div class="gb-total-row"><span>Total Est.</span><span>£<span id="total-display">0</span></span></div>
-            <button type="submit" class="gb-btn-submit" id="gb-submit-btn"<?php echo $gb_book_blocked ? ' disabled' : ''; ?>><?php echo esc_html($gb_book_blocked ? 'Not available' : $bk_submit); ?></button>
+            <button type="submit" class="gb-btn-submit" id="gb-submit-btn"><?php echo esc_html($bk_submit); ?></button>
             <p class="gb-summary-note"><?php echo esc_html($bk_note); ?></p>
             <?php if (function_exists('gb_refund_policy_settings')) :
                 $gb_pol = gb_refund_policy_settings(); ?>
@@ -656,9 +733,11 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
             <?php endif; ?>
         </aside>
     </form>
+    <?php endif; ?>
 </div>
 </main>
 
+<?php if (!$gb_book_blocked) : ?>
 <script>
 (function () {
     var form = document.getElementById('gb-booking-form');
@@ -825,5 +904,6 @@ $bk_note    = gb_page_text( '_gb_bk_note', 'You will be redirected to Stripe to 
     updateTotal();
 })();
 </script>
+<?php endif; ?>
 
 <?php get_footer(); ?>

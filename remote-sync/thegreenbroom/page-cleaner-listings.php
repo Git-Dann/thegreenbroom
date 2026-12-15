@@ -254,7 +254,7 @@ $hiw_steps = array();
 $hiw_defaults = array(
     array('Search your postcode', 'See the verified cleaners who cover your street, with their hourly rate shown up front.'),
     array('Choose your cleaner', 'Read their profile, their checks and their reviews, then pick the day and time that suits you.'),
-    array('Sit back', 'They arrive with plant-based products. You pay securely online — no cash, no contracts, no awkwardness.'),
+    array('Sit back', 'They arrive with plant-based products. You pay securely online: no cash, no contracts, no awkwardness.'),
 );
 foreach ($hiw_defaults as $i => $d) {
     $n = $i + 1;
@@ -352,14 +352,14 @@ if ($verified_body === '') {
         .gb-dir-usps { flex-direction:column; align-items:flex-start; gap:12px; margin-top:26px; }
         .gb-dir-cta { flex-direction:column; }
         .gb-dir-btn { width:100%; text-align:center; box-sizing:border-box; }
-        .gb-dir-search { padding:38px 20px 6px; }
     }
 
     .gb-dir-trust { background:#e8f5e9; padding:18px 20px; text-align:center; border-bottom:1px solid #c8e6c9; }
     .gb-dir-trust span { font-weight:700; color:#1b5e20; font-size:.9rem; text-transform:uppercase; letter-spacing:1px; }
 
-    .gb-dir-search { max-width:1000px; margin:0 auto; padding:54px 20px 52px; text-align:center; }
-    .gb-dir-search-head { margin:0 0 22px; color:#1b5e20; font-size:1.6rem; font-weight:800; }
+    /* The postcode search, in the hero under the line that asks for it. */
+    .gb-dir-hero-search { scroll-margin-top: 110px; }
+    .gb-dir-container { scroll-margin-top: 100px; }
 
     .gb-verified-cue { margin:14px 0 0; }
 
@@ -434,7 +434,7 @@ if ($verified_body === '') {
         color: #ffffff !important; 
     }
     
-    .gb-dir-sub { color: #ffffff; margin-top: 15px; font-size: 18px; margin-bottom: 40px; }
+    .gb-dir-sub { color: #ffffff; margin-top: 15px; font-size: 18px; margin-bottom: 28px; }
     .gb-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     
     /* SEARCH BAR */
@@ -444,16 +444,29 @@ if ($verified_body === '') {
     @media (max-width: 420px) { .gb-search-input { min-width: 0; width: 100%; padding: 14px 16px; } }
     .gb-search-select { flex: 0.5; padding: 15px 20px; border-left: 1px solid #eee; border-top: none; border-right: none; border-bottom: none; outline: none; font-size: 16px; color: #333; background: white; min-width: 150px; }
     
-    /* Search Button (Emerald) */
-    .gb-search-btn { background: #047857; color: white; border: none; padding: 0 40px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 16px; }
-    .gb-search-btn:hover { background: #065f46; }
+    /* Search button: the brand green and the same height and radius as .gb-btn. */
+    .gb-search-btn { background: var(--color-primary); color: white; border: none; padding: 0 40px; min-height: 46px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 16px; font-family: inherit; }
+    .gb-search-btn:hover { background: var(--color-primary-dark); }
+
+    /*
+     * Visible focus. The search fields set outline:none and showed nothing
+     * when tabbed to, and the browser's default ring on green buttons is
+     * close to invisible on a white card. A 2px brand-green ring, offset so
+     * it reads against the button's own green.
+     */
+    .gb-search-input:focus-visible, .gb-search-select:focus-visible,
+    .gb-search-btn:focus-visible, .gb-btn-solid:focus-visible, .gb-btn-outline:focus-visible,
+    #main-content .gb-btn:focus-visible, .gb-pagination a:focus-visible, .gb-card-name a:focus-visible,
+    .gb-card-img-wrap a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 8px; }
+    /* On the green panels the ring is white, so it still shows. */
+    .gb-dir-hero .gb-dir-btn:focus-visible, .gb-cta-box .gb-dir-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
     /* GRID LAYOUT */
     /* Was margin-top:-60px, to pull the results card up over the green hero
        back when the search sat inside it. With the search now its own section
        that pull dragged the cards over the search box and hid the "What does
        Verified mean?" link underneath. */
-    .gb-dir-container { max-width: 1200px; margin: 0 auto 10px; padding: 0 20px; position: relative; z-index: 1; }
+    .gb-dir-container { max-width: 1200px; margin: 0 auto 10px; padding: 48px 20px 0; position: relative; z-index: 1; }
     .gb-cleaner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 30px; }
     
     /* CARD DESIGN */
@@ -517,7 +530,7 @@ if ($verified_body === '') {
     @media (max-width: 768px) {
         .gb-search-wrapper { flex-direction: column; }
         .gb-search-select { border-left: none; border-top: 1px solid #eee; }
-        .gb-search-btn { padding: 15px; }
+        .gb-search-btn { padding: 12px 15px; }
     }
 </style>
 
@@ -533,6 +546,34 @@ if ($verified_body === '') {
             <?php endif; ?>
             <h1 class="gb-dir-title"><?php echo esc_html($listings_title); ?></h1>
             <p class="gb-dir-sub"><?php echo esc_html($listings_sub); ?></p>
+
+            <?php
+            /*
+             * The search sits in the hero, where the line above it asks for a
+             * postcode. It used to be a section of its own below the membership
+             * panel and the comparison, about 2,000px down on a phone. The form
+             * submits to #results, so the page opens on what was found.
+             */
+            ?>
+            <div class="gb-dir-hero-search" id="gb-dir-search-head">
+                <h2 class="gb-sr-only"><?php echo esc_html($listings_search_head); ?></h2>
+                <form class="gb-search-wrapper" action="<?php echo esc_url(home_url('/cleaner-listings/') . '#results'); ?>" method="get" role="search">
+                    <label class="gb-sr-only" for="cleaner-search-postcode">Search by postcode</label>
+                    <input id="cleaner-search-postcode" type="text" name="k" class="gb-search-input" placeholder="<?php echo esc_attr($listings_ph_postcode); ?>" value="<?php echo esc_attr($search_term); ?>" maxlength="10" autocomplete="postal-code" inputmode="text">
+                    <?php if ( ! empty( $gb_service_catalogue ) ) : ?>
+                        <label class="gb-sr-only" for="cleaner-search-service">Service type</label>
+                        <select id="cleaner-search-service" name="service" class="gb-search-select">
+                            <option value=""><?php echo esc_html( $listings_any_service ); ?></option>
+                            <?php foreach ( $gb_service_catalogue as $gb_svc ) : ?>
+                                <option value="<?php echo esc_attr( $gb_svc->post_name ); ?>" <?php selected( $gb_active_service && $gb_active_service->ID === $gb_svc->ID ); ?>>
+                                    <?php echo esc_html( $gb_svc->post_title ); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                    <button type="submit" class="gb-search-btn"><?php echo esc_html($listings_search_btn); ?></button>
+                </form>
+            </div>
 
             <?php if (!empty($listings_usps)): ?>
                 <ul class="gb-dir-usps">
@@ -570,9 +611,9 @@ if ($verified_body === '') {
      *
      * Same panel and same stored figures as the homepage.
      */
-    if ( function_exists( 'gb_render_pricing_panel' ) ) {
-        gb_render_pricing_panel( 'customer' );
-    }
+    // Through the template part, so a signed-in customer is not sent to
+    // "Create an account now" (template-parts/customer-pricing-panel.php).
+    get_template_part( 'template-parts/customer-pricing-panel' );
 
     // Then what makes the subscription worth it, before the search.
     if ( function_exists( 'gb_render_difference_panel' ) ) {
@@ -580,25 +621,6 @@ if ($verified_body === '') {
     }
     ?>
 
-    <section class="gb-dir-search" aria-labelledby="gb-dir-search-head">
-        <h2 id="gb-dir-search-head" class="gb-dir-search-head"><?php echo esc_html($listings_search_head); ?></h2>
-        <form class="gb-search-wrapper" action="<?php echo home_url('/cleaner-listings'); ?>" method="get">
-            <label class="gb-sr-only" for="cleaner-search-postcode">Search by postcode</label>
-            <input id="cleaner-search-postcode" type="text" name="k" class="gb-search-input" placeholder="<?php echo esc_attr($listings_ph_postcode); ?>" value="<?php echo esc_attr($search_term); ?>" maxlength="10" autocomplete="postal-code" inputmode="text">
-            <?php if ( ! empty( $gb_service_catalogue ) ) : ?>
-                <label class="gb-sr-only" for="cleaner-search-service">Service type</label>
-                <select id="cleaner-search-service" name="service" class="gb-search-select">
-                    <option value=""><?php echo esc_html( $listings_any_service ); ?></option>
-                    <?php foreach ( $gb_service_catalogue as $gb_svc ) : ?>
-                        <option value="<?php echo esc_attr( $gb_svc->post_name ); ?>" <?php selected( $gb_active_service && $gb_active_service->ID === $gb_svc->ID ); ?>>
-                            <?php echo esc_html( $gb_svc->post_title ); ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            <?php endif; ?>
-            <button type="submit" class="gb-search-btn"><?php echo esc_html($listings_search_btn); ?></button>
-        </form>
-    </section>
 
     <div class="gb-verified-modal" id="gb-verified-modal" role="dialog" aria-modal="true" aria-labelledby="gb-verified-modal-title" hidden>
         <div class="gb-verified-backdrop" data-gb-close-verified></div>
@@ -629,7 +651,7 @@ if ($verified_body === '') {
         </div>
     </div>
 
-    <div class="gb-dir-container">
+    <div class="gb-dir-container" id="results">
     
     <?php if ( ! empty( $gb_service_unmatched ) ) : ?>
         <p style="margin-bottom: 30px; color: #b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 14px;">
@@ -755,7 +777,7 @@ if ($verified_body === '') {
     </div>
 
     <div class="gb-pagination">
-        <?php echo paginate_links(array('total' => $cleaners->max_num_pages, 'current' => $paged, 'prev_text' => '←', 'next_text' => '→')); ?>
+        <?php echo paginate_links(array('total' => $cleaners->max_num_pages, 'current' => $paged, 'prev_text' => '←', 'next_text' => '→', 'add_fragment' => '#results')); ?>
     </div>
     </div>
 
@@ -883,5 +905,17 @@ if ($verified_body === '') {
     });
 })();
 </script>
+
+<?php if ( $search_term !== '' || $service_filter !== '' || $search_error !== '' ) : ?>
+<script>
+// A search was made: open on the results, not the top of the page. The form
+// already submits to #results; this covers older links without it.
+(function () {
+    if (location.hash) { return; }
+    var r = document.getElementById('results');
+    if (r) { r.scrollIntoView(); }
+})();
+</script>
+<?php endif; ?>
 
 <?php get_footer(); ?>

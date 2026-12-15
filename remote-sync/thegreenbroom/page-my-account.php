@@ -289,6 +289,12 @@ if (!empty($booking_ids)) {
             'ts'=>$ts,
             'refunded' => (float) get_post_meta($id, '_gb_refund_amount_gbp', true),
             'refund_status' => (string) get_post_meta($id, '_gb_refund_status', true),
+            'cleaner_id' => (int) get_post_meta($id, '_gb_booking_cleaner_id', true),
+            'address' => (string) get_post_meta($id, '_gb_customer_address', true),
+            'total' => (float) get_post_meta($id, '_gb_booking_total_gbp', true),
+            'paid' => get_post_meta($id, '_gb_payment_status', true) === 'paid',
+            // Their own booking opens its details page without a link token.
+            'own' => (int) get_post_field('post_author', $id) === $user_id,
         ];
 
         if($ts >= current_time('timestamp')) {
@@ -393,6 +399,35 @@ $gb_has_notices = trim($gb_notices) !== '';
         .gb-acct-bookings td[data-label="Date"]::before, .gb-acct-bookings td.gb-acct-action::before { content: none; }
         .gb-acct-bookings td.gb-acct-action-none { display: none; }
     }
+
+    /* Upcoming appointments: one block each, actions beside (below on a phone). */
+    .gb-acct-head { flex-wrap: wrap; gap: 12px; }
+    .gb-acct-new { white-space: nowrap; min-height: 44px; box-sizing: border-box; }
+    .gb-acct-jobs { list-style: none; margin: 0; padding: 0; }
+    .gb-acct-job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; align-items: start; padding: 18px 0; border-bottom: 1px solid #f1f5f9; }
+    .gb-acct-job:first-child { padding-top: 0; }
+    .gb-acct-job:last-child { border-bottom: 0; padding-bottom: 0; }
+    .gb-acct-job-when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
+    .gb-acct-job-when span:not(.gb-badge) { color: var(--text-muted); }
+    .gb-acct-job-facts { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: .92rem; }
+    .gb-acct-job-facts > div { display: contents; }
+    .gb-acct-job-facts dt { color: var(--text-muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; padding-top: 2px; }
+    .gb-acct-job-facts dd { margin: 0; overflow-wrap: anywhere; }
+    .gb-acct-job-actions { display: flex; flex-direction: column; gap: 10px; min-width: 210px; }
+    .gb-acct-job-actions .gb-btn, .gb-acct-job-actions form { width: 100%; box-sizing: border-box; }
+    .gb-acct-job-actions .gb-btn { min-height: 44px; }
+    .gb-acct-job-actions form { margin: 0; }
+    .gb-acct-offer { display: block; margin-top: 6px; max-width: 240px; color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
+    .gb-acct-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .gb-acct-actions .gb-btn { min-height: 44px; }
+    @media (max-width: 720px) {
+        .gb-acct-job { grid-template-columns: minmax(0, 1fr); }
+        .gb-acct-job-actions { min-width: 0; }
+        .gb-acct-actions, .gb-acct-actions form, .gb-acct-actions .gb-btn { width: 100%; }
+    }
+
+    /* A focus ring that shows on white cards (the default was near invisible). */
+    .gb-page-wrapper a:focus-visible, .gb-page-wrapper button:focus-visible, .gb-page-wrapper input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 8px; }
 </style>
 
 <div class="gb-page-wrapper" style="padding-top:0;">
@@ -432,7 +467,7 @@ $gb_has_notices = trim($gb_notices) !== '';
                     <form method="post" action="<?php echo esc_url(home_url('/my-account/')); ?>" style="margin:0;">
                         <input type="hidden" name="gb_membership_action" value="portal">
                         <?php wp_nonce_field('gb_membership_portal', 'gb_membership_nonce'); ?>
-                        <button type="submit" class="gb-btn gb-btn-primary gb-btn-sm"><?php echo $gb_acc_ending ? 'Restart or manage' : 'Manage or cancel'; ?></button>
+                        <button type="submit" class="gb-btn gb-btn-primary"><?php echo $gb_acc_ending ? 'Restart or manage' : 'Manage or cancel'; ?></button>
                     </form>
                     <p style="margin:10px 0 0; font-size:.82rem; color:#94a3b8;">
                         <?php if ($gb_acc_ending): ?>
@@ -450,7 +485,7 @@ $gb_has_notices = trim($gb_notices) !== '';
                         <input type="hidden" name="gb_membership_action" value="checkout">
                         <input type="hidden" name="gb_plan" value="<?php echo esc_attr($gb_acc_pending); ?>">
                         <?php wp_nonce_field('gb_membership_checkout', 'gb_membership_nonce'); ?>
-                        <button type="submit" class="gb-btn gb-btn-primary gb-btn-sm">Finish signing up</button>
+                        <button type="submit" class="gb-btn gb-btn-primary">Finish signing up</button>
                     </form>
 
                 <?php else: ?>
@@ -463,68 +498,137 @@ $gb_has_notices = trim($gb_notices) !== '';
                             You do not have a membership yet.
                         <?php endif; ?>
                     </p>
-                    <a href="<?php echo esc_url(home_url('/cleaner-listings#membership')); ?>" class="gb-btn gb-btn-primary gb-btn-sm">See membership options</a>
+                    <?php
+                    /*
+                     * Start the membership here. This used to be "See membership
+                     * options", which led to the panel on Find a Cleaner, whose
+                     * button (while membership is not on sale) was "Create an
+                     * account now" - and /register sends a signed-in customer
+                     * straight back here. The plans now post to the same
+                     * checkout the panel uses (inc/membership-checkout.php), and
+                     * when they cannot be bought this says so instead of
+                     * offering a button that leads nowhere.
+                     */
+                    $gb_acc_buy = [];
+                    foreach (['customer_quarterly' => 'p1', 'customer_annual' => 'p2'] as $gb_acc_key => $gb_acc_slot) {
+                        if (function_exists('gb_membership_checkout_visible') && gb_membership_checkout_visible($gb_acc_key) && function_exists('gb_pricing_field')) {
+                            $gb_acc_buy[$gb_acc_key] = [
+                                'name'  => gb_pricing_field('_gb_price_cust_' . $gb_acc_slot . '_name'),
+                                'price' => trim(gb_pricing_field('_gb_price_cust_' . $gb_acc_slot . '_price') . ' ' . gb_pricing_field('_gb_price_cust_' . $gb_acc_slot . '_period')),
+                            ];
+                        }
+                    }
+                    $gb_acc_paused = !$gb_acc_buy && function_exists('gb_memberships_paused') && gb_memberships_paused();
+                    ?>
+                    <?php if ($gb_acc_buy): ?>
+                        <div class="gb-acct-actions">
+                            <?php foreach ($gb_acc_buy as $gb_acc_key => $gb_acc_plan_info): ?>
+                                <form method="post" action="<?php echo esc_url(home_url('/my-account/')); ?>" style="margin:0;">
+                                    <input type="hidden" name="gb_membership_action" value="checkout">
+                                    <input type="hidden" name="gb_plan" value="<?php echo esc_attr($gb_acc_key); ?>">
+                                    <?php wp_nonce_field('gb_membership_checkout', 'gb_membership_nonce'); ?>
+                                    <button type="submit" class="gb-btn <?php echo $gb_acc_key === 'customer_annual' ? 'gb-btn-primary' : 'gb-btn-secondary'; ?>">Start <?php echo esc_html($gb_acc_plan_info['name']); ?></button>
+                                </form>
+                            <?php endforeach; ?>
+                        </div>
+                        <p class="gb-hint" style="margin:12px 0 0;">
+                            <?php echo esc_html(implode('; ', array_map(static function ($i) { return $i['name'] . ' is ' . $i['price']; }, $gb_acc_buy))); ?>.
+                            You pay securely with Stripe and can cancel any time from this page.
+                        </p>
+                    <?php elseif ($gb_acc_paused): ?>
+                        <p class="gb-membership-notice gb-membership-notice-info" style="margin:0;">New memberships are paused for a short while. Please check back soon.</p>
+                    <?php else: ?>
+                        <p class="gb-membership-notice gb-membership-notice-info" style="margin:0;">Membership is not on sale online yet. You do not need to do anything: we will be in touch before anything is charged.</p>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>
 
-        <div class="gb-card mb-20">
-            <div class="gb-card-head">
-                <span class="gb-card-title">Upcoming Appointments</span>
-                <a href="<?php echo home_url('/cleaner-listings'); ?>" class="gb-btn gb-btn-primary gb-btn-sm">+ New Booking</a>
+        <div class="gb-card mb-20" id="gb-upcoming">
+            <div class="gb-card-head gb-acct-head">
+                <h2 class="gb-card-title" style="margin:0;">Upcoming Appointments</h2>
+                <a href="<?php echo esc_url(home_url('/cleaner-listings/')); ?>" class="gb-btn gb-btn-secondary gb-acct-new">+ New Booking</a>
             </div>
-            
+
             <?php if(!empty($upcoming)): ?>
-                <div class="gb-table-responsive">
-                    <table class="gb-table gb-acct-bookings">
-                        <thead><tr><th>Date</th><th>Service</th><th>Professional</th><th>Status</th><th>Action</th></tr></thead>
-                        <tbody>
-                        <?php foreach($upcoming as $job): ?>
-                            <tr>
-                                <td data-label="Date"><strong><?php echo esc_html($job['date']); ?></strong><br><small><?php echo esc_html($job['time']); ?></small></td>
-                                <td data-label="Service"><?php echo esc_html($job['service']); ?></td>
-                                <td data-label="Professional"><?php echo esc_html($job['cleaner']); ?></td>
-                                <td data-label="Status">
-                                    <span class="gb-badge <?php echo esc_attr($job['status_class']); ?>"><?php echo esc_html($job['status_label']); ?></span>
-                                    <?php if ($job['status'] === 'cancelled' && $job['refunded'] > 0): ?>
-                                        <br><small style="color:#166534;">Refunded £<?php echo esc_html(number_format($job['refunded'], 2)); ?></small>
-                                    <?php elseif ($job['status'] === 'cancelled' && $job['refund_status'] === 'failed'): ?>
-                                        <br><small style="color:#92400e;">Refund being sorted by our team</small>
+                <?php
+                /*
+                 * One block per appointment rather than a table row: the
+                 * address and what was paid are what people come here to
+                 * check, and messaging the cleaner is the thing they most
+                 * often need to do. Cancel stays, as a secondary button, with
+                 * exactly the same form, refund quote and confirmation.
+                 */
+                ?>
+                <ul class="gb-acct-jobs">
+                <?php foreach($upcoming as $job):
+                    $gb_job_name = $job['cleaner_id'] && function_exists('gb_cleaner_public_name') ? gb_cleaner_public_name($job['cleaner_id']) : $job['cleaner'];
+                    $gb_job_msg  = ($job['cleaner_id'] && get_post_status($job['cleaner_id']) === 'publish' && (!function_exists('gb_can_contact_cleaners') || gb_can_contact_cleaners()))
+                        ? get_permalink($job['cleaner_id']) . '#message' : '';
+                ?>
+                    <li class="gb-acct-job">
+                        <div class="gb-acct-job-main">
+                            <p class="gb-acct-job-when">
+                                <strong><?php echo esc_html($job['date']); ?></strong>
+                                <span><?php echo esc_html($job['time']); ?></span>
+                                <span class="gb-badge <?php echo esc_attr($job['status_class']); ?>"><?php echo esc_html($job['status_label']); ?></span>
+                            </p>
+                            <dl class="gb-acct-job-facts">
+                                <div><dt>Service</dt><dd><?php echo esc_html($job['service']); ?></dd></div>
+                                <div><dt>Cleaner</dt><dd><?php echo esc_html($gb_job_name); ?></dd></div>
+                                <?php if (trim($job['address']) !== ''): ?>
+                                    <div><dt>Address</dt><dd><?php echo esc_html($job['address']); ?></dd></div>
+                                <?php endif; ?>
+                                <?php if ($job['total'] > 0): ?>
+                                    <div><dt><?php echo $job['paid'] ? 'Paid' : 'Total'; ?></dt><dd>&pound;<?php echo esc_html(number_format($job['total'], 2)); ?><?php echo $job['paid'] ? '' : ' (not paid)'; ?></dd></div>
+                                <?php endif; ?>
+                            </dl>
+                            <?php if ($job['status'] === 'cancelled' && $job['refunded'] > 0): ?>
+                                <p class="gb-hint" style="margin:8px 0 0; color:#166534;">Refunded £<?php echo esc_html(number_format($job['refunded'], 2)); ?></p>
+                            <?php elseif ($job['status'] === 'cancelled' && $job['refund_status'] === 'failed'): ?>
+                                <p class="gb-hint" style="margin:8px 0 0; color:#92400e;">Refund being sorted by our team</p>
+                            <?php elseif ($job['status'] === 'pending_payment'): ?>
+                                <p class="gb-hint" style="margin:8px 0 0;">Waiting for payment. If you did not finish paying, it will drop off this list.</p>
+                            <?php endif; ?>
+                        </div>
+
+                        <?php if ($job['status'] !== 'cancelled'): ?>
+                        <div class="gb-acct-job-actions">
+                            <?php if ($gb_job_msg !== ''): ?>
+                                <a class="gb-btn gb-btn-primary" href="<?php echo esc_url($gb_job_msg); ?>">Message <?php echo esc_html($gb_job_name); ?></a>
+                            <?php endif; ?>
+                            <?php if ($job['own'] && $job['status'] !== 'pending_payment'): ?>
+                                <a class="gb-btn gb-btn-secondary" href="<?php echo esc_url(add_query_arg('bid', $job['id'], home_url('/booking-success/'))); ?>">Booking details</a>
+                            <?php endif; ?>
+                            <?php if ($job['status'] !== 'pending_payment'): ?>
+                                <?php
+                                /*
+                                 * What they get back, said before they press it.
+                                 * Worked out from the booking's own records
+                                 * (no call to Stripe for every row); the cancel
+                                 * itself checks Stripe and will not give back
+                                 * less than this without asking again.
+                                 */
+                                $gb_job_quote = function_exists('gb_booking_refund_quote') ? gb_booking_refund_quote($job['id'], null, false) : null;
+                                $gb_job_offer = $gb_job_quote ? gb_refund_quote_summary($gb_job_quote) : '';
+                                ?>
+                                <form method="post" action="<?php echo esc_url(home_url('/my-account/')); ?>" onsubmit="return confirm('<?php echo esc_js(trim('Cancel this booking? ' . $gb_job_offer)); ?>');">
+                                    <input type="hidden" name="gb_cancel_id" value="<?php echo esc_attr($job['id']); ?>">
+                                    <?php if ($gb_job_quote): ?>
+                                        <input type="hidden" name="gb_cancel_expected" value="<?php echo esc_attr($gb_job_quote['amount_pence']); ?>">
                                     <?php endif; ?>
-                                </td>
-                                <td data-label="Action" class="gb-acct-action<?php echo $job['status'] === 'cancelled' ? ' gb-acct-action-none' : ''; ?>">
-                                    <?php if ($job['status'] === 'pending_payment'): ?>
-                                        <small style="display:block; max-width:220px; white-space:normal; color:#64748b; line-height:1.4;">Waiting for payment. If you did not finish paying, it will drop off this list.</small>
-                                    <?php elseif(!in_array($job['status'], ['cancelled'], true)): ?>
-                                        <?php
-                                        /*
-                                         * What they get back, said before they press it.
-                                         * Worked out from the booking's own records
-                                         * (no call to Stripe for every row); the cancel
-                                         * itself checks Stripe and will not give back
-                                         * less than this without asking again.
-                                         */
-                                        $gb_job_quote = function_exists('gb_booking_refund_quote') ? gb_booking_refund_quote($job['id'], null, false) : null;
-                                        $gb_job_offer = $gb_job_quote ? gb_refund_quote_summary($gb_job_quote) : '';
-                                        ?>
-                                        <form method="post" action="<?php echo esc_url(home_url('/my-account/')); ?>" onsubmit="return confirm('<?php echo esc_js(trim('Cancel this booking? ' . $gb_job_offer)); ?>');">
-                                            <input type="hidden" name="gb_cancel_id" value="<?php echo esc_attr($job['id']); ?>">
-                                            <?php if ($gb_job_quote): ?>
-                                                <input type="hidden" name="gb_cancel_expected" value="<?php echo esc_attr($gb_job_quote['amount_pence']); ?>">
-                                            <?php endif; ?>
-                                            <?php wp_nonce_field('gb_cancel_booking', 'gb_cancel_nonce'); ?>
-                                            <button class="gb-btn gb-btn-danger gb-btn-sm">Cancel</button>
-                                            <?php if ($gb_job_offer !== ''): ?>
-                                                <small style="display:block; margin-top:6px; max-width:220px; white-space:normal; color:#64748b; line-height:1.4;"><?php echo esc_html($gb_job_offer); ?></small>
-                                            <?php endif; ?>
-                                        </form>
+                                    <?php wp_nonce_field('gb_cancel_booking', 'gb_cancel_nonce'); ?>
+                                    <button class="gb-btn gb-btn-secondary gb-acct-cancel">Cancel booking</button>
+                                    <?php if ($gb_job_offer !== ''): ?>
+                                        <small class="gb-acct-offer"><?php echo esc_html($gb_job_offer); ?></small>
                                     <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+                </ul>
             <?php else: ?>
                 <p class="text-center text-muted">No upcoming bookings.</p>
             <?php endif; ?>
@@ -576,14 +680,17 @@ $gb_has_notices = trim($gb_notices) !== '';
                 <input type="hidden" name="gb_pw_action" value="change_password">
                 <input type="hidden" name="gb_pw_redirect" value="<?php echo esc_url(home_url('/my-account/')); ?>">
                 <?php wp_nonce_field('gb_change_password', 'gb_pw_nonce'); ?>
-                <div style="margin-bottom:12px;">
-                    <input type="password" name="gb_current_password" placeholder="Current Password" required autocomplete="current-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                <div style="margin-bottom:14px;">
+                    <label class="gb-label" for="gb-acct-pw-current">Current password</label>
+                    <input id="gb-acct-pw-current" class="gb-input" type="password" name="gb_current_password" required autocomplete="current-password">
                 </div>
-                <div style="margin-bottom:12px;">
-                    <input type="password" name="gb_new_password" placeholder="New Password" required minlength="10" autocomplete="new-password" aria-describedby="gb-acct-pw-help" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                <div style="margin-bottom:14px;">
+                    <label class="gb-label" for="gb-acct-pw-new">New password</label>
+                    <input id="gb-acct-pw-new" class="gb-input" type="password" name="gb_new_password" required minlength="10" autocomplete="new-password" aria-describedby="gb-acct-pw-help">
                 </div>
                 <div style="margin-bottom:8px;">
-                    <input type="password" name="gb_confirm_password" placeholder="Confirm New Password" required minlength="10" autocomplete="new-password" style="width:100%; padding:12px 15px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                    <label class="gb-label" for="gb-acct-pw-confirm">Confirm new password</label>
+                    <input id="gb-acct-pw-confirm" class="gb-input" type="password" name="gb_confirm_password" required minlength="10" autocomplete="new-password">
                 </div>
                 <p id="gb-acct-pw-help" style="margin:0 0 16px; font-size:12px; color:#64748b;">Use at least 10 characters with upper and lower case letters plus a number.</p>
                 <button type="submit" class="gb-btn gb-btn-primary">Update Password</button>

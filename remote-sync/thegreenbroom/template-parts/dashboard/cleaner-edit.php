@@ -227,7 +227,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                     <option value="<?php echo esc_attr($gb_v); ?>" <?php selected($gb_pilot_state, $gb_v); ?>><?php echo esc_html($gb_l); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p style="margin:8px 0 0; font-size:11.5px; color:#94a3b8;">Live cleaners are never paused automatically. The areas we cover are set in Settings.</p>
+                            <p style="margin:8px 0 0; font-size:11.5px; color:#64748b;">Live cleaners are never paused automatically. The areas we cover are set in Settings.</p>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -241,7 +241,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         <dl style="display:grid; grid-template-columns:150px minmax(0,1fr); gap:8px; margin:0 0 14px; font-size:13px;">
                             <dt style="color:#64748b;">Where they are</dt><dd style="margin:0; font-weight:700;"><?php echo esc_html($gb_app['stage_label']); ?><?php echo $gb_app['stuck'] ? ' <span style="color:#92400e;">(stuck)</span>' : ''; ?></dd>
                             <dt style="color:#64748b;">Last active</dt><dd style="margin:0;"><?php echo esc_html($gb_app['idle_days'] < 1 ? 'Today' : ($gb_app['idle_days'] === 1 ? 'Yesterday' : $gb_app['idle_days'] . ' days ago')); ?></dd>
-                            <dt style="color:#64748b;">Signed up</dt><dd style="margin:0;"><?php echo esc_html(date_i18n('j M Y', $gb_app['joined'])); ?></dd>
+                            <dt style="color:#64748b;">Signed up</dt><dd style="margin:0;"><?php echo esc_html(gb_os_date($gb_app['joined'])); ?></dd>
                             <?php if ($gb_app['referred_by'] !== ''): ?><dt style="color:#64748b;">Recommended by</dt><dd style="margin:0;"><?php echo esc_html($gb_app['referred_by']); ?></dd><?php endif; ?>
                         </dl>
                         <?php $gb_si = 0; foreach ($gb_app['steps'] as $gb_st): $gb_si++; ?>
@@ -287,12 +287,12 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                     <?php if ($toa_signed): ?>
                         <div style="font-weight:700; color:#166534;">&#10003; Signed</div>
                         <div style="font-size:13px; color:#475569; margin-top:4px;">
-                            <?php echo esc_html($toa_name); ?><?php echo $toa_title ? ' (' . esc_html($toa_title) . ')' : ''; ?><?php echo $toa_date ? ' &middot; ' . esc_html(date_i18n('j M Y', strtotime($toa_date))) : ''; ?>
+                            <?php echo esc_html($toa_name); ?><?php echo $toa_title ? ' (' . esc_html($toa_title) . ')' : ''; ?><?php echo $toa_date ? ' &middot; ' . esc_html(gb_os_date($toa_date)) : ''; ?>
                         </div>
                         <a href="<?php echo esc_url(add_query_arg('agreement_id', $pid, home_url('/manager-dashboard'))); ?>" target="_blank" rel="noopener" class="gb-btn-small-os" style="margin-top:12px; justify-content:center;">Print / Download Agreement</a>
                     <?php else: ?>
                         <div style="color:#ef4444; font-weight:600; font-size:13px;">Not signed yet</div>
-                        <div style="font-size:12px; color:#94a3b8; margin-top:4px;">The cleaner must sign before they can be verified.</div>
+                        <div style="font-size:12px; color:#64748b; margin-top:4px;">The cleaner must sign before they can be verified.</div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -326,7 +326,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                             </span>
                         </label>
                     <?php endforeach; ?>
-                    <p style="margin:14px 0 0; font-size:11.5px; color:#94a3b8;">Reference details being supplied does not mean they have been verified. Only tick references after contacting both referees and recording their replies.</p>
+                    <p style="margin:14px 0 0; font-size:11.5px; color:#64748b;">Reference details being supplied does not mean they have been verified. Only tick references after contacting both referees and recording their replies.</p>
                 </div>
             </div>
 
@@ -343,7 +343,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">DBS certificate and the cleaner's declarations</div></div></div>
                 <div class="gb-os-body">
                     <?php if ($gb_renewal !== ''): ?>
-                        <div style="margin:0 0 14px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:12.5px;">A renewed DBS certificate (issued <?php echo esc_html(date_i18n('j M Y', strtotime($gb_renewal))); ?>) is waiting in Verification Documents. Check it, update the number and date below, and save.</div>
+                        <div style="margin:0 0 14px; padding:10px 12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:12.5px;">A renewed DBS certificate (issued <?php echo esc_html(gb_os_date($gb_renewal)); ?>) is waiting in Verification Documents. Check it, update the number and date below, and save.</div>
                     <?php endif; ?>
                     <p style="margin:0 0 14px; font-size:12.5px; color:#64748b;">Type these in from the certificate. They are kept after the file itself is deleted, as the record of what you checked.</p>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
@@ -362,11 +362,11 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         <?php elseif ($gb_dbs_issue !== ''): ?>
                             This certificate is older than <?php echo (int) gb_dbs_max_age_months(); ?> months. Ask the cleaner for a new Basic DBS.
                         <?php else: ?>
-                            Within <?php echo (int) gb_dbs_max_age_months(); ?> months.<?php echo $gb_dbs_due ? ' Renewal due ' . esc_html(date_i18n('j M Y', $gb_dbs_due)) . '.' : ''; ?>
+                            Within <?php echo (int) gb_dbs_max_age_months(); ?> months.<?php echo $gb_dbs_due ? ' Renewal due ' . esc_html(gb_os_date($gb_dbs_due)) . '.' : ''; ?>
                         <?php endif; ?>
                     </div>
                     <div style="margin-top:14px; padding-top:12px; border-top:1px solid #f1f5f9; font-size:13px; color:#334155; display:grid; gap:6px;">
-                        <div><?php echo $gb_age_at !== '' ? '<span style="color:#166534; font-weight:700;">&#10003;</span> Confirmed they are 18 or over' : '<span style="color:#b45309; font-weight:700;">Not confirmed</span> that they are 18 or over'; ?> <span style="color:#94a3b8;">(check against their photo ID)</span></div>
+                        <div><?php echo $gb_age_at !== '' ? '<span style="color:#166534; font-weight:700;">&#10003;</span> Confirmed they are 18 or over' : '<span style="color:#b45309; font-weight:700;">Not confirmed</span> that they are 18 or over'; ?> <span style="color:#64748b;">(check against their photo ID)</span></div>
                         <div><?php echo $gb_rtw_at !== '' ? '<span style="color:#166534; font-weight:700;">&#10003;</span> Confirmed they have the right to work in the UK' : '<span style="color:#b45309; font-weight:700;">Not confirmed</span> that they have the right to work in the UK'; ?></div>
                     </div>
                 </div>
@@ -392,20 +392,20 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Character References</div></div></div>
                 <div class="gb-os-body">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-                        <p style="margin:0; font-size:11.5px; color:#94a3b8; flex:1 1 260px;">Referees must be verifiable and must not be relatives. Send each a short form, read their replies, then tick &ldquo;2 references verified&rdquo;.</p>
+                        <p style="margin:0; font-size:11.5px; color:#64748b; flex:1 1 260px;">Referees must be verifiable and must not be relatives. Send each a short form, read their replies, then tick &ldquo;2 references verified&rdquo;.</p>
                         <?php if (($gb_refs['1']['email'] || $gb_refs['2']['email']) && !$gb_is_declined): ?>
                             <button type="submit" form="gb-refs-form" class="gb-btn-small-os"><?php echo ($gb_refs['1']['asked'] || $gb_refs['2']['asked']) ? 'Email both referees again' : 'Email both referees'; ?></button>
                         <?php endif; ?>
                     </div>
                     <?php foreach ($gb_refs as $rn => $r): ?>
                         <div style="padding:12px 0; border-bottom:1px solid #f1f5f9;">
-                            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:700; margin-bottom:6px;">Reference <?php echo esc_html($rn); ?></div>
+                            <div style="font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:6px;">Reference <?php echo esc_html($rn); ?></div>
                             <?php if ($r['name'] || $r['addr'] || $r['email']): ?>
                                 <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($r['name'] ?: 'Name not given'); ?></div>
                                 <?php if ($r['email']): ?><div style="font-size:13px;"><a href="<?php echo esc_url('mailto:' . $r['email']); ?>" style="color:#2e7d32;"><?php echo esc_html($r['email']); ?></a></div><?php endif; ?>
                                 <?php if ($r['phone']): ?><div style="font-size:13px;"><a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $r['phone'])); ?>" style="color:#2e7d32;"><?php echo esc_html($r['phone']); ?></a></div><?php endif; ?>
                                 <?php if ($r['addr']): ?><div style="font-size:13px; color:#475569;"><?php echo esc_html($r['addr']); ?></div><?php endif; ?>
-                                <div style="font-size:13px; color:#475569; margin-top:4px;">How they know them: <?php echo $r['rel'] !== '' ? '<strong style="color:#0f172a;">' . esc_html($r['rel']) . '</strong>' : '<span style="color:#94a3b8;">Not given</span>'; ?></div>
+                                <div style="font-size:13px; color:#475569; margin-top:4px;">How they know them: <?php echo $r['rel'] !== '' ? '<strong style="color:#0f172a;">' . esc_html($r['rel']) . '</strong>' : '<span style="color:#64748b;">Not given</span>'; ?></div>
                                 <div style="font-size:12px; margin-top:4px;">
                                     <?php if ($r['notrel'] === '1'): ?>
                                         <span style="color:#166534; font-weight:700;">&#10003; Cleaner confirmed this person is not a relative</span>
@@ -417,13 +417,13 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                 </div>
                                 <?php if (is_array($r['reply']) && $r['reply']): $gb_rep = $r['reply']; $gb_ok = ($gb_rep['reliable'] ?? '') === 'yes' && ($gb_rep['trust'] ?? '') === 'yes' && ($gb_rep['related'] ?? '') === 'no'; ?>
                                     <div style="margin-top:10px; padding:10px 12px; border-radius:8px; background:<?php echo $gb_ok ? '#f0fdf4' : '#fffbeb'; ?>; border:1px solid <?php echo $gb_ok ? '#dcfce7' : '#fde68a'; ?>; font-size:12.5px; color:#334155; line-height:1.6;">
-                                        <strong style="color:<?php echo $gb_ok ? '#166534' : '#92400e'; ?>;">Replied <?php echo esc_html(date_i18n('j M Y', strtotime((string) ($gb_rep['at'] ?? '')))); ?></strong><br>
+                                        <strong style="color:<?php echo $gb_ok ? '#166534' : '#92400e'; ?>;">Replied <?php echo esc_html(gb_os_date((string) ($gb_rep['at'] ?? ''))); ?></strong><br>
                                         Known for: <?php echo esc_html($gb_rep['known_for'] ?? ''); ?> &middot; How: <?php echo esc_html($gb_rep['capacity'] ?? ''); ?><br>
                                         Honest and reliable: <strong><?php echo esc_html(ucfirst($gb_rep['reliable'] ?? '')); ?></strong> &middot; Would trust in their home: <strong><?php echo esc_html(ucfirst($gb_rep['trust'] ?? '')); ?></strong> &middot; Related: <strong><?php echo esc_html(ucfirst($gb_rep['related'] ?? '')); ?></strong>
                                         <?php if (!empty($gb_rep['concerns'])): ?><br>Anything to know: <?php echo esc_html($gb_rep['concerns']); ?><?php endif; ?>
                                     </div>
                                 <?php elseif ($r['asked'] !== ''): ?>
-                                    <div style="font-size:12px; color:#64748b; margin-top:6px;">Form sent <?php echo esc_html(date_i18n('j M Y', strtotime($r['asked']))); ?>, waiting for a reply. <button type="submit" form="gb-refs-form" name="gb_ref_which" value="<?php echo esc_attr($rn); ?>" class="gb-btn-small-os" style="margin-left:6px; padding:4px 10px !important;">Send again</button></div>
+                                    <div style="font-size:12px; color:#64748b; margin-top:6px;">Form sent <?php echo esc_html(gb_os_date($r['asked'])); ?>, waiting for a reply. <button type="submit" form="gb-refs-form" name="gb_ref_which" value="<?php echo esc_attr($rn); ?>" class="gb-btn-small-os" style="margin-left:6px; padding:4px 10px !important;">Send again</button></div>
                                 <?php endif; ?>
                             <?php else: ?>
                                 <div style="color:#ef4444; font-size:13px; font-weight:600;">Not provided</div>
@@ -456,7 +456,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                     <tbody>
                                     <?php foreach (array_reverse($gb_audit) as $gb_row): ?>
                                         <tr>
-                                            <td style="white-space:nowrap; font-size:12px;"><?php echo esc_html(date_i18n('j M Y, H:i', strtotime($gb_row['at']))); ?></td>
+                                            <td style="white-space:nowrap; font-size:12px;"><?php echo esc_html(gb_os_date($gb_row['at'], true)); ?></td>
                                             <td style="font-size:12px; font-weight:700; color:#0f172a;"><?php echo esc_html(GB_Verification_Log::describe($gb_row['event'])); ?></td>
                                             <td style="font-size:11.5px; color:#64748b;">
                                                 <?php foreach ((array) $gb_row['detail'] as $gb_dk => $gb_dv): if ($gb_dv === '') { continue; } ?>
@@ -497,13 +497,13 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         foreach ($gb_doc_rows as $doc_key => $doc_label):
                             $doc      = isset($verification_docs[$doc_key]) && is_array($verification_docs[$doc_key]) ? $verification_docs[$doc_key] : [];
                             $doc_url  = function_exists('gb_get_cleaner_verification_document_url') ? gb_get_cleaner_verification_document_url($pid, $doc_key) : '';
-                            $uploaded = !empty($doc['uploaded_at']) ? date_i18n('M j, Y g:i a', strtotime((string) $doc['uploaded_at'])) : '';
+                            $uploaded = !empty($doc['uploaded_at']) ? gb_os_date((string) $doc['uploaded_at'], true) : '';
                             $on_file  = !empty($doc['status']) && $doc['status'] === 'available';
                             ?>
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #f1f5f9;">
                                 <div>
                                     <div style="font-weight:700; color:#0f172a;"><?php echo esc_html($doc_label); ?></div>
-                                    <div style="font-size:11px; color:<?php echo $on_file ? '#64748b' : '#94a3b8'; ?>;"><?php echo $on_file ? 'Uploaded ' . esc_html($uploaded) : 'No document on file yet.'; ?></div>
+                                    <div style="font-size:11px; color:<?php echo $on_file ? '#64748b' : '#64748b'; ?>;"><?php echo $on_file ? 'Uploaded ' . esc_html($uploaded) : 'No document on file yet.'; ?></div>
                                 </div>
                                 <?php if ($doc_url !== '' && $on_file): ?>
                                     <a href="<?php echo esc_url($doc_url); ?>" target="_blank" rel="noopener" class="gb-btn-small-os" style="justify-content:center; white-space:nowrap;">View</a>
@@ -516,6 +516,27 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
             </div>
 
             <?php if ($pid && $post->post_status !== 'publish' && !$gb_is_declined): ?>
+                <?php
+                /*
+                 * One button to approve, instead of ticking the checks, changing
+                 * the status box and pressing Save. It saves the whole form
+                 * (including any ticks just made) with the status set to live,
+                 * and the same server-side check still refuses it if anything
+                 * is missing, saying what.
+                 */
+                $gb_approve_blockers = function_exists('gb_cleaner_approval_blockers') ? (array) gb_cleaner_approval_blockers($pid) : array();
+                ?>
+                <div class="gb-os-card">
+                    <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Approve</div></div></div>
+                    <div class="gb-os-body" style="font-size:13px;">
+                        <?php if ($gb_approve_blockers): ?>
+                            <div style="color:#64748b; margin-bottom:10px;">Still needed: <?php echo esc_html(implode(', ', $gb_approve_blockers)); ?>. Tick the checks above as you complete them.</div>
+                        <?php else: ?>
+                            <div style="color:#166534; font-weight:700; margin-bottom:10px;">&#10003; Everything is checked.</div>
+                        <?php endif; ?>
+                        <button type="submit" form="gb-cleaner-form" name="gb_approve_live" value="1" class="gb-header-btn" style="background:#2e7d32; color:#fff; border:none; padding:0 20px; height:42px; border-radius:8px; font-weight:700; cursor:pointer;" onclick="return confirm('Approve this cleaner and make their profile live? They will be emailed.');">Approve and make live</button>
+                    </div>
+                </div>
                 <div class="gb-os-card">
                     <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Decline application</div></div></div>
                     <div class="gb-os-body">
@@ -595,7 +616,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                                 <option value="initial" <?php selected(gb_cleaner_name_display($pid), 'initial'); ?>><?php echo esc_html(gb_public_name_from($gb_full_title, 'initial')); ?> (first name and initial)</option>
                                 <option value="full" <?php selected(gb_cleaner_name_display($pid), 'full'); ?>><?php echo esc_html(gb_public_name_from($gb_full_title, 'full')); ?> (full name)</option>
                             </select>
-                            <p style="margin:6px 0 0; font-size:11.5px; color:#94a3b8;">The cleaner chooses this in Edit profile. Manager OS always shows their full name.</p>
+                            <p style="margin:6px 0 0; font-size:11.5px; color:#64748b;">The cleaner chooses this in Edit profile. Manager OS always shows their full name.</p>
                         </div>
                     <?php endif; ?>
                     <div style="margin-bottom:15px;">
@@ -631,11 +652,11 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                 <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Performance Stats</div></div></div>
                 <div class="gb-os-body">
                     <label class="gb-os-label">Rating</label>
-                    <p style="margin:4px 0 15px; color:#94a3b8; font-size:12px; line-height:1.5;">
+                    <p style="margin:4px 0 15px; color:#64748b; font-size:12px; line-height:1.5;">
                         <?php echo (int) $gb_real_rating['rated'] > 0 ? esc_html(number_format((float) $gb_real_rating['average'], 1)) . ' from ' . (int) $gb_real_rating['rated'] . ' rated reviews.' : 'No rated reviews yet.'; ?> Counted from approved reviews, not editable.
                     </p>
                     <label class="gb-os-label">Track Record</label>
-                    <p style="margin:4px 0 0; color:#94a3b8; font-size:12px; line-height:1.5;">
+                    <p style="margin:4px 0 0; color:#64748b; font-size:12px; line-height:1.5;">
                         <?php echo (int) $gb_cleaner_stats['completed']; ?> completed, <?php echo (int) $gb_cleaner_stats['repeat']; ?> repeat customers. Counted from past confirmed bookings, not editable.
                     </p>
                 </div>
@@ -673,7 +694,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                             <option value="monthly" <?php selected($payout_interval, 'monthly'); ?>>Monthly</option>
                         </select>
                     </div>
-                    <?php if ($stripe_last_sync): ?><div style="font-size:11px; color:#64748b; margin-bottom:10px;">Last synced: <?php echo esc_html(date_i18n('M j, Y g:i a', strtotime($stripe_last_sync))); ?></div><?php endif; ?>
+                    <?php if ($stripe_last_sync): ?><div style="font-size:11px; color:#64748b; margin-bottom:10px;">Last synced: <?php echo esc_html(gb_os_date($stripe_last_sync, true)); ?></div><?php endif; ?>
                     <?php if (!empty($stripe_last_error)): ?><div style="font-size:11px; color:#b91c1c; margin-bottom:10px;"><?php echo esc_html($stripe_last_error); ?></div><?php endif; ?>
                     <div style="display:flex; flex-wrap:wrap; gap:8px;">
                         <a href="<?php echo esc_url($connect_onboard_url); ?>" class="gb-btn-small-os" style="justify-content:center;"><?php echo $stripe_account_id ? 'Continue Onboarding' : 'Start Onboarding'; ?></a>
@@ -716,7 +737,7 @@ $gb_status_row = static function ($label, $value, $tone, $tab = '') {
                         <?php if ($gb_ref_by !== ''): ?>
                             <div style="margin-bottom:10px;">Recommended by <strong><?php echo esc_html($gb_ref_by); ?></strong>.<?php if (gb_referral_is_typed($pid)): ?> <span style="color:#64748b;">They typed this name, so check with that cleaner before refunding.</span><?php endif; ?></div>
                             <?php if ($gb_refund === 'refunded'): ?>
-                                <div style="font-weight:700; color:#166534;">&#10003; DBS refund paid <?php echo esc_html(date_i18n('j M Y', strtotime((string) get_post_meta($pid, '_gb_dbs_refunded', true)))); ?></div>
+                                <div style="font-weight:700; color:#166534;">&#10003; DBS refund paid <?php echo esc_html(gb_os_date((string) get_post_meta($pid, '_gb_dbs_refunded', true))); ?></div>
                             <?php elseif ($gb_refund === 'due'): ?>
                                 <div style="font-weight:700; color:#92400e; margin-bottom:10px;">DBS refund due: verified and first job done.</div>
                                 <button type="submit" form="gb-refund-form" class="gb-btn-small-os" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>

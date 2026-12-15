@@ -166,7 +166,7 @@ $an_fmt_money = static function ($n) { return '£' . number_format((float) $n, $
 ?>
 
 <div class="gb-an">
-    <?php gb_os_header_open('Analytics', ['eyebrow' => 'Insights', 'sub_html' => 'How people find and use the website' . ($an_started ? ', counted since ' . esc_html(date_i18n('j F Y', strtotime($an_started))) : '') . '. Counted without cookies, so it includes every visitor.']); ?>
+    <?php gb_os_header_open('Analytics', ['eyebrow' => 'Insights', 'sub_html' => 'How people find and use the website' . ($an_started ? ', counted since ' . esc_html(gb_os_date($an_started)) : '') . '. Counted without cookies, so it includes every visitor.']); ?>
         <nav class="gb-an-ranges" aria-label="Date range">
             <?php foreach ($an_ranges as $n => $label): ?>
                 <a href="<?php echo esc_url(add_query_arg(['tab' => 'analytics', 'range' => $n], home_url('/manager-dashboard/'))); ?>" class="<?php echo $n === $an_days ? 'is-on' : ''; ?>"<?php echo $n === $an_days ? ' aria-current="true"' : ''; ?>><?php echo esc_html($label); ?></a>
@@ -346,7 +346,7 @@ $an_fmt_money = static function ($n) { return '£' . number_format((float) $n, $
                 <?php if ($an_capi_set): ?>
                     Connected. Key actions are also sent from the server, so ad blockers do not hide them.
                     <?php if (is_array($an_last_test) && !empty($an_last_test['message'])): ?>
-                        <br><small>Last test (<?php echo esc_html(date_i18n('j M, H:i', strtotime($an_last_test['at']))); ?>): <?php echo esc_html($an_last_test['message']); ?></small>
+                        <br><small>Last test (<?php echo esc_html(gb_os_date($an_last_test['at'], true)); ?>): <?php echo esc_html($an_last_test['message']); ?></small>
                     <?php endif; ?>
                 <?php else: ?>
                     Not connected (optional, recommended). Add an access token below to make Meta's numbers more complete.

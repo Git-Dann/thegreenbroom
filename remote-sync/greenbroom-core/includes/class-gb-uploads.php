@@ -231,6 +231,14 @@ class GB_Uploads {
     }
 
     /**
+     * The above-the-web-root folder, or '' when this host has none. For the
+     * theme's own private files (the protected resource PDFs).
+     */
+    public static function private_dir() {
+        return self::get_private_dir();
+    }
+
+    /**
      * Where a NEW document is written.
      */
     private static function get_storage_dir() {
@@ -802,7 +810,13 @@ class GB_Uploads {
             $uid = (int) $_GET['uid'];
             if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'gb_verify_admin_' . $action . '_' . $uid ) ) {
                 $cleaner_id = self::get_cleaner_id_for_user( $uid );
-                if ( $action === 'approve' ) {
+                if ( $action === 'approve' && $cleaner_id && function_exists( 'gb_cleaner_approval_blockers' ) && gb_cleaner_approval_blockers( $cleaner_id ) ) {
+                    // Same rule as Manager OS: nobody goes live with checks outstanding.
+                    echo '<div class="notice notice-error"><p>' . esc_html( 'Not approved. Still needed: ' . implode( ', ', gb_cleaner_approval_blockers( $cleaner_id ) ) . '. Approve in Manager OS once these are done.' ) . '</p></div>';
+                } elseif ( $action === 'approve' ) {
+                    if ( $cleaner_id && function_exists( 'gb_record_dbs_details_at_approval' ) ) {
+                        gb_record_dbs_details_at_approval( $cleaner_id );
+                    }
                     update_user_meta( $uid, 'gb_is_verified', 1 );
                     delete_user_meta( $uid, 'gb_verification_status' );
                     if ( $cleaner_id ) {

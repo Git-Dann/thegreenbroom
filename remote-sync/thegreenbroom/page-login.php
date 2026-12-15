@@ -7,13 +7,13 @@ $requested_redirect = isset( $_REQUEST['redirect_to'] ) ? gb_normalize_internal_
 
 if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_login']) ) {
     if (empty($_POST['gb_login_nonce']) || !wp_verify_nonce($_POST['gb_login_nonce'], 'gb_login_action')) {
-        $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">❌ Security check failed. Please refresh and try again.</div>';
+        $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">Security check failed. Please refresh and try again.</div>';
     } else {
         $login_identity = isset($_POST['log_identity']) ? sanitize_text_field(wp_unslash($_POST['log_identity'])) : '';
         $rate_state = gb_rate_limit_check('login', 8, 15 * MINUTE_IN_SECONDS, strtolower($login_identity));
 
         if ($rate_state['blocked']) {
-            $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">❌ ' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
+            $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">' . esc_html(gb_get_rate_limit_message($rate_state)) . '</div>';
         } else {
             $creds = [
                 'user_login'    => $login_identity,
@@ -28,7 +28,7 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_login']) ) {
                 // The per-account lock (functions.php) says so plainly; any
                 // other failure stays the one vague message.
                 $gb_login_text = $user->get_error_code() === 'gb_login_locked' ? $user->get_error_message() : 'Invalid Username or Password';
-                $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">❌ ' . esc_html($gb_login_text) . '</div>';
+                $error_msg = '<div style="background: #fef2f2; color: #991b1b; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px; border: 1px solid #fee2e2; text-align: center;">' . esc_html($gb_login_text) . '</div>';
             } else {
                 gb_reset_rate_limit('login', strtolower($login_identity));
                 $redirect_url = gb_get_post_login_redirect_url( $user );
@@ -108,8 +108,8 @@ get_header();
     
     <div class="gb-auth-card-main">
         <div class="gb-auth-card-head">
-            <h1>Welcome</h1>
-            <p>Login to access your dashboard</p>
+            <h1>Log in</h1>
+            <p>Welcome back to The Green Broom.</p>
         </div>
 
         <div class="gb-auth-card-body">
@@ -124,13 +124,13 @@ get_header();
                 
                 <div class="gb-form-row">
                     <label class="gb-os-label-alt" for="login-identity">Username or Email</label>
-                    <input id="login-identity" type="text" name="log_identity" class="gb-os-input-auth" placeholder="e.g. John Smith" required autocomplete="username">
+                    <input id="login-identity" type="text" name="log_identity" class="gb-os-input-auth" placeholder="e.g. you@example.com" required autocomplete="username" value="<?php echo isset($_POST['log_identity']) ? esc_attr(sanitize_text_field(wp_unslash($_POST['log_identity']))) : ''; ?>">
                 </div>
 
                 <div class="gb-form-row">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <label class="gb-os-label-alt" for="login-password" style="margin-bottom: 0;">Password</label>
-                        <a href="<?php echo wp_lostpassword_url(); ?>" style="font-size: 10px; font-weight: 800; color: #166534; text-transform: uppercase; text-decoration: none;">Lost?</a>
+                        <a href="<?php echo wp_lostpassword_url(); ?>" style="font-size: 13px; font-weight: 600; color: #166534; text-decoration: none;">Forgot password?</a>
                     </div>
                     <input id="login-password" type="password" name="password" class="gb-os-input-auth" required autocomplete="current-password">
                 </div>

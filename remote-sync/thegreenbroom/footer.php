@@ -74,7 +74,7 @@ foreach ($gb_social_defs as $gb_key => $gb_def) {
             <ul class="gb-footer-links">
                 <li><a href="<?php echo esc_url($gb_contact_url); ?>">Contact Us</a></li>
                 <li><a href="/login">Log In</a></li>
-                <li><a href="/register">Become a Cleaner</a></li>
+                <li><a href="/join">Become a Cleaner</a></li>
             </ul>
         </div>
 
@@ -97,10 +97,27 @@ foreach ($gb_social_defs as $gb_key => $gb_def) {
             </ul>
         </div>
 
+        <?php
+        /*
+         * The footer's call to action follows who is reading. It used to
+         * recruit cleaners on every page, customer pages included, with a
+         * head count ("hundreds of cleaners") the platform cannot stand
+         * behind. A signed-in cleaner gets their dashboard; everybody else is
+         * offered a cleaner, with Become a Cleaner kept under Support.
+         */
+        $gb_foot_user = wp_get_current_user();
+        $gb_foot_is_cleaner = is_user_logged_in() && in_array('gb_cleaner', (array) $gb_foot_user->roles, true);
+        ?>
         <div class="gb-footer-col">
-            <h2>Ready to start?</h2>
-            <p style="color:rgba(255,255,255,0.7); font-size:0.85rem; margin-bottom: 15px;">Join hundreds of cleaners earning more today.</p>
-            <a href="/join" class="gb-footer-btn">Join The Green Broom &rarr;</a>
+            <?php if ($gb_foot_is_cleaner): ?>
+                <h2>Your dashboard</h2>
+                <p style="color:rgba(255,255,255,0.7); font-size:0.85rem; margin-bottom: 15px;">Your bookings, messages and profile in one place.</p>
+                <a href="<?php echo esc_url(function_exists('gb_get_post_login_redirect_url') ? gb_get_post_login_redirect_url($gb_foot_user) : home_url('/cleaner-dashboard/')); ?>" class="gb-footer-btn">Go to your dashboard &rarr;</a>
+            <?php else: ?>
+                <h2>Need a cleaner?</h2>
+                <p style="color:rgba(255,255,255,0.7); font-size:0.85rem; margin-bottom: 15px;">Trusted local cleaners, ID and DBS checked.</p>
+                <a href="<?php echo esc_url(home_url('/cleaner-listings/')); ?>" class="gb-footer-btn">Find a cleaner &rarr;</a>
+            <?php endif; ?>
         </div>
 
     </div>

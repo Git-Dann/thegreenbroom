@@ -14,7 +14,7 @@
     .gb-os-body { padding: 20px; }
     
     /* OS INPUT SYSTEM */
-    .gb-os-label { display: block; font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+    .gb-os-label { display: block; font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
     .gb-os-input { width: 100%; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; color: #0f172a; font-family: inherit; transition: all 0.2s; background: #fff; }
     .gb-os-input:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.05); outline: none; }
 
@@ -44,6 +44,9 @@
     .gb-main .gb-fleet-table .pill-active, .gb-main .gb-fleet-table .pill-trial { font-size: 10px; }
     .gb-main .gb-fleet-table td:nth-child(7) { min-width: 115px; }
     .gb-fleet-detail { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: help; text-align: left; }
+    /* The setup stage is a pill: keep its colour, which the reset above cleared. */
+    .gb-fleet-detail.pill-active { background: #dcfce7; padding: 3px 8px; }
+    .gb-fleet-detail.pill-trial { background: #fffbeb; padding: 3px 8px; }
     .gb-fleet-detail:focus-visible { outline: 2px solid #2e7d32; outline-offset: 4px; }
     .gb-fleet-tooltip { position: fixed; z-index: 1000; max-width: 300px; padding: 10px 14px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px #0002; pointer-events: none; }
     /* Keep the actions visible inside the scrolling viewport, even when the
@@ -106,7 +109,7 @@
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <a href="?tab=cleaners" class="btn-os <?php echo $gb_view === 'all' ? 'active' : ''; ?>">All cleaners</a>
             <a href="?tab=cleaners&view=applications" class="btn-os <?php echo $gb_view === 'applications' ? 'active' : ''; ?>">Applications (<?php echo (int) $gb_app_rows; ?>)</a>
-            <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add Professional</a>
+            <a href="?tab=cleaners&action=edit&id=0" class="gb-btn-primary-os" style="background:#2e7d32; color:#fff; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:14px;">+ Add cleaner</a>
         </div>
     </div>
 
@@ -116,7 +119,7 @@
 
     <div class="gb-os-card" style="padding:0; overflow:hidden;">
         <div class="gb-table-scroll">
-        <table class="gb-table-os gb-fleet-table">
+        <table class="gb-table-os gb-fleet-table gb-table-cards">
             <thead>
                 <tr>
                     <th style="width:60px;"></th>
@@ -152,10 +155,10 @@
                     $vetting_gaps = function_exists('gb_get_cleaner_vetting_gaps') ? gb_get_cleaner_vetting_gaps($cid) : [];
                 ?>
                 <tr>
-                    <td>
+                    <td class="gb-cell-hide">
                         <?php if($thumb): ?><img src="<?php echo esc_url($thumb); ?>" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid #e2e8f0;"><?php else: ?><div style="width:36px; height:36px; border-radius:50%; background:#f1f5f9; display:flex; align-items:center; justify-content:center; border:1px solid #e2e8f0;"><span class="dashicons dashicons-admin-users" style="color:#cbd5e1; font-size:18px;"></span></div><?php endif; ?>
                     </td>
-                    <td>
+                    <td class="gb-cell-main">
                         <?php
                         ob_start();
                         if (function_exists('gb_identity_render_list_badges')) { gb_identity_render_list_badges($cid); }
@@ -169,7 +172,7 @@
                             <a href="<?php echo esc_url('mailto:' . $gb_email_user->user_email); ?>" style="margin-left:8px; font-size:12px;" title="<?php echo esc_attr($gb_email_user->user_email); ?>">Email</a>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td data-label="Listing">
                         <?php
                         // The listing as Stripe has it in the current mode, not
                         // the hand-set Account Type, which is not tied to a mode.
@@ -180,8 +183,8 @@
                         }
                         ?>
                     </td>
-                    <td style="font-weight:700; color:#0f172a;"><?php echo $rate !== '' ? '£' . esc_html($rate) . '/hr' : '<span style="color:#94a3b8; font-weight:600;">Not set</span>'; ?></td>
-                    <td>
+                    <td class="gb-cell-hide" style="font-weight:700; color:#0f172a;"><?php echo $rate !== '' ? '£' . esc_html($rate) . '/hr' : '<span style="color:#64748b; font-weight:600;">Not set</span>'; ?></td>
+                    <td class="gb-cell-hide">
                         <?php if ($connect_status === 'active' && $charges_enabled): ?>
                             <span class="pill-active">Ready</span>
                         <?php elseif ($connect_status === 'not_connected'): ?>
@@ -193,21 +196,21 @@
                             <span title="Payouts pending" aria-label="Payouts pending" style="color:#b45309;">ⓘ</span>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td data-label="Stage">
                         <?php $gb_stage = gb_onboarding_stage($cid); ?>
                         <button type="button" class="gb-fleet-detail pill-<?php echo esc_attr($gb_stage['tone']); ?>" data-fleet-detail="<?php echo esc_attr($gb_stage['detail']); ?>" aria-label="<?php echo esc_attr($gb_stage['label'] . '. ' . $gb_stage['detail']); ?>"><?php echo esc_html($gb_stage['label']); ?></button>
                     </td>
-                    <td>
+                    <td data-label="Checks">
                         <?php if (empty($vetting_gaps)): ?>
                             <span class="pill-active">Complete</span>
                         <?php else: ?>
                             <button type="button" class="gb-fleet-detail gb-vetting-count" data-fleet-detail="<?php echo esc_attr('Outstanding: ' . implode(', ', $vetting_gaps)); ?>" aria-label="<?php echo esc_attr('Outstanding: ' . implode(', ', $vetting_gaps)); ?>"><?php echo count($vetting_gaps); ?> outstanding ⓘ</button>
                         <?php endif; ?>
                     </td>
-                    <td style="text-align:right;">
+                    <td class="gb-cell-actions" style="text-align:right;">
                         <div class="gb-fleet-actions" style="display:flex; justify-content:flex-end; gap:8px;">
                             <a class="gb-row-btn" href="?tab=cleaners&action=edit&id=<?php echo $cid; ?>">Edit Profile</a>
-                            <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $cid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $cid)); ?>" class="gb-row-btn gb-row-btn-danger" onclick="return confirm('Delete this cleaner profile? It will be moved to trash.');">Delete</a>
+                            <a href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'delete_entity', 'id' => $cid], home_url('/manager-dashboard')), 'gb_manager_action_delete_entity_' . $cid)); ?>" class="gb-row-btn gb-row-btn-danger" onclick="return confirm(<?php echo esc_attr(wp_json_encode('Delete ' . get_the_title($cid) . '? Their profile comes off the site straight away, and their ID and DBS documents are deleted for good.')); ?>);">Delete</a>
                         </div>
                     </td>
                 </tr>
@@ -234,16 +237,16 @@
             <div class="gb-os-head"><div class="gb-os-head-content"><div class="gb-os-title">Waiting list: outside your areas (<?php echo count($gb_wait); ?>)</div></div></div>
             <div style="padding:12px 18px 0; font-size:12.5px; color:#64748b;">Cleaners who asked to join somewhere you are not recruiting yet. Add their area under Settings &gt; Website &gt; Contact &amp; social &gt; Recruitment areas and they are emailed an invitation automatically. Removed after a year.</div>
             <div class="gb-table-scroll">
-                <table class="gb-booking-table">
+                <table class="gb-booking-table gb-table-cards">
                     <thead><tr><th>Name</th><th>Email</th><th>Area</th><th>Joined</th><th>Invited</th></tr></thead>
                     <tbody>
                         <?php foreach (array_reverse($gb_wait) as $gb_w): ?>
                             <tr>
-                                <td><strong><?php echo esc_html($gb_w['name']); ?></strong></td>
-                                <td><a href="<?php echo esc_url('mailto:' . $gb_w['email']); ?>"><?php echo esc_html($gb_w['email']); ?></a></td>
-                                <td><?php echo esc_html($gb_w['area']); ?></td>
-                                <td><?php echo esc_html(date_i18n('j M Y', strtotime($gb_w['at']))); ?></td>
-                                <td><?php echo $gb_w['invited'] !== '' ? '<span class="pill-active">' . esc_html(date_i18n('j M', strtotime($gb_w['invited']))) . '</span>' : '<span style="color:#94a3b8;">Not yet</span>'; ?></td>
+                                <td class="gb-cell-main"><strong><?php echo esc_html($gb_w['name']); ?></strong></td>
+                                <td data-label="Email"><a href="<?php echo esc_url('mailto:' . $gb_w['email']); ?>"><?php echo esc_html($gb_w['email']); ?></a></td>
+                                <td data-label="Area"><?php echo esc_html($gb_w['area']); ?></td>
+                                <td data-label="Joined"><?php echo esc_html(gb_os_date($gb_w['at'])); ?></td>
+                                <td data-label="Invited"><?php echo $gb_w['invited'] !== '' ? '<span class="pill-active">' . esc_html(gb_os_date($gb_w['invited'])) . '</span>' : '<span style="color:#64748b;">Not yet</span>'; ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

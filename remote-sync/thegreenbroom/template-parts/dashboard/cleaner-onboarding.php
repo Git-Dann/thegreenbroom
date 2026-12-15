@@ -31,7 +31,7 @@ $gb_email_error = $gb_owner ? get_user_meta($gb_owner->ID, 'gb_email_verificatio
             <?php foreach ($gb_events as $gb_key=>$gb_event): ?>
                 <div style="padding:10px 0; border-top:1px solid #e2e8f0;">
                     <strong><?php echo esc_html(gb_onboarding_event_labels()[$gb_key] ?? $gb_key); ?></strong>
-                    <div style="color:#64748b;">Last: <?php echo esc_html(wp_date('j M Y, H:i', (int)$gb_event['at'])); ?><?php if (($gb_event['first'] ?? $gb_event['at']) !== $gb_event['at']): ?> · First: <?php echo esc_html(wp_date('j M Y, H:i', (int)$gb_event['first'])); ?><?php endif; ?></div>
+                    <div style="color:#64748b;">Last: <?php echo esc_html(wp_date('j M Y, g:ia', (int)$gb_event['at'])); ?><?php if (($gb_event['first'] ?? $gb_event['at']) !== $gb_event['at']): ?> · First: <?php echo esc_html(wp_date('j M Y, g:ia', (int)$gb_event['first'])); ?><?php endif; ?></div>
                     <?php if (!empty($gb_event['detail'])): ?><div><?php echo esc_html($gb_event['detail']); ?></div><?php endif; ?>
                 </div>
             <?php endforeach; ?>

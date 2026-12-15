@@ -42,7 +42,7 @@ if ( $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['gb_register']) ) {
         } elseif ( ! is_email($email) ) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ Please enter a valid email address.</div>';
         } elseif ( ! $terms_accepted ) {
-            $agreement_name = $type === 'customer' ? "Subscribers' Terms of Association" : 'Terms of Business';
+            $agreement_name = $type === 'customer' ? "Subscribers' Terms of Association" : 'Terms & Conditions';
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ Please confirm that you have read and agree to the ' . esc_html( $agreement_name ) . '.</div>';
         } elseif ( is_wp_error($password_check) ) {
             $msg = '<div class="gb-badge gb-badge-danger" style="display:block; margin-bottom:15px;">⚠️ ' . esc_html($password_check->get_error_message()) . '</div>';
@@ -174,8 +174,8 @@ get_header();
                 <input id="register-waitlist-area" type="text" name="waitlist_area" class="gb-input" maxlength="80" placeholder="e.g. Warrington" value="<?php echo esc_attr(isset($_POST['waitlist_area']) ? sanitize_text_field(wp_unslash($_POST['waitlist_area'])) : ''); ?>">
                 <p style="font-size:13px; color:#64748b;">We will add you to our waiting list and email you when we start taking cleaners there. You will not need a password yet.</p>
             </div>
-            <div class="gb-form-group"><label class="gb-label" for="register-full-name">Full Name</label><input id="register-full-name" type="text" name="full_name" class="gb-input" required autocomplete="name"></div>
-            <div class="gb-form-group"><label class="gb-label" for="register-email">Email Address</label><input id="register-email" type="email" name="email" class="gb-input" required autocomplete="email"></div>
+            <div class="gb-form-group"><label class="gb-label" for="register-full-name">Full Name</label><input id="register-full-name" type="text" name="full_name" class="gb-input" required autocomplete="name" value="<?php echo isset($_POST['full_name']) ? esc_attr(sanitize_text_field(wp_unslash($_POST['full_name']))) : ''; ?>"></div>
+            <div class="gb-form-group"><label class="gb-label" for="register-email">Email Address</label><input id="register-email" type="email" name="email" class="gb-input" required autocomplete="email" value="<?php echo isset($_POST['email']) ? esc_attr(sanitize_text_field(wp_unslash($_POST['email']))) : ''; ?>"></div>
             <?php
             /*
              * What a cleaner applicant is told here has to match what the
@@ -207,11 +207,11 @@ get_header();
             <?php endif; ?>
             <div class="gb-form-group" id="gb-register-password-group">
                 <label class="gb-label" for="register-password">Password</label>
-                <input id="register-password" type="password" name="password" class="gb-input" required autocomplete="new-password" aria-describedby="register-password-help">
+                <input id="register-password" type="password" name="password" class="gb-input" required minlength="10" autocomplete="new-password" aria-describedby="register-password-help">
                 <p id="register-password-help" style="margin:8px 0 0; font-size:12px; color:#64748b;">Use at least 10 characters with upper and lower case letters plus a number.</p>
             </div>
             <label id="gb-register-terms" style="display:flex; gap:10px; align-items:flex-start; margin:0 0 18px; font-size:13px; line-height:1.5; color:#334155;">
-                <input type="checkbox" name="terms_acceptance" value="1" required style="margin-top:3px;">
+                <input type="checkbox" name="terms_acceptance" value="1" required style="margin-top:3px;" <?php checked(!empty($_POST['terms_acceptance'])); ?>>
                 <span id="gb-terms-acceptance-copy">I have read and agree to the <a id="gb-terms-acceptance-link" href="<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>" target="_blank" rel="noopener">Subscribers' Terms of Association</a>.</span>
             </label>
             <button type="submit" class="gb-btn gb-btn-primary gb-btn-block" id="gb-register-submit">Sign Up</button>
@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('register-service-area').required = isCleaner;
         cleanerNote.style.display = isCleaner ? 'block' : 'none';
         termsLink.href = isCleaner ? '<?php echo esc_url(function_exists('gb_get_terms_page_url') ? gb_get_terms_page_url() : home_url('/terms/')); ?>' : '<?php echo esc_url(function_exists('gb_get_subscriber_terms_page_url') ? gb_get_subscriber_terms_page_url() : home_url('/subscribers-terms-of-association/')); ?>';
-        termsLink.textContent = isCleaner ? 'Terms of Business' : "Subscribers' Terms of Association";
+        termsLink.textContent = isCleaner ? 'Terms & Conditions' : "Subscribers' Terms of Association";
     };
     // Outside the recruitment areas: a waiting list, not an account.
     var areaSelect = document.getElementById('register-service-area');

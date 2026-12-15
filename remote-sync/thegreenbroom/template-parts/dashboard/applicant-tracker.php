@@ -78,7 +78,7 @@ $gb_url = static function ( $show ) {
 
 <div class="gb-os-card" style="padding:0; overflow:hidden;">
     <div class="gb-table-scroll">
-    <table class="gb-table-os gb-applicant-table">
+    <table class="gb-table-os gb-applicant-table gb-table-cards">
         <thead>
             <tr>
                 <th>Applicant</th>
@@ -95,14 +95,14 @@ $gb_url = static function ( $show ) {
             <?php endif; ?>
             <?php foreach ( $gb_rows as $gb_r ) : ?>
                 <tr id="applicant-<?php echo (int) $gb_r['id']; ?>">
-                    <td>
+                    <td class="gb-cell-main">
                         <strong style="color:#1b5e20; font-size:14px;"><?php echo esc_html( $gb_r['name'] ); ?></strong>
                         <span class="gb-app-sub">
                             <?php echo esc_html( implode( ' · ', array_filter( array( $gb_r['email'], $gb_r['area'], $gb_r['paused'] ? 'Outside our areas' : '' ) ) ) ); ?>
                             <?php if ( $gb_r['referred_by'] !== '' ) : ?><br>Recommended by <?php echo esc_html( $gb_r['referred_by'] ); ?><?php endif; ?>
                         </span>
                     </td>
-                    <td style="white-space:nowrap;">
+                    <td data-label="Progress" style="white-space:nowrap;">
                         <span class="gb-app-dots" aria-hidden="true">
                             <?php foreach ( $gb_r['steps'] as $gb_st ) : ?>
                                 <span class="gb-app-dot is-<?php echo esc_attr( $gb_st['state'] ); ?>" title="<?php echo esc_attr( $gb_st['label'] ); ?>"></span>
@@ -110,16 +110,16 @@ $gb_url = static function ( $show ) {
                         </span>
                         <?php echo (int) $gb_r['done']; ?> of 4
                     </td>
-                    <td>
+                    <td data-label="Step">
                         <span class="<?php echo $gb_r['submitted'] ? 'pill-active' : 'pill-trial'; ?>"><?php echo esc_html( $gb_r['stage_label'] ); ?></span>
                         <?php if ( $gb_r['dbs_waiting'] ) : ?><span class="gb-app-sub">DBS on its way</span><?php endif; ?>
                     </td>
-                    <td style="white-space:nowrap;">
+                    <td data-label="Last active" style="white-space:nowrap;">
                         <span class="<?php echo $gb_r['stuck'] ? 'gb-app-idle-warn' : ''; ?>"><?php echo $gb_r['idle_days'] < 1 ? 'Today' : ( $gb_r['idle_days'] === 1 ? 'Yesterday' : (int) $gb_r['idle_days'] . ' days ago' ); ?></span>
                         <?php if ( $gb_r['stuck'] ) : ?><span class="gb-app-sub">Stuck</span><?php endif; ?>
                     </td>
-                    <td style="white-space:nowrap;"><?php echo esc_html( date_i18n( 'j M Y', $gb_r['joined'] ) ); ?></td>
-                    <td style="text-align:right;">
+                    <td data-label="Signed up" class="gb-cell-hide" style="white-space:nowrap;"><?php echo esc_html( gb_os_date( $gb_r['joined'] ) ); ?></td>
+                    <td class="gb-cell-actions" style="text-align:right;">
                         <div class="gb-fleet-actions" style="display:flex; justify-content:flex-end; gap:8px;">
                             <?php if ( $gb_r['phone'] !== '' ) : ?>
                                 <a class="gb-row-btn" href="<?php echo esc_url( 'tel:' . preg_replace( '/[^0-9+]/', '', $gb_r['phone'] ) ); ?>" title="<?php echo esc_attr( $gb_r['phone'] ); ?>">Call</a>

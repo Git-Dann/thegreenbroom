@@ -57,12 +57,107 @@ function gb_os_header_close() {
  * Each item: who, what (plain English), url, button, and optionally
  * 'seen' => cleaner id for a "Looks fine" button.
  */
-/** Classify a ticket consistently in Helpdesk and the Needs you panel. */
+/**
+ * Classify a ticket consistently in Helpdesk, Inbox, the Dashboard and the
+ * Needs you panel. A ticket that has been replied to counts as resolved, so a
+ * reply sent from the message page (or "Mark replied") closes it everywhere,
+ * including tickets answered before replies started resolving them.
+ */
 function gb_helpdesk_ticket_bucket( $id ) {
     if ( get_post_meta( $id, '_gb_spam', true ) === '1' ) {
         return 'spam';
     }
-    return get_post_meta( $id, '_gb_helpdesk_status', true ) === 'resolved' ? 'resolved' : 'active';
+    $status = get_post_meta( $id, '_gb_helpdesk_status', true );
+    if ( $status === 'resolved' ) {
+        return 'resolved';
+    }
+    $replied = trim( (string) get_post_meta( $id, '_gb_responded_date', true ) );
+    if ( $replied === '' ) {
+        return 'active';
+    }
+    // Reopened by hand: back on the list until the next reply.
+    if ( $status === 'open' && strcmp( $replied, (string) get_post_meta( $id, '_gb_helpdesk_reopened', true ) ) <= 0 ) {
+        return 'active';
+    }
+    return 'resolved';
+}
+
+/**
+ * Where any message stands, in one word, for Inbox and Helpdesk alike:
+ * 'replied', 'resolved' (a ticket closed without a reply) or 'waiting'.
+ */
+function gb_message_state( $id ) {
+    $replied = trim( (string) get_post_meta( $id, '_gb_responded_date', true ) ) !== '';
+    if ( get_post_meta( $id, '_gb_is_helpdesk', true ) === '1' ) {
+        if ( gb_helpdesk_ticket_bucket( $id ) !== 'resolved' ) {
+            return 'waiting';
+        }
+        return $replied ? 'replied' : 'resolved';
+    }
+    return $replied ? 'replied' : 'waiting';
+}
+
+/**
+ * Replying to a ticket resolves it. The reply handler (inc/helpdesk.php) and
+ * "Mark replied" both record _gb_responded_date; this closes the ticket at the
+ * same moment, so Helpdesk and the Needs you count agree with the Inbox.
+ */
+function gb_message_reply_resolves_ticket( $meta_id, $object_id, $meta_key, $meta_value ) {
+    if ( $meta_key !== '_gb_responded_date' || trim( (string) $meta_value ) === '' ) {
+        return;
+    }
+    if ( get_post_meta( $object_id, '_gb_is_helpdesk', true ) !== '1' ) {
+        return;
+    }
+    update_post_meta( $object_id, '_gb_helpdesk_status', 'resolved' );
+}
+if ( function_exists( 'add_action' ) ) {
+    add_action( 'added_post_meta', 'gb_message_reply_resolves_ticket', 10, 4 );
+    add_action( 'updated_post_meta', 'gb_message_reply_resolves_ticket', 10, 4 );
+}
+
+/**
+ * Dates in Manager OS, one UK style everywhere: "15 Dec 2026", or with the
+ * time "15 Dec 2026, 11:56am". Takes a timestamp or anything strtotime reads;
+ * an empty or unreadable date gives ''.
+ */
+function gb_os_date( $ts, $with_time = false ) {
+    if ( ! is_numeric( $ts ) ) {
+        $ts = $ts ? strtotime( (string) $ts ) : false;
+    }
+    if ( ! $ts ) {
+        return '';
+    }
+    return date_i18n( $with_time ? 'j M Y, g:ia' : 'j M Y', (int) $ts );
+}
+
+/** A post's own date (a message received, a booking made), in the same style. */
+function gb_os_post_date( $post_id, $with_time = false ) {
+    return gb_os_date( (string) get_post_field( 'post_date', $post_id ), $with_time );
+}
+
+/**
+ * What each tab is called, so the sidebar, the page title and the phone's top
+ * bar all use the same name.
+ */
+function gb_os_tab_label( $tab ) {
+    $labels = array(
+        'overview'     => 'Dashboard',
+        'dashboard'    => 'Dashboard',
+        'analytics'    => 'Analytics',
+        'bookings'     => 'Bookings',
+        'cleaners'     => 'Cleaners',
+        'reviews'      => 'Reviews',
+        'members'      => 'Members',
+        'pages'        => 'Content',
+        'eco-products' => 'Eco Products',
+        'blog'         => 'Blog & SEO',
+        'support'      => 'Inbox',
+        'helpdesk'     => 'Helpdesk',
+        'services'     => 'Services',
+        'settings'     => 'Settings',
+    );
+    return isset( $labels[ $tab ] ) ? $labels[ $tab ] : ucwords( str_replace( '-', ' ', (string) $tab ) );
 }
 
 function gb_helpdesk_ticket_counts() {
@@ -117,6 +212,12 @@ function gb_manager_todo_items( $include_dismissed = false ) {
                 $what .= ' Their DBS is on its way.';
             }
             $items[] = array( 'who' => get_the_title( $id ), 'what' => $what, 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Review', 'group' => 'applications', 'revision' => $revision );
+        } elseif ( function_exists( 'gb_cleaner_approval_blockers' ) ) {
+            // Nothing on the usual list, but still not ready (a referee yet to
+            // reply, a DBS on its way, a document missing). Keep them in view
+            // rather than letting a sent application drop off the list.
+            $blockers = array_slice( (array) gb_cleaner_approval_blockers( $id ), 0, 3 );
+            $items[]  = array( 'who' => get_the_title( $id ), 'what' => 'Waiting for: ' . implode( ', ', $blockers ) . '.', 'url' => gb_vetting_manager_url( $id, 'verification' ), 'button' => 'Open', 'group' => 'applications', 'revision' => $revision );
         }
     }
 
@@ -159,7 +260,7 @@ function gb_manager_todo_items( $include_dismissed = false ) {
     }
     sort($ticket_ids); sort($inbox_ids);
     if ( $tickets ) {
-        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket is' : ' tickets are' ) . ' still open.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Handle', 'group' => 'messages', 'revision' => $ticket_ids );
+        $items[] = array( 'who' => 'Helpdesk', 'what' => $tickets . ( $tickets === 1 ? ' ticket needs' : ' tickets need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=helpdesk' ), 'button' => 'Open', 'group' => 'messages', 'revision' => $ticket_ids );
     }
     if ( $unread ) {
         $items[] = array( 'who' => 'Inbox', 'what' => $unread . ( $unread === 1 ? ' message needs' : ' messages need' ) . ' a reply.', 'url' => home_url( '/manager-dashboard/?tab=support' ), 'button' => 'Reply', 'group' => 'messages', 'revision' => $inbox_ids );
@@ -229,22 +330,46 @@ function gb_manager_todo_groups() {
 
 
 /**
- * The grouped list inside the Needs you panel: a heading, icon and count per
- * section, the first three in each, and the rest behind "Show N more".
+ * One short status line for a Needs you row: the sentence each task carries,
+ * trimmed to what fits on a phone. The full sentence stays as the tooltip.
+ */
+function gb_todo_short_text( array $gb_t ) {
+    $what = (string) $gb_t['what'];
+    if ( ( $gb_t['group'] ?? '' ) === 'stuck' ) {
+        if ( preg_match( '/^Stopped at (Step \d)[^,]*, (\d+ days?) ago\./', $what, $m ) ) {
+            return $m[1] . ', ' . $m[2];
+        }
+        if ( preg_match( '/^Has not confirmed their email, (\d+ days?) ago\./', $what, $m ) ) {
+            return 'Email not confirmed, ' . $m[1];
+        }
+    }
+    return rtrim( $what );
+}
+
+/**
+ * The grouped list inside the Needs you panel: a small heading, icon and count
+ * per section, the first three rows in each, and the rest behind "Show all".
+ *
+ * Each row is the name and a short status, one main action, and a "More" menu
+ * for the rest (I'll handle this, Snooze, Dismiss), so the buttons never wrap
+ * into a wall.
  */
 function gb_render_manager_todo_list( array $gb_todo ) {
-    $messages = ['saved'=>'Action saved.', 'restored'=>'Your hidden alerts have been restored.', 'stale'=>'This item changed or was completed. Review the latest list before acting.', 'owned'=>'Another manager has taken this item. Refresh to see who is handling it.', 'busy'=>'Another action is being saved. Please try again.', 'invalid'=>'That action is not available for this item.', 'forbidden'=>'You do not have permission to manage these items.'];
+    $messages = ['saved'=>'Done.', 'restored'=>'Your hidden alerts are back.', 'stale'=>'This changed or was already done. Check the latest list before acting.', 'owned'=>'Another manager has taken this. Refresh to see who is handling it.', 'busy'=>'Another action is being saved. Please try again.', 'invalid'=>'That action is not available for this item.', 'forbidden'=>'You do not have permission to manage these items.'];
     $notice = sanitize_key($_GET['needs_notice'] ?? '');
+    $gb_has_hidden = get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true) || get_user_meta(get_current_user_id(), '_gb_needs_snoozed', true);
     ?>
-        <?php if (isset($messages[$notice])): ?><p role="status" style="padding:12px 24px; background:#f0fdf4;"><?php echo esc_html($messages[$notice]); ?></p><?php endif; ?>
-        <p style="padding:0 24px; color:#64748b; font-size:13px;">Dismiss and snooze only affect your list. Ownership is visible to the team. New activity brings alerts back; review and completion happen in the linked record.</p>
-        <?php if (get_user_meta(get_current_user_id(), '_gb_needs_dismissed', true) || get_user_meta(get_current_user_id(), '_gb_needs_snoozed', true)): ?>
-            <form method="post" style="padding:0 24px 16px;">
-                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                <input type="hidden" name="gb_save_action" value="needs_restore">
-                <button class="gb-btn-small-os" type="submit">Restore dismissed / snoozed alerts</button>
-            </form>
-        <?php endif; ?>
+        <?php if (isset($messages[$notice])): ?><p role="status" class="gb-todo-notice"><?php echo esc_html($messages[$notice]); ?></p><?php endif; ?>
+        <div class="gb-todo-intro">
+            <span>Snooze and Dismiss only change your own list.</span>
+            <?php if ($gb_has_hidden): ?>
+                <form method="post">
+                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                    <input type="hidden" name="gb_save_action" value="needs_restore">
+                    <button class="gb-todo-link" type="submit">Show hidden</button>
+                </form>
+            <?php endif; ?>
+        </div>
         <?php if (!$gb_todo): ?>
             <div class="gb-todo-empty">Nothing is waiting on you. New applications, referee replies, DBS renewals, new photos and messages will show up here.</div>
         <?php endif; ?>
@@ -255,18 +380,96 @@ function gb_render_manager_todo_list( array $gb_todo ) {
         foreach ($gb_todo as $gb_t) {
             $gb_todo_by[$gb_t['group'] ?? 'other'][] = $gb_t;
         }
+        $gb_hidden_form = static function ($gb_action, $gb_key, $gb_label) { ?>
+            <form method="post">
+                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                <input type="hidden" name="gb_save_action" value="<?php echo esc_attr($gb_action); ?>">
+                <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_key); ?>">
+                <button type="submit" class="gb-todo-menu-item"><?php echo esc_html($gb_label); ?></button>
+            </form>
+        <?php };
+        $gb_row = static function ($gb_t) use ($gb_hidden_form) {
+            $gb_phone = !empty($gb_t['phone']) ? preg_replace('/[^0-9+]/', '', $gb_t['phone']) : '';
+            $gb_short = gb_todo_short_text($gb_t);
+            // The one main action. Everything else goes in the menu.
+            $gb_secondary = []; // [url, label]
+            if ($gb_t['group'] === 'stuck' && $gb_phone !== '') {
+                $gb_primary = ['link', 'tel:' . $gb_phone, 'Call'];
+                if (!empty($gb_t['email'])) { $gb_secondary[] = ['mailto:' . $gb_t['email'], 'Email']; }
+                $gb_secondary[] = [$gb_t['url'], 'Open application'];
+            } elseif ($gb_t['group'] === 'stuck' && !empty($gb_t['email'])) {
+                $gb_primary = ['link', 'mailto:' . $gb_t['email'], 'Email'];
+                $gb_secondary[] = [$gb_t['url'], 'Open application'];
+            } elseif (!empty($gb_t['refund'])) {
+                $gb_primary = ['refund'];
+                $gb_secondary[] = [$gb_t['url'], 'Open their billing'];
+            } elseif ($gb_t['group'] === 'waiting') {
+                $gb_primary = ['view'];
+            } else {
+                $gb_primary = ['link', $gb_t['url'], $gb_t['button']];
+            }
+            $gb_owner_name = '';
+            if ($gb_t['owner']) {
+                $gb_owner = get_userdata($gb_t['owner']);
+                $gb_owner_name = $gb_owner ? $gb_owner->display_name : 'Former team member';
+            }
+            $gb_can_claim = !$gb_t['owner'] || $gb_t['owner'] === get_current_user_id() || current_user_can('manage_options');
+            ?>
+            <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
+                <div class="gb-todo-text" title="<?php echo esc_attr(trim($gb_t['who'] . ' ' . $gb_t['what'])); ?>">
+                    <?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><span class="gb-todo-sep" aria-hidden="true">&middot;</span><?php endif; ?><span class="gb-todo-status"><?php echo esc_html($gb_short); ?></span>
+                    <?php if ($gb_owner_name !== ''): ?><span class="gb-todo-handling">Handling: <?php echo esc_html($gb_owner_name); ?></span><?php endif; ?>
+                </div>
+                <div class="gb-todo-actions">
+                    <?php if ($gb_primary[0] === 'refund'): ?>
+                        <form method="post">
+                            <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                            <input type="hidden" name="gb_save_action" value="dbs_refunded">
+                            <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['refund']; ?>">
+                            <button type="submit" class="gb-btn-primary-os gb-todo-main" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
+                        </form>
+                    <?php elseif ($gb_primary[0] === 'view'): ?>
+                        <form method="post">
+                            <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                            <input type="hidden" name="gb_save_action" value="needs_view">
+                            <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
+                            <button type="submit" class="gb-btn-primary-os gb-todo-main">View &amp; clear</button>
+                        </form>
+                    <?php else: ?>
+                        <a href="<?php echo esc_url($gb_primary[1], ['http', 'https', 'tel', 'mailto']); ?>" class="gb-btn-primary-os gb-todo-main"><?php echo esc_html($gb_primary[2]); ?></a>
+                    <?php endif; ?>
+                    <details class="gb-todo-menu">
+                        <summary class="gb-btn-small-os" aria-label="<?php echo esc_attr('More actions' . ($gb_t['who'] !== '' ? ' for ' . $gb_t['who'] : '')); ?>"><span class="dashicons dashicons-ellipsis" aria-hidden="true"></span></summary>
+                        <div class="gb-todo-menu-list">
+                            <?php if (!empty($gb_t['seen'])): ?>
+                                <form method="post">
+                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
+                                    <input type="hidden" name="gb_save_action" value="needs_photo">
+                                    <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
+                                    <button type="submit" class="gb-todo-menu-item">Looks fine</button>
+                                </form>
+                            <?php endif; ?>
+                            <?php foreach ($gb_secondary as $gb_s): ?>
+                                <a href="<?php echo esc_url($gb_s[0], ['http', 'https', 'tel', 'mailto']); ?>" class="gb-todo-menu-item"><?php echo esc_html($gb_s[1]); ?></a>
+                            <?php endforeach; ?>
+                            <?php if ($gb_can_claim) { $gb_hidden_form($gb_t['owner'] ? 'needs_release' : 'needs_claim', $gb_t['key'], $gb_t['owner'] ? 'Stop handling this' : 'I’ll handle this'); } ?>
+                            <?php $gb_hidden_form('needs_snooze', $gb_t['key'], 'Snooze for 24 hours'); ?>
+                            <?php $gb_hidden_form('needs_dismiss', $gb_t['key'], 'Dismiss'); ?>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        <?php };
         ?>
         <?php foreach ($gb_todo_groups + ['other' => ['label' => 'Other', 'icon' => 'dashicons-flag']] as $gb_gk => $gb_g): ?>
             <?php if (empty($gb_todo_by[$gb_gk])) { continue; } ?>
-            <section class="gb-todo-group" aria-label="<?php echo esc_attr($gb_g['label']); ?>">
+            <section class="gb-todo-group" id="gb-needs-<?php echo esc_attr($gb_gk); ?>" aria-label="<?php echo esc_attr($gb_g['label']); ?>">
                 <div class="gb-todo-group-head">
                     <span class="dashicons <?php echo esc_attr($gb_g['icon']); ?>" aria-hidden="true"></span>
                     <?php echo esc_html($gb_g['label']); ?>
                     <span class="gb-todo-count"><?php echo count($gb_todo_by[$gb_gk]); ?></span>
                 </div>
                 <?php
-                // The first three show; the rest open in place, so fifty
-                // applications is still a short card.
                 $gb_rows  = $gb_todo_by[$gb_gk];
                 // Overdue and ready-to-go-live first, then oldest first.
                 $gb_rank  = ['warn' => 0, 'ok' => 1];
@@ -276,73 +479,14 @@ function gb_render_manager_todo_list( array $gb_todo ) {
                 $gb_rows  = array_values($gb_rows);
                 $gb_shown = array_slice($gb_rows, 0, 3);
                 $gb_more  = array_slice($gb_rows, 3);
-                $gb_row = static function ($gb_t) { ?>
-                    <div class="gb-todo-row<?php echo !empty($gb_t['tone']) ? ' gb-todo-' . esc_attr($gb_t['tone']) : ''; ?>">
-                        <div class="gb-todo-text"><?php if ($gb_t['who'] !== ''): ?><strong><?php echo esc_html($gb_t['who']); ?></strong><?php endif; ?><?php echo esc_html($gb_t['what']); ?>
-                            <?php if ($gb_t['owner']): $gb_owner = get_userdata($gb_t['owner']); ?>
-                                <small style="display:block; margin-top:6px; color:#166534;">Handling: <?php echo esc_html($gb_owner ? $gb_owner->display_name : 'Former team member'); ?></small>
-                            <?php endif; ?>
-                        </div>
-                        <div class="gb-todo-actions">
-                            <?php if (!empty($gb_t['seen'])): ?>
-                                <form method="post">
-                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                    <input type="hidden" name="gb_save_action" value="needs_photo">
-                                    <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
-                                    <button type="submit" class="gb-btn-small-os">Looks fine</button>
-                                </form>
-                            <?php endif; ?>
-                            <?php if (!empty($gb_t['phone'])): ?>
-                                <a href="<?php echo esc_url('tel:' . preg_replace('/[^0-9+]/', '', $gb_t['phone'])); ?>" class="gb-btn-small-os">Call</a>
-                            <?php elseif (!empty($gb_t['email'])): ?>
-                                <a href="<?php echo esc_url('mailto:' . $gb_t['email']); ?>" class="gb-btn-small-os">Email</a>
-                            <?php endif; ?>
-                            <?php if (!empty($gb_t['refund'])): ?>
-                                <form method="post">
-                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                    <input type="hidden" name="gb_save_action" value="dbs_refunded">
-                                    <input type="hidden" name="post_id" value="<?php echo (int) $gb_t['refund']; ?>">
-                                    <button type="submit" class="gb-btn-small-os" onclick="return confirm('Mark this DBS refund as paid?');">Mark refunded</button>
-                                </form>
-                            <?php endif; ?>
-                            <?php if ($gb_t['group'] === 'waiting'): ?>
-                                <form method="post">
-                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                    <input type="hidden" name="gb_save_action" value="needs_view">
-                                    <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
-                                    <button type="submit" class="gb-btn-small-os">View &amp; clear</button>
-                                </form>
-                            <?php else: ?>
-                                <a href="<?php echo esc_url($gb_t['url']); ?>" class="gb-btn-small-os"><?php echo esc_html($gb_t['button']); ?></a>
-                            <?php endif; ?>
-                            <?php if (!$gb_t['owner'] || $gb_t['owner'] === get_current_user_id() || current_user_can('manage_options')): ?>
-                                <form method="post">
-                                    <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                    <input type="hidden" name="gb_save_action" value="<?php echo $gb_t['owner'] ? 'needs_release' : 'needs_claim'; ?>">
-                                    <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
-                                    <button type="submit" class="gb-btn-small-os"><?php echo $gb_t['owner'] ? 'Release' : 'I’ll handle this'; ?></button>
-                                </form>
-                            <?php endif; ?>
-                            <form method="post">
-                                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                <input type="hidden" name="gb_save_action" value="needs_snooze">
-                                <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
-                                <button type="submit" class="gb-btn-small-os">Snooze 24h</button>
-                            </form>
-                            <form method="post">
-                                <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
-                                <input type="hidden" name="gb_save_action" value="needs_dismiss">
-                                <input type="hidden" name="gb_needs_key" value="<?php echo esc_attr($gb_t['key']); ?>">
-                                <button type="submit" class="gb-btn-small-os">Dismiss</button>
-                            </form>
-                        </div>
-                    </div>
-                <?php };
                 foreach ($gb_shown as $gb_t) { $gb_row($gb_t); }
                 ?>
-                <?php if ($gb_more): ?>
+                <?php if ($gb_more && $gb_gk === 'stuck'): ?>
+                    <?php // The tracker shows every stuck applicant with their step, phone and email. ?>
+                    <a class="gb-todo-showall" href="<?php echo esc_url(home_url('/manager-dashboard/?tab=cleaners&view=applications&show=stuck')); ?>">Show all <?php echo count($gb_rows); ?></a>
+                <?php elseif ($gb_more): ?>
                     <details class="gb-todo-more">
-                        <summary><span class="gb-more-show">Show <?php echo count($gb_more); ?> more</span><span class="gb-more-less">Show fewer</span></summary>
+                        <summary><span class="gb-more-show">Show all <?php echo count($gb_rows); ?></span><span class="gb-more-less">Show fewer</span></summary>
                         <?php foreach ($gb_more as $gb_t) { $gb_row($gb_t); } ?>
                     </details>
                 <?php endif; ?>
@@ -350,15 +494,15 @@ function gb_render_manager_todo_list( array $gb_todo ) {
         <?php endforeach; ?>
         <?php $history = array_reverse((array) get_option('gb_needs_history', [])); ?>
         <?php if ($history): ?>
-            <details style="padding:16px 24px; border-top:1px solid #e2e8f0;">
+            <details class="gb-todo-history">
                 <summary>Recent activity</summary>
-                <p style="font-size:12px; color:#64748b;">Last 100 task-centre actions across the team.</p>
-                <ol style="padding-left:20px; font-size:12px;">
+                <p>The last 100 actions taken here, across the team.</p>
+                <ol>
                     <?php foreach ($history as $event): $actor = get_userdata((int)$event['user']); ?>
-                        <li style="margin-bottom:12px; overflow-wrap:anywhere;">
+                        <li>
                             <strong><?php echo esc_html($actor ? $actor->display_name : 'Former team member'); ?></strong>
-                            <?php echo esc_html($event['action'] . ' — ' . $event['label']); ?><br>
-                            <small><?php echo esc_html(wp_date('j M Y, g:ia', $event['at'])); ?></small>
+                            <?php echo esc_html($event['action'] . ': ' . $event['label']); ?><br>
+                            <small><?php echo esc_html(wp_date('j M Y, g:ia', (int) $event['at'])); ?></small>
                         </li>
                     <?php endforeach; ?>
                 </ol>

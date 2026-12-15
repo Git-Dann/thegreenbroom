@@ -154,128 +154,197 @@ if ($booking_id) {
     }
 }
 
-get_header(); 
-?>
+get_header();
 
-<style>
-    .gb-success-page { background: #f8fafc; min-height: 80vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; font-family: 'Inter', sans-serif; }
-    .gb-success-card { background: white; width: 100%; max-width: 500px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); overflow: hidden; text-align: center; border: 1px solid #e2e8f0; }
-    .gb-success-header { background: #10b981; padding: 40px; color: white; }
-    .gb-icon-circle { width: 80px; height: 80px; background: white; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; color: #10b981; font-size: 40px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
-    .gb-success-body { padding: 40px; }
-    .gb-details-list { text-align: left; background: #f8fafc; border-radius: 12px; padding: 20px; margin: 30px 0; border: 1px solid #e2e8f0; }
-    .gb-detail-row { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: 14px; color: #475569; }
-    .gb-detail-row strong { color: #0f172a; font-weight: 600; text-align: right; }
-    
-    .gb-cal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px; }
-    .gb-btn-cal { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #e2e8f0; transition: 0.2s; background: white; color: #334155; }
-    .gb-btn-cal:hover { background: #f1f5f9; }
-
-    .gb-account-box { background: #ecfdf5; border: 1px solid #a7f3d0; padding: 20px; border-radius: 12px; margin-top: 30px; text-align: left; }
-    .gb-account-title { font-weight: 800; color: #065f46; margin-bottom: 5px; display: block; }
-    .gb-input-pwd { width: 100%; padding: 10px; border: 1px solid #6ee7b7; border-radius: 6px; margin-top: 10px; box-sizing: border-box; }
-    .gb-btn-create { width: 100%; background: #059669; color: white; border: none; padding: 12px; border-radius: 6px; font-weight: 700; margin-top: 10px; cursor: pointer; }
-    .gb-btn-create:hover { background: #047857; }
-</style>
-
-<?php
 /*
- * The confirmation wording is the last thing a customer reads after paying,
- * and it was fixed in the template. It now reads from the page's meta, with
- * the previous text as the default.
+ * The confirmation wording is the last thing a customer reads after paying.
+ * It reads from the page's meta (Manager OS), with these as the defaults.
+ * Pages seeded with an earlier default hold it word for word, so those move
+ * to the new wording; anything typed by hand is kept.
  */
-$b_paid_title = gb_page_text( '_gb_bs_paid_title', 'Booking Confirmed!', 'booking-success' );
-$b_pend_title = gb_page_text( '_gb_bs_pending_title', 'Payment Pending', 'booking-success' );
+$gb_bs_text = static function ( $key, $default, array $old = array() ) {
+    $value = gb_page_text( $key, $default, 'booking-success' );
+    return in_array( $value, $old, true ) ? $default : $value;
+};
+$b_paid_title = $gb_bs_text( '_gb_bs_paid_title', 'Your booking is confirmed', array( 'Booking Confirmed!' ) );
+$b_pend_title = $gb_bs_text( '_gb_bs_pending_title', 'Your payment is being confirmed', array( 'Payment Pending' ) );
 $b_thanks     = gb_page_text( '_gb_bs_thanks', 'Thanks, {name}.', 'booking-success' );
-$b_acct_sub   = gb_page_text( '_gb_bs_account_sub', 'Create a password to keep this booking in your account, where you can cancel it if your plans change.', 'booking-success' );
-// The old default promised rescheduling, which the site cannot do. Pages
-// seeded with it still hold it word for word; anything typed by hand is kept.
-if ( $b_acct_sub === 'Create a password to manage this appointment, reschedule, or cancel anytime.' ) {
-    $b_acct_sub = 'Create a password to keep this booking in your account, where you can cancel it if your plans change.';
-}
+// The old default promised rescheduling, which the site cannot do.
+$b_acct_sub   = $gb_bs_text( '_gb_bs_account_sub', 'Create a password to keep this booking in your account, where you can message your cleaner or cancel if your plans change.', array( 'Create a password to manage this appointment, reschedule, or cancel anytime.', 'Create a password to keep this booking in your account, where you can cancel it if your plans change.' ) );
 // The cancellation policy, from the same settings the refund is worked out
 // from (inc/refunds.php), so the promise and the refund always agree.
 $b_policy     = function_exists( 'gb_refund_policy_sentence' ) ? gb_refund_policy_sentence() : '';
-$b_acct_btn   = gb_page_text( '_gb_bs_account_btn', 'Create Account & View Dashboard', 'booking-success' );
-$b_none       = gb_page_text( '_gb_bs_not_found', 'No Booking Found', 'booking-success' );
+$b_acct_btn   = $gb_bs_text( '_gb_bs_account_btn', 'Create my account', array( 'Create Account & View Dashboard' ) );
+$b_none       = $gb_bs_text( '_gb_bs_not_found', 'We could not find that booking', array( 'No Booking Found' ) );
+
+$gb_bs_logged = is_user_logged_in();
+
+if ( $valid ) {
+    $gb_bs_email   = sanitize_email( (string) get_post_meta( $booking_id, '_gb_customer_email', true ) );
+    $gb_bs_total   = (float) get_post_meta( $booking_id, '_gb_booking_total_gbp', true );
+    $gb_bs_ts      = strtotime( (string) $date );
+    $gb_bs_owner   = $gb_bs_logged && (int) $post->post_author === get_current_user_id();
+
+    // Messaging happens on the cleaner's profile (#message opens it there).
+    $gb_bs_msg_url = '';
+    if ( $cleaner_id && get_post_type( (int) $cleaner_id ) === 'gb_cleaner' && get_post_status( (int) $cleaner_id ) === 'publish'
+        && ( ! function_exists( 'gb_can_contact_cleaners' ) || gb_can_contact_cleaners() ) ) {
+        $gb_bs_msg_url = get_permalink( (int) $cleaner_id ) . '#message';
+    }
+
+    if ( $is_cancelled ) {
+        $gb_bs_head = 'This booking was cancelled';
+        $gb_bs_lead = 'Nothing else is needed from you.';
+    } elseif ( $is_paid ) {
+        $gb_bs_head = $b_paid_title;
+        $gb_bs_lead = str_replace( '{name}', (string) $name, $b_thanks ) . ' ' . $cleaner_name . ' is booked for your clean.';
+    } else {
+        $gb_bs_head = $b_pend_title;
+        $gb_bs_lead = 'Your slot is held while Stripe confirms the payment. This usually takes a few seconds.';
+    }
+}
 ?>
 
-<div class="gb-success-page">
-    <div class="gb-success-card">
-        
-        <?php if($valid): ?>
-            <div class="gb-success-header" style="background:<?php echo $is_cancelled ? '#64748b' : ($is_paid ? '#10b981' : '#f59e0b'); ?>;">
-                <div class="gb-icon-circle" style="<?php echo $is_cancelled ? 'color:#64748b;' : ''; ?>"><?php echo $is_cancelled ? '&times;' : '✓'; ?></div>
-                <h1 style="margin:0; font-size:24px; font-weight:800;"><?php echo esc_html($is_cancelled ? 'Booking Cancelled' : ($is_paid ? $b_paid_title : $b_pend_title)); ?></h1>
-                <p style="margin:10px 0 0; opacity:0.9;"><?php echo esc_html(str_replace('{name}', $name, $b_thanks)); ?></p>
-            </div>
-            
-            <div class="gb-success-body">
-                <?php if (!empty($payment_error)) : ?>
-                    <div style="background:#fee2e2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:12px; margin-bottom:16px; font-size:13px;">
-                        <?php echo esc_html($payment_error); ?>
-                    </div>
-                <?php elseif (!empty($payment_notice)) : ?>
-                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px; padding:12px; margin-bottom:16px; font-size:13px;">
-                        <?php echo esc_html($payment_notice); ?>
-                    </div>
-                <?php endif; ?>
+<style>
+    /* Built from the membership success page's layout (gb-success-*), the
+       site's cards and buttons. Only what that layout lacks is here. */
+    .gb-bs .gb-success-wrap { max-width: 680px; }
+    .gb-bs .gb-bs-facts { grid-template-columns: 1fr 1fr; }
+    .gb-bs .gb-success-facts .gb-bs-wide { grid-column: 1 / -1; }
+    .gb-bs .gb-membership-notice { margin: 0 0 22px; }
+    .gb-bs-policy { margin: -10px 0 26px; font-size: .88rem; line-height: 1.55; color: var(--text-muted); text-align: left; }
+    .gb-bs-cal { margin: -24px 0 34px; font-size: .9rem; color: var(--text-muted); }
+    .gb-bs-cal a { font-weight: 600; }
+    .gb-bs .gb-card { text-align: left; margin: 0 0 24px; }
+    .gb-bs .gb-card-head { padding-bottom: 14px; margin-bottom: 18px; }
+    .gb-bs .gb-card-title { margin: 0; }
+    .gb-bs .gb-hint { margin: 0 0 14px; }
+    .gb-bs .gb-success-actions .gb-btn { min-height: 46px; box-sizing: border-box; }
+    .gb-bs a:focus-visible, .gb-bs button:focus-visible, .gb-bs input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 8px; }
+    @media (max-width: 640px) { .gb-bs .gb-card { padding: 22px 18px; } }
+</style>
 
-                <?php if ($refund_message !== ''): ?>
-                    <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px; padding:12px; margin-bottom:16px; font-size:13px;">
-                        <?php echo esc_html($refund_message); ?>
-                    </div>
-                <?php endif; ?>
+<main id="main-content" class="gb-success-main gb-bs">
+    <div class="gb-container gb-success-wrap">
 
-                <div class="gb-details-list">
-                    <div class="gb-detail-row"><span>Service</span> <strong><?php echo esc_html($service); ?></strong></div>
-                    <div class="gb-detail-row"><span>Professional</span> <strong><?php echo esc_html($cleaner_name); ?></strong></div>
-                    <div class="gb-detail-row"><span>Date</span> <strong><?php echo esc_html(date_i18n('l j F Y', strtotime($date))); ?></strong></div>
-                    <div class="gb-detail-row"><span>Time</span> <strong><?php echo esc_html(gb_clock(strtotime($time))); ?> to <?php echo esc_html($end_time_display); ?></strong></div>
-                    <div class="gb-detail-row"><span>Payment</span> <strong><?php echo $is_paid ? 'Paid' : 'Pending'; ?></strong></div>
-                    <?php if ($refunded_gbp > 0): ?>
-                        <div class="gb-detail-row"><span>Refunded</span> <strong>£<?php echo esc_html(number_format($refunded_gbp, 2)); ?></strong></div>
+        <?php if ( $valid ) : ?>
+            <div class="gb-success-mark<?php echo ( $is_paid && ! $is_cancelled ) ? '' : ' gb-success-mark-pending'; ?>" aria-hidden="true"><?php echo $is_cancelled ? '&times;' : ( $is_paid ? '&#10003;' : '&hellip;' ); ?></div>
+            <h1 class="gb-success-head"><?php echo esc_html( $gb_bs_head ); ?></h1>
+            <p class="gb-success-lead"><?php echo esc_html( $gb_bs_lead ); ?></p>
+
+            <?php if ( ! empty( $payment_error ) ) : ?>
+                <p class="gb-membership-notice gb-membership-notice-error" role="alert">
+                    <?php echo esc_html( $payment_error ); ?>
+                    <a href="<?php echo esc_url( add_query_arg( array( 'r' => time() ) ) ); ?>" style="color:inherit; font-weight:700;">Check again</a>
+                </p>
+            <?php elseif ( ! $is_paid && ! $is_cancelled ) : ?>
+                <p class="gb-success-pending">
+                    Nothing is lost if you leave this page. Once Stripe confirms, we email you and the booking shows in your account.
+                    <a href="<?php echo esc_url( add_query_arg( array( 'r' => time() ) ) ); ?>">Check again</a>.
+                </p>
+            <?php endif; ?>
+
+            <?php if ( $refund_message !== '' ) : ?>
+                <p class="gb-membership-notice gb-membership-notice-ok" role="status"><?php echo esc_html( $refund_message ); ?></p>
+            <?php endif; ?>
+
+            <?php /* Two columns of pairs, then the address and any refund full width, so no cell is left empty. */ ?>
+            <dl class="gb-success-facts gb-bs-facts">
+                <div><dt>Booking reference</dt><dd>#<?php echo (int) $booking_id; ?></dd></div>
+                <div><dt>Date</dt><dd><?php echo esc_html( $gb_bs_ts ? date_i18n( 'l j F Y', $gb_bs_ts ) : $date ); ?></dd></div>
+                <div><dt>Time</dt><dd><?php echo esc_html( gb_clock( strtotime( $time ) ) ); ?> to <?php echo esc_html( $end_time_display ); ?></dd></div>
+                <div><dt>Cleaner</dt><dd><?php echo esc_html( $cleaner_name ); ?></dd></div>
+                <div><dt>Service</dt><dd><?php echo esc_html( $service ); ?></dd></div>
+                <?php if ( $gb_bs_total > 0 ) : ?>
+                    <div><dt><?php echo $is_paid ? 'Total paid' : 'Total'; ?></dt><dd>&pound;<?php echo esc_html( number_format( $gb_bs_total, 2 ) ); ?></dd></div>
+                <?php else : ?>
+                    <div><dt>Payment</dt><dd><?php echo $is_paid ? 'Paid' : 'Not confirmed yet'; ?></dd></div>
+                <?php endif; ?>
+                <?php if ( trim( (string) $address ) !== '' ) : ?>
+                    <div class="gb-bs-wide"><dt>Address</dt><dd><?php echo esc_html( $address ); ?></dd></div>
+                <?php endif; ?>
+                <?php if ( $refunded_gbp > 0 ) : ?>
+                    <div class="gb-bs-wide"><dt>Refunded</dt><dd>&pound;<?php echo esc_html( number_format( $refunded_gbp, 2 ) ); ?></dd></div>
+                <?php endif; ?>
+            </dl>
+
+            <?php if ( $is_paid && ! $is_cancelled && $b_policy !== '' && ! $can_create_guest_account ) : ?>
+                <p class="gb-bs-policy">
+                    <?php if ( $gb_bs_logged ) : ?>Need to cancel? You can from <a href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">your account</a>.<?php else : ?>Need to cancel? <a href="<?php echo esc_url( home_url( '/contact-support/' ) ); ?>">Get in touch</a> and we will sort it.<?php endif; ?>
+                    <?php echo esc_html( $b_policy ); ?>
+                </p>
+            <?php endif; ?>
+
+            <div class="gb-success-actions">
+                <?php if ( $is_cancelled ) : ?>
+                    <a class="gb-btn gb-btn-primary" href="<?php echo esc_url( home_url( '/cleaner-listings/' ) ); ?>">Find a cleaner</a>
+                    <?php if ( $gb_bs_logged ) : ?>
+                        <a class="gb-btn gb-btn-secondary" href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">Go to my account</a>
                     <?php endif; ?>
-                </div>
-
-                <?php if ($is_paid && !$is_cancelled && $b_policy !== '' && !$can_create_guest_account): ?>
-                    <p style="margin:-14px 0 24px; font-size:13px; color:#64748b; text-align:left;">
-                        <?php if (is_user_logged_in()): ?>Need to cancel? You can from <a href="<?php echo esc_url(home_url('/my-account/')); ?>">your account</a>.<?php else: ?>Need to cancel? <a href="<?php echo esc_url(home_url('/contact-support/')); ?>">Get in touch</a> and we will sort it.<?php endif; ?>
-                        <?php echo esc_html($b_policy); ?>
-                    </p>
-                <?php endif; ?>
-
-                <?php if ($is_paid && !$is_cancelled): ?>
-                    <div class="gb-cal-grid">
-                        <a href="<?php echo esc_url($google_link); ?>" target="_blank" class="gb-btn-cal"><span class="dashicons dashicons-google"></span> Google Cal</a>
-                        <a href="<?php echo esc_url(add_query_arg(['bid' => $booking_id, 't' => $access_token, 'download_ics' => 1], home_url('/booking-success'))); ?>" class="gb-btn-cal"><span class="dashicons dashicons-calendar-alt"></span> iCal</a>
-                    </div>
-                <?php endif; ?>
-                
-                <a href="<?php echo home_url(); ?>" style="color:#64748b; text-decoration:none; font-size:14px;">Return Home</a>
-
-                <?php if ( $can_create_guest_account ): ?>
-                    <form method="post" class="gb-account-box">
-                        <input type="hidden" name="gb_create_account" value="1">
-                        <?php wp_nonce_field('gb_create_account_' . $booking_id, 'gb_create_account_nonce'); ?>
-                        <span class="gb-account-title">Don't lose this booking!</span>
-                        <p style="margin:0; font-size:13px; color:#064e3b;"><?php echo esc_html($b_acct_sub); ?><?php echo $b_policy !== '' ? ' ' . esc_html($b_policy) : ''; ?></p>
-                        <?php echo $msg; ?>
-                        <input type="password" name="new_password" class="gb-input-pwd" placeholder="Create a password..." required>
-                        <p style="margin:10px 0 0; font-size:12px; color:#065f46;">Use at least 10 characters with upper and lower case letters plus a number.</p>
-                        <button type="submit" class="gb-btn-create"><?php echo esc_html($b_acct_btn); ?></button>
-                    </form>
+                <?php else : ?>
+                    <?php if ( $gb_bs_logged ) : ?>
+                        <a class="gb-btn gb-btn-primary" href="<?php echo esc_url( home_url( '/my-account/' ) . ( $gb_bs_owner ? '#gb-upcoming' : '' ) ); ?>"><?php echo $gb_bs_owner ? 'View my booking' : 'Go to my account'; ?></a>
+                    <?php elseif ( ! $can_create_guest_account ) : ?>
+                        <a class="gb-btn gb-btn-primary" href="<?php echo esc_url( add_query_arg( 'redirect_to', rawurlencode( home_url( '/my-account/' ) ), home_url( '/login/' ) ) ); ?>">Log in to see your bookings</a>
+                    <?php endif; ?>
+                    <?php if ( $gb_bs_msg_url !== '' ) : ?>
+                        <a class="gb-btn gb-btn-secondary" href="<?php echo esc_url( $gb_bs_msg_url ); ?>">Message <?php echo esc_html( $cleaner_name ); ?></a>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 
-        <?php else: ?>
-            <div class="gb-success-body">
-                <h2 style="color:#ef4444;"><?php echo esc_html($b_none); ?></h2>
-                <a href="<?php echo home_url(); ?>" class="gb-btn-cal">Return Home</a>
+            <?php if ( $is_paid && ! $is_cancelled ) : ?>
+                <p class="gb-bs-cal">
+                    Add it to your calendar:
+                    <a href="<?php echo esc_url( $google_link ); ?>" target="_blank" rel="noopener">Google Calendar</a>
+                    or
+                    <a href="<?php echo esc_url( add_query_arg( array( 'bid' => $booking_id, 't' => $access_token, 'download_ics' => 1 ), home_url( '/booking-success' ) ) ); ?>">Apple or Outlook (.ics)</a>
+                </p>
+
+                <div class="gb-card">
+                    <div class="gb-card-head"><h2 class="gb-card-title">What happens next</h2></div>
+                    <ol class="gb-apply-timeline">
+                        <li class="is-done"><span class="gb-step-num" aria-hidden="true">&#10003;</span><span><strong>Confirmation email sent</strong><small><?php echo $gb_bs_email !== '' ? 'The details are on their way to ' . esc_html( $gb_bs_email ) . '.' : 'The details are on their way to you by email.'; ?></small></span></li>
+                        <li class="is-done"><span class="gb-step-num" aria-hidden="true">&#10003;</span><span><strong><?php echo esc_html( $cleaner_name ); ?> has your booking</strong><small>We have sent them the date, time and address.</small></span></li>
+                        <li class="is-current"><span class="gb-step-num" aria-hidden="true">3</span><span><strong>Anything they should know?</strong><small>Parking, pets or how to get in: message <?php echo esc_html( $cleaner_name ); ?> <?php echo ( $gb_bs_logged || $can_create_guest_account ) ? 'from your account' : 'from their profile'; ?> before the day.</small></span></li>
+                    </ol>
+                </div>
+            <?php endif; ?>
+
+            <?php if ( $can_create_guest_account ) : ?>
+                <form method="post" class="gb-card">
+                    <input type="hidden" name="gb_create_account" value="1">
+                    <?php wp_nonce_field( 'gb_create_account_' . $booking_id, 'gb_create_account_nonce' ); ?>
+                    <div class="gb-card-head"><h2 class="gb-card-title">Keep this booking in an account</h2></div>
+                    <p class="gb-hint"><?php echo esc_html( $b_acct_sub ); ?><?php echo $b_policy !== '' ? ' ' . esc_html( $b_policy ) : ''; ?></p>
+                    <?php echo $msg; ?>
+                    <label class="gb-label" for="gb-bs-password">Create a password</label>
+                    <input id="gb-bs-password" type="password" name="new_password" class="gb-input" required autocomplete="new-password" aria-describedby="gb-bs-password-help">
+                    <p id="gb-bs-password-help" class="gb-hint" style="margin-top:8px;">At least 10 characters, with upper and lower case letters and a number.</p>
+                    <button type="submit" class="gb-btn gb-btn-primary gb-btn-block"><?php echo esc_html( $b_acct_btn ); ?></button>
+                </form>
+            <?php endif; ?>
+
+        <?php else : ?>
+            <h1 class="gb-success-head"><?php echo esc_html( $b_none ); ?></h1>
+            <p class="gb-success-lead">
+                The link may be incomplete or out of date.
+                <?php echo $gb_bs_logged ? 'All your bookings are in your account.' : 'If you have an account, your bookings are all there. Otherwise, use the link in your confirmation email.'; ?>
+            </p>
+            <div class="gb-success-actions">
+                <?php if ( $gb_bs_logged ) : ?>
+                    <a class="gb-btn gb-btn-primary" href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">Go to my account</a>
+                <?php else : ?>
+                    <a class="gb-btn gb-btn-primary" href="<?php echo esc_url( add_query_arg( 'redirect_to', rawurlencode( home_url( '/my-account/' ) ), home_url( '/login/' ) ) ); ?>">Log in to see your bookings</a>
+                <?php endif; ?>
+                <a class="gb-btn gb-btn-secondary" href="<?php echo esc_url( home_url( '/cleaner-listings/' ) ); ?>">Find a cleaner</a>
             </div>
         <?php endif; ?>
 
+        <p class="gb-success-help">
+            Something not right? <a href="<?php echo esc_url( home_url( '/contact-support/' ) ); ?>">Get in touch</a> and we will sort it.
+        </p>
     </div>
-</div>
+</main>
 
 <?php get_footer(); ?>
