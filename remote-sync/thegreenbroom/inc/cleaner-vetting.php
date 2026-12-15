@@ -68,6 +68,12 @@ function gb_vetting_team_email() {
 }
 
 function gb_vetting_send( $to, $subject, array $lines ) {
+    // The email self-test sends samples of the real emails to one address
+    // (inc/email-selftest.php): nothing reaches the cleaner or the team.
+    if ( ! empty( $GLOBALS['gb_email_sample_to'] ) ) {
+        $to      = $GLOBALS['gb_email_sample_to'];
+        $subject = '[Sample] ' . $subject;
+    }
     if ( ! is_email( $to ) ) {
         return false;
     }

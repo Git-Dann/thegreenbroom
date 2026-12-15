@@ -305,8 +305,16 @@ function gb_referral_on_live( $new_status, $old_status, $post ) {
     if ( ! $user || ! is_email( $user->user_email ) || ! function_exists( 'gb_vetting_send' ) ) {
         return;
     }
+    gb_referral_send_thanks( $user->user_email, $post->ID, $referrer );
+    update_post_meta( $post->ID, '_gb_referrer_thanked', current_time( 'mysql' ) );
+}
+add_action( 'transition_post_status', 'gb_referral_on_live', 30, 3 );
+
+/** The thank-you to the cleaner who made the recommendation. */
+function gb_referral_send_thanks( $to, $referred_id, $referrer ) {
+    $post      = get_post( $referred_id );
     $new_first = function_exists( 'gb_vetting_first_name' ) ? gb_vetting_first_name( $post->ID ) : get_the_title( $post->ID );
-    gb_vetting_send( $user->user_email, $new_first . ' has joined The Green Broom', array(
+    return gb_vetting_send( $to, $new_first . ' has joined The Green Broom', array(
         'Hi ' . ( function_exists( 'gb_vetting_first_name' ) ? gb_vetting_first_name( $referrer ) : '' ) . ',',
         '',
         $new_first . ', who you recommended, has been verified and is now live on The Green Broom. Thank you for helping us grow a team of cleaners customers can trust.',
@@ -320,6 +328,4 @@ function gb_referral_on_live( $new_status, $old_status, $post ) {
         '',
         'The Green Broom',
     ) );
-    update_post_meta( $post->ID, '_gb_referrer_thanked', current_time( 'mysql' ) );
 }
-add_action( 'transition_post_status', 'gb_referral_on_live', 30, 3 );

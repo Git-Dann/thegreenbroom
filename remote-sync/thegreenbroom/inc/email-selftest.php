@@ -129,7 +129,47 @@ function gb_email_selftest_handle() {
         $report['tests']['backup_mailbox'] = array( 'skipped' => 'The backup mailbox is not set up yet (Settings -> Email & delivery).' );
     }
 
+    /*
+     * 3. Samples of the cleaner journey emails, built by the real code from
+     *    a real applicant's details, every one sent to the test address
+     *    instead (gb_vetting_send) with "[Sample]" in the subject. Nothing is
+     *    saved and nobody else is emailed.
+     */
+    $report['samples'] = gb_email_selftest_samples( $to );
+
     gb_email_selftest_respond( 200, $report );
+}
+
+function gb_email_selftest_samples( $to ) {
+    $out = array();
+    $GLOBALS['gb_email_sample_to'] = $to;
+    $pick = static function ( $status ) {
+        $ids = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => $status, 'posts_per_page' => 20, 'fields' => 'ids', 'orderby' => 'date', 'order' => 'DESC' ) );
+        foreach ( $ids as $id ) {
+            if ( ! function_exists( 'gb_cleaner_is_declined' ) || ! gb_cleaner_is_declined( $id ) ) {
+                return (int) $id;
+            }
+        }
+        return 0;
+    };
+    $draft   = $pick( 'draft' );
+    $anyone  = $draft ? $draft : $pick( array( 'pending', 'publish' ) );
+    $live    = get_posts( array( 'post_type' => 'gb_cleaner', 'post_status' => 'publish', 'posts_per_page' => 2, 'fields' => 'ids' ) );
+
+    if ( $draft && function_exists( 'gb_send_application_nudge' ) ) {
+        $out['application_reminder_day_2'] = (bool) gb_send_application_nudge( $draft, 2 );
+    }
+    if ( $anyone && function_exists( 'gb_send_dbs_reminder' ) ) {
+        $out['dbs_reminder_day_10'] = (bool) gb_send_dbs_reminder( $anyone, 10 );
+        $out['dbs_reminder_day_21'] = (bool) gb_send_dbs_reminder( $anyone, 21 );
+    }
+    if ( count( $live ) >= 1 && function_exists( 'gb_referral_send_thanks' ) ) {
+        $referrer = (int) $live[0];
+        $referred = isset( $live[1] ) ? (int) $live[1] : ( $anyone ? $anyone : $referrer );
+        $out['referral_thank_you'] = (bool) gb_referral_send_thanks( $to, $referred, $referrer );
+    }
+    unset( $GLOBALS['gb_email_sample_to'] );
+    return $out ? $out : array( 'skipped' => 'No cleaners on the site to build samples from.' );
 }
 
 function gb_email_selftest_row( $sent ) {
