@@ -585,11 +585,11 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
             <table class="gb-table-os gb-table-cards gb-needs-table">
                 <thead>
                     <tr>
-                        <th><?php echo $gb_gk === 'messages' || $gb_gk === 'waiting' ? 'What' : 'Name'; ?></th>
+                        <th class="gb-col-name"><?php echo $gb_gk === 'messages' || $gb_gk === 'waiting' ? 'What' : 'Name'; ?></th>
                         <th>What needs doing</th>
-                        <?php if ($gb_has_contact): ?><th>Contact</th><?php endif; ?>
-                        <th>Handling</th>
-                        <th style="text-align:right;">Actions</th>
+                        <?php if ($gb_has_contact): ?><th class="gb-col-contact">Contact</th><?php endif; ?>
+                        <th class="gb-col-handling">Handling</th>
+                        <th class="gb-col-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -604,21 +604,21 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
                     $gb_name = $gb_t['who'] !== '' ? $gb_t['who'] : $gb_g['label'];
                     ?>
                     <tr class="<?php echo !empty($gb_t['tone']) ? 'gb-needs-' . esc_attr($gb_t['tone']) : ''; ?>">
-                        <td class="gb-cell-main" style="white-space:nowrap;"><strong><?php echo esc_html($gb_name); ?></strong></td>
+                        <td class="gb-cell-main"><strong><?php echo esc_html($gb_name); ?></strong></td>
                         <?php
                         // The phone number has its own column here, so not again in the sentence.
                         $gb_what = $gb_has_contact && !empty($gb_t['phone']) ? trim(str_replace(' ' . $gb_t['phone'], '', $gb_t['what'])) : $gb_t['what'];
                         ?>
                         <td data-label="What needs doing"><?php echo esc_html($gb_what); ?></td>
                         <?php if ($gb_has_contact): ?>
-                            <td data-label="Contact" style="white-space:nowrap;">
+                            <td data-label="Contact" class="gb-cell-contact">
                                 <?php if ($gb_phone !== ''): ?><a href="<?php echo esc_url('tel:' . $gb_phone, ['tel']); ?>"><?php echo esc_html($gb_t['phone']); ?></a><br><?php endif; ?>
                                 <?php if (!empty($gb_t['email'])): ?><a href="<?php echo esc_url('mailto:' . $gb_t['email'], ['mailto']); ?>"><?php echo esc_html($gb_t['email']); ?></a><?php endif; ?>
                                 <?php if ($gb_phone === '' && empty($gb_t['email'])): ?><span style="color:#64748b;">&ndash;</span><?php endif; ?>
                             </td>
                         <?php endif; ?>
                         <td data-label="Handling" style="white-space:nowrap;"><?php echo $gb_owner_name !== '' ? '<span class="pill-active">' . esc_html($gb_mine ? 'You' : $gb_owner_name) . '</span>' : '<span style="color:#64748b;">Nobody yet</span>'; ?></td>
-                        <td class="gb-cell-actions" style="text-align:right;">
+                        <td class="gb-cell-actions">
                             <div class="gb-row-actions">
                                 <?php if (!empty($gb_t['refund'])): ?>
                                     <?php $gb_form('dbs_refunded', ['post_id' => (int) $gb_t['refund']], 'Mark refunded', 'gb-row-btn gb-row-btn-primary', 'Mark this DBS refund as paid?'); ?>
@@ -634,16 +634,13 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
                                 <?php endif; ?>
                                 <?php if (!empty($gb_t['seen'])) { $gb_form('needs_photo', ['gb_needs_key' => $gb_t['key']], 'Looks fine'); } ?>
                                 <?php
-                                // Handle, Snooze and Dismiss sit in the row on wide screens
-                                // and fold into the ⋯ menu when they would wrap.
+                                // Handle, Snooze and Dismiss live in the ⋯ menu so every
+                                // row keeps the same short set of buttons.
                                 $gb_extras = [];
                                 if ($gb_can_claim) { $gb_extras[] = [!empty($gb_t['owner']) ? 'needs_release' : 'needs_claim', !empty($gb_t['owner']) ? 'Stop handling' : 'I’ll handle this']; }
                                 $gb_extras[] = ['needs_snooze', 'Snooze 24h'];
                                 $gb_extras[] = ['needs_dismiss', 'Dismiss'];
                                 ?>
-                                <span class="gb-needs-extras">
-                                    <?php foreach ($gb_extras as $gb_x) { $gb_form($gb_x[0], ['gb_needs_key' => $gb_t['key']], $gb_x[1]); } ?>
-                                </span>
                                 <details class="gb-todo-menu gb-needs-more">
                                     <summary class="gb-row-btn" aria-label="<?php echo esc_attr('More actions for ' . $gb_name); ?>"><span class="dashicons dashicons-ellipsis" aria-hidden="true"></span></summary>
                                     <div class="gb-todo-menu-list">
