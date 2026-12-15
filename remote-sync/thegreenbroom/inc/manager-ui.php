@@ -538,6 +538,8 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
             <?php wp_nonce_field('gb_manager_action', 'gb_manager_nonce'); ?>
             <input type="hidden" name="gb_save_action" value="<?php echo esc_attr($action); ?>">
             <?php foreach ($fields as $k => $v): ?><input type="hidden" name="<?php echo esc_attr($k); ?>" value="<?php echo esc_attr($v); ?>"><?php endforeach; ?>
+            <?php // Come back to this page and tab afterwards, not the Dashboard. ?>
+            <input type="hidden" name="gb_needs_page" value="<?php echo esc_attr(sanitize_key($_GET['group'] ?? '') ?: '1'); ?>">
             <button type="submit" class="<?php echo esc_attr($class); ?>"<?php echo $confirm !== '' ? ' onclick="return confirm(' . esc_attr(wp_json_encode($confirm)) . ');"' : ''; ?>><?php echo esc_html($label); ?></button>
         </form>
     <?php };
@@ -572,7 +574,7 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
         uasort($gb_rows, static function ($a, $b) use ($gb_rank) { return ($gb_rank[$a['tone'] ?? ''] ?? 2) <=> ($gb_rank[$b['tone'] ?? ''] ?? 2); });
         $gb_has_contact = (bool) array_filter($gb_rows, static function ($r) { return !empty($r['phone']) || !empty($r['email']); });
         ?>
-        <div class="gb-os-card gb-needs-section" id="gb-needs-<?php echo esc_attr($gb_gk); ?>" style="padding:0; overflow:hidden;">
+        <div class="gb-os-card gb-needs-section" id="gb-needs-<?php echo esc_attr($gb_gk); ?>" style="padding:0;">
             <?php // The tab already names the section; only the stuck list gets a link onwards. ?>
             <?php if ($gb_gk === 'stuck'): ?>
                 <div class="gb-needs-section-head">
@@ -615,7 +617,7 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
                                 <?php if ($gb_phone === '' && empty($gb_t['email'])): ?><span style="color:#64748b;">&ndash;</span><?php endif; ?>
                             </td>
                         <?php endif; ?>
-                        <td data-label="Handling"><?php echo $gb_owner_name !== '' ? '<span class="pill-active">' . esc_html($gb_mine ? 'You' : $gb_owner_name) . '</span>' : '<span style="color:#64748b;">Nobody yet</span>'; ?></td>
+                        <td data-label="Handling" style="white-space:nowrap;"><?php echo $gb_owner_name !== '' ? '<span class="pill-active">' . esc_html($gb_mine ? 'You' : $gb_owner_name) . '</span>' : '<span style="color:#64748b;">Nobody yet</span>'; ?></td>
                         <td class="gb-cell-actions" style="text-align:right;">
                             <div class="gb-row-actions">
                                 <?php if (!empty($gb_t['refund'])): ?>
@@ -631,9 +633,23 @@ function gb_render_manager_todo_tables( array $gb_todo ) {
                                     <a class="gb-row-btn gb-row-btn-primary" href="<?php echo esc_url($gb_t['url']); ?>"><?php echo esc_html($gb_t['button']); ?></a>
                                 <?php endif; ?>
                                 <?php if (!empty($gb_t['seen'])) { $gb_form('needs_photo', ['gb_needs_key' => $gb_t['key']], 'Looks fine'); } ?>
-                                <?php if ($gb_can_claim) { $gb_form(!empty($gb_t['owner']) ? 'needs_release' : 'needs_claim', ['gb_needs_key' => $gb_t['key']], !empty($gb_t['owner']) ? 'Stop handling' : 'I’ll handle this'); } ?>
-                                <?php $gb_form('needs_snooze', ['gb_needs_key' => $gb_t['key']], 'Snooze 24h'); ?>
-                                <?php $gb_form('needs_dismiss', ['gb_needs_key' => $gb_t['key']], 'Dismiss'); ?>
+                                <?php
+                                // Handle, Snooze and Dismiss sit in the row on wide screens
+                                // and fold into the ⋯ menu when they would wrap.
+                                $gb_extras = [];
+                                if ($gb_can_claim) { $gb_extras[] = [!empty($gb_t['owner']) ? 'needs_release' : 'needs_claim', !empty($gb_t['owner']) ? 'Stop handling' : 'I’ll handle this']; }
+                                $gb_extras[] = ['needs_snooze', 'Snooze 24h'];
+                                $gb_extras[] = ['needs_dismiss', 'Dismiss'];
+                                ?>
+                                <span class="gb-needs-extras">
+                                    <?php foreach ($gb_extras as $gb_x) { $gb_form($gb_x[0], ['gb_needs_key' => $gb_t['key']], $gb_x[1]); } ?>
+                                </span>
+                                <details class="gb-todo-menu gb-needs-more">
+                                    <summary class="gb-row-btn" aria-label="<?php echo esc_attr('More actions for ' . $gb_name); ?>"><span class="dashicons dashicons-ellipsis" aria-hidden="true"></span></summary>
+                                    <div class="gb-todo-menu-list">
+                                        <?php foreach ($gb_extras as $gb_x) { $gb_form($gb_x[0], ['gb_needs_key' => $gb_t['key']], $gb_x[1], 'gb-todo-menu-item'); } ?>
+                                    </div>
+                                </details>
                             </div>
                         </td>
                     </tr>
